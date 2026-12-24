@@ -63,7 +63,8 @@ async function main() {
 
   run("worker", "wrangler", [
     "dev", "--local", "--ip", "127.0.0.1", "--port", String(worker),
-    "--alias", `@bodobako/shared:${resolve("packages/shared/src/index.ts")}`,
+    // Wrangler 3 の dev は CLI の --alias を適用しない。ビルド前でも shared の変更を監視する。
+    "--tsconfig", "tsconfig.dev.json",
     "--inspector-port", String(inspector), "--log-level", "warn",
     ...(storage ? ["--persist-to", storage] : []),
   ]);
