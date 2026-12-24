@@ -1,44 +1,16 @@
+import { startPair } from "../fixtures/room";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // ハイパーロボットゲームフロー（2タブ使用）
 // -------------------------------------------------------------------------
 
-async function setupPlayer(page: Page, name: string) {
-  await page.goto("/");
-  const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" });
-  try {
-    await nameInput.waitFor({ state: "visible", timeout: 8000 });
-    await nameInput.fill(name);
-    await page.getByRole("button", { name: "ゲームを始める" }).click();
-    await expect(nameInput).not.toBeVisible();
-  } catch {
-    // 名前が既にlocalStorageに設定済み
-  }
-}
-
 /**
  * 2人でハイパーロボットルームを作成・参加し、configuring フェーズまで進める。
  * pageA（Alice）がホスト、pageB（Bob）がゲスト。
  */
 async function startHyperRobotGame(browser: { newContext: () => Promise<BrowserContext> }) {
-  const contextA = await browser.newContext();
-  const pageA = await contextA.newPage();
-  await setupPlayer(pageA, "Alice");
-  await pageA.getByRole("searchbox", { name: "ゲーム検索" }).fill("ハイパーロボット");
-  await pageA.getByLabel("ハイパーロボットのルームを作成").click();
-  await expect(pageA).toHaveURL(/\/room\/[A-Z0-9]{4}/);
-  const code = pageA.url().match(/\/room\/([A-Z0-9]{4})/)?.[1]!;
-
-  const contextB = await browser.newContext();
-  const pageB = await contextB.newPage();
-  await setupPlayer(pageB, "Bob");
-  await pageB.getByRole("textbox", { name: "ルームコード入力" }).fill(code);
-  await pageB.getByRole("button", { name: "ルームに参加" }).click();
-  await expect(pageA.getByText("Bob")).toBeVisible({ timeout: 10_000 });
-
-  // Room 待機室の「ゲーム開始」ボタン
-  await pageA.getByRole("button", { name: "ゲーム開始" }).click();
+  const { pageA, pageB, contextA, contextB, code } = await startPair(browser, "ハイパーロボット");
 
   // configuring フェーズへ（ボードが起動したことを、常時表示される「残り目標:」で確認）
   // ConfiguringPanel よりも早く検知でき、サーバー負荷時に強い

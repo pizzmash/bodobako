@@ -1,21 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { setupPlayer } from "../fixtures/room";
+import { expect, test } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // 再接続テスト
 // -------------------------------------------------------------------------
-
-async function setupPlayer(page: Page, name: string) {
-  await page.goto("/");
-  const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" });
-  try {
-    await nameInput.waitFor({ state: "visible", timeout: 8000 });
-    await nameInput.fill(name);
-    await page.getByRole("button", { name: "ゲームを始める" }).click();
-    await expect(nameInput).not.toBeVisible();
-  } catch {
-    // 名前が既にlocalStorageに設定済み、またはモーダルが表示されていない
-  }
-}
 
 test.describe("再接続", () => {
   test("ページリロード後もルームに留まる（待機室）", async ({ page }) => {

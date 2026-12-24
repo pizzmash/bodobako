@@ -1,21 +1,9 @@
+import { setupPlayer } from "../fixtures/room";
 import { test, expect, type Page } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // あいうえバトルゲームフロー（2タブ使用）
 // -------------------------------------------------------------------------
-
-async function setupPlayer(page: Page, name: string) {
-  await page.goto("/");
-  const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" });
-  try {
-    await nameInput.waitFor({ state: "visible", timeout: 8000 });
-    await nameInput.fill(name);
-    await page.getByRole("button", { name: "ゲームを始める" }).click();
-    await expect(nameInput).not.toBeVisible();
-  } catch {
-    // 名前が既にlocalStorageに設定済み、またはモーダルが表示されていない
-  }
-}
 
 test.describe("あいうえバトル", () => {
   test("2人でゲームを開始し、お題選択フェーズに遷移できる", async ({ browser }) => {

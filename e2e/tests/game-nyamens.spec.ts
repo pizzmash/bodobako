@@ -1,43 +1,15 @@
+import { startPair } from "../fixtures/room";
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // ニャーメンズゲームフロー（2タブ使用）
 // -------------------------------------------------------------------------
 
-async function setupPlayer(page: Page, name: string) {
-  await page.goto("/");
-  const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" });
-  try {
-    await nameInput.waitFor({ state: "visible", timeout: 8000 });
-    await nameInput.fill(name);
-    await page.getByRole("button", { name: "ゲームを始める" }).click();
-    await expect(nameInput).not.toBeVisible();
-  } catch {
-    // 名前が既にlocalStorageに設定済み
-  }
-}
-
 /** 2人のプレイヤーでニャーメンズゲームを開始し、ページとコンテキストを返す */
 async function startNyaMensGame(browser: {
   newContext: () => Promise<BrowserContext>;
 }) {
-  const contextA = await browser.newContext();
-  const pageA = await contextA.newPage();
-  await setupPlayer(pageA, "Alice");
-  // ニャーメンズはページ2にある可能性があるため検索してから作成
-  await pageA.getByRole("searchbox", { name: "ゲーム検索" }).fill("ニャーメンズ");
-  await pageA.getByLabel("ニャーメンズのルームを作成").click();
-  await expect(pageA).toHaveURL(/\/room\/[A-Z0-9]{4}/);
-  const code = pageA.url().match(/\/room\/([A-Z0-9]{4})/)?.[1]!;
-
-  const contextB = await browser.newContext();
-  const pageB = await contextB.newPage();
-  await setupPlayer(pageB, "Bob");
-  await pageB.getByRole("textbox", { name: "ルームコード入力" }).fill(code);
-  await pageB.getByRole("button", { name: "ルームに参加" }).click();
-  await expect(pageA.getByText("Bob")).toBeVisible({ timeout: 10_000 });
-
-  await pageA.getByRole("button", { name: "ゲーム開始" }).click();
+  const { pageA, pageB, contextA, contextB } = await startPair(browser, "ニャーメンズ");
 
   return { pageA, pageB, contextA, contextB };
 }

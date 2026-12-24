@@ -1,43 +1,15 @@
+import { setupPlayer, startPair } from "../fixtures/room";
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // 音速飯店ゲームフロー（2タブ使用）
 // -------------------------------------------------------------------------
 
-async function setupPlayer(page: Page, name: string) {
-  await page.goto("/");
-  const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" });
-  try {
-    await nameInput.waitFor({ state: "visible", timeout: 8000 });
-    await nameInput.fill(name);
-    await page.getByRole("button", { name: "ゲームを始める" }).click();
-    await expect(nameInput).not.toBeVisible();
-  } catch {
-    // 名前が既にlocalStorageに設定済み、またはモーダルが表示されていない
-  }
-}
-
 /** 2人のプレイヤーで音速飯点ゲームを開始し、カウントダウン後のプレイ可能状態まで進める */
 async function startSonicRestaurantGame(browser: {
   newContext: () => Promise<BrowserContext>;
 }) {
-  const contextA = await browser.newContext();
-  const pageA = await contextA.newPage();
-  await setupPlayer(pageA, "Alice");
-  await pageA.getByRole("searchbox", { name: "ゲーム検索" }).fill("音速飯点");
-  await pageA.getByLabel("音速飯点のルームを作成").click();
-  await expect(pageA).toHaveURL(/\/room\/[A-Z0-9]{4}/);
-  const code = pageA.url().match(/\/room\/([A-Z0-9]{4})/)?.[1]!;
-
-  const contextB = await browser.newContext();
-  const pageB = await contextB.newPage();
-  await setupPlayer(pageB, "Bob");
-  await pageB.getByRole("textbox", { name: "ルームコード入力" }).fill(code);
-  await pageB.getByRole("button", { name: "ルームに参加" }).click();
-  await expect(pageA.getByText("Bob")).toBeVisible({ timeout: 10_000 });
-
-  // ゲーム開始
-  await pageA.getByRole("button", { name: "ゲーム開始" }).click();
+  const { pageA, pageB, contextA, contextB } = await startPair(browser, "音速飯点");
 
   // カウントダウンが終わるまで待つ（最大15秒）
   await expect(pageA.getByText("自分の手札")).toBeVisible({ timeout: 15_000 });
