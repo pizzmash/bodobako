@@ -24,7 +24,7 @@ jobs:
       - run: npm run build
 
   e2e:
-    name: Guest multiplayer E2E
+    name: Guest multiplayer and visual E2E
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

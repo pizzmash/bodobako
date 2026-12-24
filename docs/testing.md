@@ -6,7 +6,7 @@
 | --- | --- |
 | ゲームルール | `npm run test:game -- bluffit`、`npm run test:e2e -- game-bluffit` |
 | 接続やルーム | `npm test`、`npm run test:e2e -- room-flow connection reconnect` |
-| UI | 対象の E2E、PC・スマホでの実画面確認 |
+| UI | [Game Lab](development.md#game-lab)、`npm run test:visual`、対象の E2E |
 | 型・静的解析・生成物・単体と統合 | `npm run check` |
 | ビルド、Worker dry-run、全 E2E まで | `npm run verify` |
 
@@ -20,3 +20,11 @@
 `npm run test:e2e -- connection.spec` は Vite を維持し、対戦の WebSocket だけを切断する。相手の操作が完了してから再接続を許可する。[操作ヘルパー](../e2e/fixtures/room.ts) と [通信制御](../e2e/fixtures/network.ts) を使うと、待ち時間を決め打ちせずに再現できる。
 
 開発サーバーのブラウザで `localStorage.setItem("bodobako:debug", "1")` を実行すると、コンソールの debug に `[room]` が出る。open / close、send / receive、restore / apply、stale の順序と対戦 ID・更新番号を比べる。通信本文やトークンは出力しない。終了後は `localStorage.removeItem("bodobako:debug")`。通信断のテストは自動で有効にする。
+
+## 表示の回帰テスト
+
+`npm run test:visual` は [視点変更・やり直し](../e2e/tests/game-lab.spec.ts) と [表示と操作](../e2e/tests/visual.spec.ts) を実行する。総合検証と CI の全 E2E にも含まれる。
+
+- ブラフィットの一騎打ち、コヨーテの10人卓、ハイパーロボットの解答中を固定する。320×568、390×844、639×844、640×844、844×390、768×1024、1440×900 でレイアウトと操作を検査。390 と 1440 では Chromium、等倍、ローカルの Noto Sans JP、アニメーションなしで [基準画像](../e2e/screenshots/chromium) と照合する。差分率の上限は 0.2%。
+- 失敗時は test-results の expected / actual / diff と trace を確認。意図した変更だけ、検証環境の Linux と同じ Playwright バージョンで `npm run test:visual -- --grep bluffit --update-snapshots=changed` のように更新し、差分を目視確認した上で再実行する。通常実行では画像を作成・上書きしない。
+- 固定フォントによる比較と別に、製品のフォントを確認する場合は `npm run dev` を使う。外部フォントを取得できない環境ではフォールバックになる。

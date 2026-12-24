@@ -22,10 +22,12 @@
     "test:unit": "npm test -w packages/shared && npm test -w packages/client && npm test -w packages/worker",
     "test:game": "tsx scripts/test-game.ts",
     "test:e2e": "playwright test",
+    "test:visual": "playwright test game-lab.spec visual.spec",
     "check": "npm run type-check && npm run lint && npm run docs:check && npm run test:unit",
     "verify": "npm run check && npm run build && npm run test:e2e"
   },
   "devDependencies": {
+    "@fontsource-variable/noto-sans-jp": "5.3.2",
     "@playwright/test": "^1.58.2",
     "@types/node": "24.19.5",
     "@typescript-eslint/eslint-plugin": "8.77.0",

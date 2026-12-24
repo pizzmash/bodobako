@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 test("Game Lab は対戦接続なしで視点を変更し、追加した手を戻せる", async ({ page }) => {
   const rooms: string[] = [];

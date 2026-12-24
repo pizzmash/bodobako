@@ -28,3 +28,8 @@ command = "NODENV_VERSION=$(cat .node-version) npm run test:e2e"
 name = "総合検証"
 icon = "test"
 command = "NODENV_VERSION=$(cat .node-version) npm run verify"
+
+[[actions]]
+name = "表示検証"
+icon = "test"
+command = "NODENV_VERSION=$(cat .node-version) npm run test:visual"
