@@ -2,7 +2,7 @@
  * メニューサイドバー（お品書き）
  */
 
-import type { SonicRestaurantState } from "@bodobako/shared";
+import type { GamePlayerView, MenuTreeNode } from "@bodobako/shared";
 import { MENUS } from "@bodobako/shared";
 import { BookOpen, Utensils } from "lucide-react";
 import React from "react";
@@ -10,7 +10,7 @@ import { Z } from "../../styles/tokens";
 import { C, LAYOUT, styles } from "./constants";
 
 interface MenuSidebarProps {
-  state: SonicRestaurantState;
+  state: GamePlayerView<"sonic-restaurant"> & { currentNode: MenuTreeNode };
 }
 
 export const MenuSidebar = React.memo(function MenuSidebar({ state }: MenuSidebarProps) {

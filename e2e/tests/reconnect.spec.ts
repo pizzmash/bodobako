@@ -1,21 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { joinRoom, setupPlayer, startPair } from "../fixtures/room";
+import { expect, test } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // 再接続テスト
 // -------------------------------------------------------------------------
-
-async function setupPlayer(page: Page, name: string) {
-  await page.goto("/");
-  const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" });
-  try {
-    await nameInput.waitFor({ state: "visible", timeout: 8000 });
-    await nameInput.fill(name);
-    await page.getByRole("button", { name: "ゲームを始める" }).click();
-    await expect(nameInput).not.toBeVisible();
-  } catch {
-    // 名前が既にlocalStorageに設定済み、またはモーダルが表示されていない
-  }
-}
 
 test.describe("再接続", () => {
   test("ページリロード後もルームに留まる（待機室）", async ({ page }) => {
@@ -76,4 +64,27 @@ test.describe("再接続", () => {
     await contextA.close();
     await contextB.close();
   });
+});
+
+test("同じ席が別タブのロビーから再入室しても本人の盤面が復元される", async ({ browser }) => {
+  const { pageA, pageB, contextA, contextB, code } = await startPair(browser, "ブラフィット");
+  try {
+    await pageB.getByRole("button", { name: "指し値 5 を選ぶ", exact: true }).click();
+    await pageB.getByRole("button", { name: "5 を伏せる" }).click();
+    await expect(pageA.locator(".bf-phase")).toContainText("1 / 2");
+
+    const second = await contextB.newPage();
+    await second.goto("/");
+    await joinRoom(second, code);
+    await expect(second.locator(".bf-phase")).toContainText("1 / 2");
+    await expect(second.locator(".bf-secret b")).toHaveText("5");
+    await expect(pageA.locator(".bf-secret")).toHaveCount(0);
+
+    await pageB.close();
+    await pageA.getByRole("button", { name: "指し値 3 を選ぶ", exact: true }).click();
+    await pageA.getByRole("button", { name: "3 を伏せる" }).click();
+    await expect(second.locator(".bf-phase")).toContainText("争奪戦");
+  } finally {
+    await Promise.all([contextA.close(), contextB.close()]);
+  }
 });

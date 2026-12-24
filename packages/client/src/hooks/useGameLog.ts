@@ -1,5 +1,4 @@
-import type { GameId } from "@bodobako/shared";
-import { getGameDefinition } from "@bodobako/shared";
+import { getGameDefinition, type GameDefinition, type GameStateEntry } from "@bodobako/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface GameLogItem {
@@ -34,14 +33,12 @@ function loadStoredLogs(roomCode: string): GameLogItem[] {
 }
 
 export function useGameLog({
-  gameId,
   gameState,
   players,
   roomCode,
   resetKey,
 }: {
-  gameId: string | undefined;
-  gameState: unknown;
+  gameState: GameStateEntry | null;
   players: { id: string; name: string }[];
   roomCode: string | null;
   resetKey?: number;
@@ -54,7 +51,7 @@ export function useGameLog({
   const logIdRef = useRef(
     logItems.length > 0 ? Math.max(...logItems.map((l) => l.id)) : 0
   );
-  const prevStateRef = useRef<unknown>(null);
+  const prevStateRef = useRef<GameStateEntry | null>(null);
   const prevRoomCodeRef = useRef<string | null>(null);
   const prevResetKeyRef = useRef<number | undefined>(resetKey);
   const playersRef = useRef(players);
@@ -110,13 +107,11 @@ export function useGameLog({
 
   // ログ蓄積
   useEffect(() => {
-    if (!gameState || !gameId) return;
-    const def = getGameDefinition(gameId as GameId);
-    if (!def?.getLogEntries) return;
     const prev = prevStateRef.current;
     prevStateRef.current = gameState;
-    if (!prev) return;
-    const entries = def.getLogEntries(prev as never, gameState as never);
+    if (!gameState || !prev || prev.gameId !== gameState.gameId) return;
+    const def: GameDefinition = getGameDefinition(gameState.gameId);
+    const entries = def.getLogEntries?.(prev.state, gameState.state) ?? [];
     if (entries.length === 0) return;
     const newItems: GameLogItem[] = entries.map((entry) => ({
       id: ++logIdRef.current,
@@ -128,7 +123,7 @@ export function useGameLog({
       metadata: entry.metadata,
     }));
     setLogItems((prev) => [...newItems, ...prev].slice(0, 50));
-  }, [gameState, gameId, getName]);
+  }, [gameState, getName]);
 
   // localStorage 永続化
   useEffect(() => {

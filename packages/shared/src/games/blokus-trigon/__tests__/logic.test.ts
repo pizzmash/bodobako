@@ -14,7 +14,7 @@ import {
     getValidPlacements,
     hasAnyValidMove,
 } from "../logic.js";
-import { PIECES, TOTAL_CELLS } from "../pieces.js";
+import { TOTAL_CELLS } from "../pieces.js";
 import type { BlokusTrigonState } from "../types.js";
 import { GRID_COLS, GRID_ROWS } from "../types.js";
 
@@ -48,14 +48,6 @@ function makeState(overrides: Partial<BlokusTrigonState> = {}): BlokusTrigonStat
 
 function setBit(row: number, col: number): string {
   return toHex(1n << BigInt(row * GRID_COLS + col));
-}
-
-function setBits(...positions: [number, number][]): string {
-  let bb = 0n;
-  for (const [r, c] of positions) {
-    bb |= 1n << BigInt(r * GRID_COLS + c);
-  }
-  return toHex(bb);
 }
 
 // ---------------------------------------------------------------------------

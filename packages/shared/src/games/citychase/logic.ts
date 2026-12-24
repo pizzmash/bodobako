@@ -170,21 +170,21 @@ export function canCriminalMove(state: CitychaseState): boolean {
  * - 3人: 1基ずつ
  * 返り値: helicopterAssignments[i] = 担当playerId
  */
-export function assignHelicopters(policeIds: string[]): string[] {
+export function assignHelicopters(policeIds: string[], random = Math.random): string[] {
   if (policeIds.length === 1) {
     return [policeIds[0], policeIds[0], policeIds[0]];
   }
   if (policeIds.length === 2) {
     // ランダムで一方に2基、もう一方に1基
     const twoHeliPlayer =
-      policeIds[Math.floor(Math.random() * 2)];
+      policeIds[Math.floor(random() * 2)];
     const oneHeliPlayer = policeIds.find((id) => id !== twoHeliPlayer)!;
     return [twoHeliPlayer, twoHeliPlayer, oneHeliPlayer];
   }
   // 3人: シャッフルして1基ずつ
   const shuffled = [...policeIds];
   for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   return shuffled;

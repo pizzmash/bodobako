@@ -1,6 +1,7 @@
+import { fixedRuntime } from "../../../testing/replay.js";
 import { describe, it, expect } from "vitest";
 import { sonicRestaurantGame } from "../definition.js";
-import { buildMenuTree, createDeck } from "../logic.js";
+import { buildMenuTree } from "../logic.js";
 import { CARD_COUNTS, type Card, type SonicRestaurantState } from "../types.js";
 
 const P1 = "player1";
@@ -248,5 +249,16 @@ describe("getCurrentPlayerId", () => {
   it("空文字を返す（非ターン制ゲーム）", () => {
     const state = sonicRestaurantGame.createInitialState([P1, P2]);
     expect(sonicRestaurantGame.getCurrentPlayerId(state)).toBe("");
+  });
+});
+
+describe("本人用の表示", () => {
+  it("音速飯点のメニュー木と他人の手札は送らない", () => {
+    const def = sonicRestaurantGame;
+    const state = def.createInitialState(["a", "b"], "a", fixedRuntime(1));
+    const view = def.getPlayerView(state, "a");
+    expect(view).not.toHaveProperty("currentNode");
+    expect(view.hands.a).toEqual(state.hands.a);
+    expect(view.hands.b).toEqual(state.hands.b.map(() => "?"));
   });
 });

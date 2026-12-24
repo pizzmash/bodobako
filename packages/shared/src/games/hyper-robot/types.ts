@@ -36,6 +36,8 @@ export interface HyperRobotState {
   biddingOpen: boolean;
   nextOrderId: number;
   timerVersion: number;
+  /** 宣言タイマーの開始時刻（ミリ秒）。未開始または旧データでは省略。 */
+  timerStartedAt?: number;
   currentBidIndex: number;
   moveCount: number;
   robotsSnapshot: Record<RobotColor, Position>;
@@ -47,6 +49,11 @@ export interface HyperRobotState {
   revealingPlayer: string | null;     // revealing フェーズで獲得したプレイヤーID
   lastFailureRobots: Record<RobotColor, Position> | null; // 失敗時の最終ロボット位置（ポップアップ表示用）
 }
+
+export type HyperRobotView = Omit<HyperRobotState, "timerStartedAt"> & {
+  /** 配信時点での経過時間。端末の時計とサーバーの時計を比較しない。 */
+  timerElapsedMs?: number;
+};
 
 export type HyperRobotMove =
   | { type: "start-game"; winChips: number }

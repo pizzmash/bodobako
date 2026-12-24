@@ -101,7 +101,6 @@ export function Bridge({ state, highlightedTile, getName, getPhotoURL, getMeeple
     if (newFlights.length > 0) {
       setInFlight(newFlights);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.bridgePositions, state.goalSlots, state.goals, state.phase, state.playerIds]);
 
   // ステップ進行 (150ms/マス)
@@ -182,7 +181,6 @@ export function Bridge({ state, highlightedTile, getName, getPhotoURL, getMeeple
         playerId: s.playerId,
         color: resolveMeeple(s.playerId),
       }));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.goalSlots, state.playerIds, goalFallingPids, goalArrivingPids, getMeepleColor]);
 
   /** タイルの中央ピクセル位置 (コンテナのローカル座標系) を返す */

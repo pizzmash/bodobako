@@ -1,8 +1,8 @@
 import type { GameDefinition } from "../../types/game.js";
-import type { BluffitState, BluffitMove } from "./types.js";
+import type { BluffitState, BluffitMove, BluffitView } from "./types.js";
 import { applyMove, createInitialState, getPlayerView, getRanking, validateMove } from "./logic.js";
 
-export const bluffitDefinition: GameDefinition<BluffitState, BluffitMove> = {
+export const bluffitDefinition: GameDefinition<BluffitState, BluffitMove, BluffitView> = {
   id: "bluffit",
   name: "ブラフィット",
   description: "伏せた1枚で読み合うBLUFFIT。場の得点を取るか、一騎打ちで奪うか。",

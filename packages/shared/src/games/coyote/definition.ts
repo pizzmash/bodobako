@@ -40,9 +40,9 @@ export function getCoyoteLogEntries(prev: CoyotePublicState, next: CoyotePublicS
   if (next.roundNumber > prev.roundNumber) entries.push({ playerId: next.playerIds[next.currentPlayerIndex], message: `ラウンド${next.roundNumber}開始`, tag: '配札' });
   return entries;
 }
-export const coyoteDefinition: GameDefinition<CoyoteState, CoyoteMove> = {
+export const coyoteDefinition: GameDefinition<CoyoteState, CoyoteMove, CoyotePlayerView> = {
   id: 'coyote', name: 'コヨーテ', description: '自分だけ見えない。数字を上げるか、見破るか。月夜のブラフカードゲーム', minPlayers: 2, maxPlayers: 10,
-  createInitialState: playerIds => createCoyoteState(playerIds),
+  createInitialState: (playerIds, _hostId, runtime) => createCoyoteState(playerIds, runtime?.random),
   parseMove(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const m = raw as Record<string, unknown>;
@@ -59,15 +59,15 @@ export const coyoteDefinition: GameDefinition<CoyoteState, CoyoteMove> = {
     if (move.type === 'challenge') return state.lastBid !== null && state.lastBid.playerId !== playerId;
     return move.type === 'bid' && Number.isSafeInteger(move.value) && move.value >= 1 && (state.lastBid === null || move.value > state.lastBid.value);
   },
-  applyMove(state, move, playerId) {
+  applyMove(state, move, playerId, runtime) {
     const next = structuredClone(state);
     next.revision++;
     if (move.type === 'bid') {
       next.lastBid = { playerId, value: move.value };
       next.roundBids.push(next.lastBid);
       next.currentPlayerIndex = nextCoyotePlayer(next, next.currentPlayerIndex);
-    } else if (move.type === 'challenge') resolveCoyoteChallenge(next, playerId);
-    else continueCoyote(next);
+    } else if (move.type === 'challenge') resolveCoyoteChallenge(next, playerId, runtime?.random);
+    else continueCoyote(next, runtime?.random);
     return next;
   },
   getStatus: state => state.phase === 'finished' ? 'finished' : 'playing',

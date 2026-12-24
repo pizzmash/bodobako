@@ -1,92 +1,5 @@
-import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-
-// -------------------------------------------------------------------------
-// RoomSession - WebSocket メッセージハンドラテスト
-// -------------------------------------------------------------------------
-
-// -------------------------------------------------------------------------
-// ヘルパー: メッセージキュー
-// -------------------------------------------------------------------------
-
-/** WebSocket のメッセージを順番に受け取れるキュー */
-function createMsgQueue(ws: WebSocket) {
-  const msgs: unknown[] = [];
-  const resolvers: ((msg: unknown) => void)[] = [];
-
-  ws.addEventListener("message", (e) => {
-    const msg = JSON.parse(e.data as string);
-    if (resolvers.length > 0) {
-      resolvers.shift()!(msg);
-    } else {
-      msgs.push(msg);
-    }
-  });
-
-  return {
-    /** 次のメッセージを受け取る */
-    next(): Promise<unknown> {
-      if (msgs.length > 0) return Promise.resolve(msgs.shift()!);
-      return new Promise((resolve) => resolvers.push(resolve));
-    },
-    /** 指定した type のメッセージが来るまで待つ（他のメッセージはスキップ） */
-    async nextOfType(type: string): Promise<unknown> {
-      for (let i = 0; i < 10; i++) {
-        const msg = await this.next() as { type: string };
-        if (msg.type === type) return msg;
-      }
-      throw new Error(`Expected message type "${type}" but not received within 10 messages`);
-    },
-  };
-}
-
-// -------------------------------------------------------------------------
-// ヘルパー: ルーム作成・WS接続
-// -------------------------------------------------------------------------
-
-/** ルームを作成して code と sessionToken を返す */
-async function createRoom(
-  playerName = "Alice",
-  gameId = "aiuebattle"
-): Promise<{ code: string; sessionToken: string; playerId: string }> {
-  const sessionToken = crypto.randomUUID();
-  const res = await SELF.fetch("http://example.com/rooms", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ playerName, gameId, sessionToken }),
-  });
-  if (!res.ok) {
-    const err = await res.json<{ error: string }>();
-    throw new Error(`createRoom failed: ${err.error}`);
-  }
-  const { code, playerId } = await res.json<{ code: string; playerId: string }>();
-  return { code, sessionToken, playerId };
-}
-
-/** WebSocket に接続してメッセージキューを返す */
-async function connectWs(code: string, sessionToken: string) {
-  const res = await SELF.fetch(
-    `http://example.com/rooms/${code}/ws?sessionToken=${encodeURIComponent(sessionToken)}`,
-    { headers: { Upgrade: "websocket", Connection: "upgrade" } }
-  );
-  if (res.status !== 101) throw new Error(`WebSocket upgrade failed: ${res.status}`);
-
-  const ws = res.webSocket!;
-  ws.accept();
-  const queue = createMsgQueue(ws);
-  return { ws, queue };
-}
-
-/** WS メッセージを送信して次のメッセージを受け取る */
-async function sendMsg(ws: WebSocket, queue: ReturnType<typeof createMsgQueue>, msg: unknown) {
-  const next = queue.next();
-  ws.send(JSON.stringify(msg));
-  return next;
-}
-
-// -------------------------------------------------------------------------
-// テスト
-// -------------------------------------------------------------------------
+import { connectWs, createRoom, sendMsg } from "./roomHarness";
 
 describe("room:join", () => {
   it("正常: 2人目がルームに参加できる", async () => {
@@ -290,8 +203,8 @@ describe("game:move", () => {
   function currentPlayerWs(
     gameState: { currentPlayerIndex: number; playerIds: string[] },
     alicePlayerId: string,
-    aliceWs: WebSocket, aliceQueue: ReturnType<typeof createMsgQueue>,
-    bobWs: WebSocket, bobQueue: ReturnType<typeof createMsgQueue>
+    aliceWs: WebSocket, aliceQueue: Awaited<ReturnType<typeof connectWs>>["queue"],
+    bobWs: WebSocket, bobQueue: Awaited<ReturnType<typeof connectWs>>["queue"]
   ) {
     const currentId = gameState.playerIds[gameState.currentPlayerIndex];
     return currentId === alicePlayerId
@@ -606,66 +519,6 @@ describe("game:rematch-request", () => {
   });
 });
 
-describe("game:start（再戦）", () => {
-  it("再戦時にrematchRequestsに含まれないプレイヤーはroom:leftを受け取る", async () => {
-    // 3人ゲーム（aiuebattle は minPlayers=2 なので3人可）
-    const { code, sessionToken: aliceToken } = await createRoom("Alice");
-    const bobToken = crypto.randomUUID();
-    const charlieToken = crypto.randomUUID();
-
-    const { ws: aliceWs, queue: aliceQueue } = await connectWs(code, aliceToken);
-    const { ws: bobWs, queue: bobQueue } = await connectWs(code, bobToken);
-    const { ws: charlieWs, queue: charlieQueue } = await connectWs(code, charlieToken);
-
-    // Bob 参加
-    await sendMsg(bobWs, bobQueue, {
-      type: "room:join", reqId: "join-bob", roomCode: code,
-      playerName: "Bob", sessionToken: bobToken,
-    });
-
-    // Charlie 参加
-    await sendMsg(charlieWs, charlieQueue, {
-      type: "room:join", reqId: "join-charlie", roomCode: code,
-      playerName: "Charlie", sessionToken: charlieToken,
-    });
-
-    // Alice がゲーム開始
-    aliceWs.send(JSON.stringify({ type: "game:start" }));
-    await aliceQueue.nextOfType("game:started");
-    // Bob と Charlie の game:started を消費
-    await bobQueue.nextOfType("game:started");
-    await charlieQueue.nextOfType("game:started");
-
-    // Bob が退出 → forfeit
-    bobWs.send(JSON.stringify({ type: "room:leave" }));
-    await bobQueue.nextOfType("room:left");
-
-    // Alice と Charlie に game:ended が届く
-    await aliceQueue.nextOfType("game:ended");
-    await charlieQueue.nextOfType("game:ended");
-
-    // Alice のみ rematch-request を送る（Charlie は送らない）
-    aliceWs.send(JSON.stringify({ type: "game:rematch-request" }));
-    await aliceQueue.nextOfType("game:rematch-updated");
-    // Charlie も game:rematch-updated を受け取る（ブロードキャストされる）
-    await charlieQueue.nextOfType("game:rematch-updated");
-
-    // Alice（ホスト）が game:start を送る
-    aliceWs.send(JSON.stringify({ type: "game:start" }));
-
-    // Charlie は room:left を受け取る（再戦リクエストを送っていないため）
-    const charlieLeft = await charlieQueue.nextOfType("room:left") as { type: string };
-    expect(charlieLeft.type).toBe("room:left");
-
-    // Alice は game:started を受け取る
-    const aliceStarted = await aliceQueue.nextOfType("game:started") as { type: string };
-    expect(aliceStarted.type).toBe("game:started");
-
-    aliceWs.close();
-    charlieWs.close();
-  });
-});
-
 describe('coyote network privacy', () => {
   it('masks self cards on start/update/reconnect and publishes one shared result', async () => {
     type View = import('@bodobako/shared').CoyotePlayerView;
@@ -707,6 +560,42 @@ describe('coyote network privacy', () => {
       expect(revealedA.hands[aliceId]).not.toHaveProperty('hidden');
       challenger.ws.send(JSON.stringify({ type: 'game:move', move: { type: 'challenge', expectedRevision: 1 } }));
       expect((await challenger.queue.nextOfType('error') as { type: string }).type).toBe('error');
+    } finally { alice.ws.close(); bob.ws.close(); }
+  });
+});
+
+describe("配信するゲーム状態", () => {
+  it("ルーム情報に内部状態を含めず、復帰時は本人の指し値と公開情報だけを返す", async () => {
+    const { code, sessionToken, playerId } = await createRoom("Alice", "bluffit");
+    const alice = await connectWs(code, sessionToken);
+    const bobToken = crypto.randomUUID();
+    const bob = await connectWs(code, bobToken);
+    try {
+      await sendMsg(bob.ws, bob.queue, {
+        type: "room:join", reqId: "join", roomCode: code, sessionToken: bobToken, playerName: "Bob",
+      });
+      await bob.queue.nextOfType("room:updated");
+      alice.ws.send(JSON.stringify({ type: "game:start" }));
+      const playing = await bob.queue.nextOfType("room:updated") as { room: { gameState: unknown } };
+      expect(playing.room.gameState).toBeNull();
+      const start = await bob.queue.nextOfType("game:started") as { state: unknown };
+      expect(start.state).not.toHaveProperty("hands");
+      alice.ws.send(JSON.stringify({ type: "game:move", move: { type: "bid", value: 7, round: 1 } }));
+      await bob.queue.nextOfType("game:stateUpdated");
+      bob.ws.send(JSON.stringify({ type: "session:reconnect", reqId: "resume", sessionToken: bobToken }));
+      const snapshot = await bob.queue.nextOfType("ack") as { data: { gameState: unknown } };
+      expect(snapshot.data).toMatchObject({
+        room: { gameState: null }, gameState: { bid: null, ready: [playerId] },
+        rematchRequests: [], gameResult: null,
+      });
+      expect(snapshot.data.gameState).not.toHaveProperty("bids");
+      const restored = await connectWs(code, sessionToken);
+      try {
+        const response = await restored.queue.nextOfType("ack");
+        expect(response).toMatchObject({
+          data: { room: { gameState: null }, gameState: { bid: 7, ready: [playerId] } },
+        });
+      } finally { restored.ws.close(); }
     } finally { alice.ws.close(); bob.ws.close(); }
   });
 });

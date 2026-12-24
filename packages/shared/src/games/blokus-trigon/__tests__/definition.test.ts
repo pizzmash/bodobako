@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blokusTrigonDefinition } from "../definition.js";
 import { ALL_PIECES_MASK } from "../logic.js";
-import { PIECES } from "../pieces.js";
 import type { BlokusTrigonMove, BlokusTrigonState } from "../types.js";
 import { NUM_PIECES, START_POSITIONS } from "../types.js";
 

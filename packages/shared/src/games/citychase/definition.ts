@@ -35,7 +35,8 @@ function finalizeCriminalTurn(s: CitychaseState): CitychaseState {
 
 export const citychaseDefinition: GameDefinition<
   CitychaseState,
-  CitychaseMove
+  CitychaseMove,
+  CitychasePlayerView
 > = {
   id: "citychase",
   name: "シティチェイス",
@@ -188,14 +189,15 @@ export const citychaseDefinition: GameDefinition<
   applyMove(
     state: CitychaseState,
     move: CitychaseMove,
-    _playerId: string
+    _playerId: string,
+    runtime,
   ): CitychaseState {
     switch (state.phase) {
       case "role-select": {
         if (move.type !== "assign-criminal") return state;
         const criminalId = move.targetId;
         const policeIds = state.playerIds.filter((id) => id !== criminalId);
-        const helicopterAssignments = assignHelicopters(policeIds);
+        const helicopterAssignments = assignHelicopters(policeIds, runtime?.random);
 
         // police-setupの最初のプレイヤー/ヘリを決定
         const firstHelis = getHelicoptersForPlayer(
@@ -455,7 +457,7 @@ export const citychaseDefinition: GameDefinition<
     }
   },
 
-  getLogEntries(prevState: CitychaseState, newState: CitychaseState): GameLogEntry[] {
+  getLogEntries(prevState: CitychasePlayerView, newState: CitychasePlayerView): GameLogEntry[] {
     const entries: GameLogEntry[] = [];
 
     // 役割決定

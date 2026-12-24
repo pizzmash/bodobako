@@ -1,3 +1,4 @@
+import { startMatch } from "../fixtures/room";
 import { expect, test } from "@playwright/test";
 
 test("ブラフィットをPCとスマホで開始し、再接続・一騎打ち・最終戦・再戦まで同期する", async ({
@@ -7,17 +8,7 @@ test("ブラフィットをPCとスマホで開始し、再接続・一騎打ち
   const host = await browser.newPage();
   const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const pages = [host, guest];
-  for (const [i, p] of pages.entries()) {
-    await p.goto("/");
-    await p.getByRole("textbox", { name: "プレイヤー名入力" }).fill(i ? "Guest" : "Host");
-    await p.getByRole("button", { name: "ゲームを始める" }).click();
-  }
-  await host.getByRole("searchbox", { name: "ゲーム検索" }).fill("ブラフィット");
-  await host.getByLabel("ブラフィットのルームを作成").click();
-  await expect(host).toHaveURL(/\/room\/[A-Z0-9]{4}/);
-  await guest.getByRole("textbox", { name: "ルームコード入力" }).fill(host.url().slice(-4));
-  await guest.getByRole("button", { name: "ルームに参加" }).click();
-  await host.getByRole("button", { name: "ゲーム開始" }).click();
+  await startMatch(pages, "ブラフィット", ["Host", "Guest"]);
 
   for (let round = 1; round <= 11; round++) {
     for (const p of pages) {
@@ -78,21 +69,7 @@ test("ブラフィットをPCとスマホで開始し、再接続・一騎打ち
 });
 test("一騎打ちを見守る第三者には両方の指し値が伏せられる", async ({ browser }) => {
   const pages = await Promise.all([0, 1, 2].map(() => browser.newPage()));
-  const [host] = pages;
-  for (const [i, page] of pages.entries()) {
-    await page.goto("/");
-    await page.getByRole("textbox", { name: "プレイヤー名入力" }).fill(`席${i + 1}`);
-    await page.getByRole("button", { name: "ゲームを始める" }).click();
-    if (i === 0) {
-      await host.getByRole("searchbox", { name: "ゲーム検索" }).fill("ブラフィット");
-      await host.getByLabel("ブラフィットのルームを作成").click();
-    } else {
-      await page.getByRole("textbox", { name: "ルームコード入力" }).fill(host.url().slice(-4));
-      await page.getByRole("button", { name: "ルームに参加" }).click();
-    }
-    await expect(page).toHaveURL(/\/room\/[A-Z0-9]{4}/);
-  }
-  await host.getByRole("button", { name: "ゲーム開始" }).click();
+  await startMatch(pages, "ブラフィット", ["席1", "席2", "席3"]);
   for (const page of pages) {
     await page.getByRole("button", { name: "指し値 5 を選ぶ", exact: true }).click();
     await page.getByRole("button", { name: "5 を伏せる" }).click();

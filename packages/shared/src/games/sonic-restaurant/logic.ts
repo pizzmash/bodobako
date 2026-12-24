@@ -97,10 +97,10 @@ export function createDeck(): Card[] {
 /**
  * Fisher-Yates アルゴリズムで配列をシャッフル
  */
-export function shuffleArray<T>(array: T[]): T[] {
+export function shuffleArray<T>(array: T[], random = Math.random): T[] {
   const shuffled = [...array];
   for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   return shuffled;
@@ -109,7 +109,7 @@ export function shuffleArray<T>(array: T[]): T[] {
 /**
  * 指定カードが現在の場の状態で出せるか判定
  */
-export function canPlayCard(state: SonicRestaurantState, card: Card): boolean {
+export function canPlayCard(state: Pick<SonicRestaurantState, "currentNode">, card: Card): boolean {
   // 「とりけし」カードは常に出せる
   if (card === "とりけし") {
     return true;

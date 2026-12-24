@@ -36,7 +36,7 @@ interface AuthContextValue {
   favoriteGames: string[];
   /** ゲームのお気に入りをトグル（ログイン必須） */
   toggleFavorite: (gameId: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle?: () => Promise<void>;
   signOut: () => Promise<void>;
   updateDisplayName: (name: string) => Promise<void>;
   updateAvatar: (file: File) => Promise<void>;
@@ -44,7 +44,7 @@ interface AuthContextValue {
   updateCardStyle: (style: PlayerCardStyle) => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextValue>(null!);
+export const AuthContext = createContext<AuthContextValue>(null!);
 
 export function useAuth() {
   return useContext(AuthContext);
@@ -79,6 +79,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Firebase トークンの自動更新に対応するため onIdTokenChanged を使う
   useEffect(() => {
+    if (!auth) {
+      setIsAuthLoading(false);
+      return;
+    }
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (user) {
@@ -124,12 +128,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
+    if (!auth) return;
     await signInWithPopup(auth, googleProvider);
     // onIdTokenChanged が自動的に発火してトークン・プロフィールが更新される
   }, []);
 
   const signOut = useCallback(async () => {
-    await firebaseSignOut(auth);
+    if (auth) await firebaseSignOut(auth);
   }, []);
 
   const updateDisplayName = useCallback(async (name: string) => {
@@ -233,7 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         cardStyle,
         favoriteGames,
         toggleFavorite,
-        signInWithGoogle,
+        signInWithGoogle: auth ? signInWithGoogle : undefined,
         signOut,
         updateDisplayName,
         updateAvatar,

@@ -29,19 +29,19 @@ function findCard(state: NanaState, cardId: number): NanaCard {
   throw new Error(`Card not found: ${cardId}`);
 }
 
-export const nanaDefinition: GameDefinition<NanaState, NanaMove> = {
+export const nanaDefinition: GameDefinition<NanaState, NanaMove, NanaStateView> = {
   id: "nana",
   name: "ナナ",
   description: "7をねらえ！3枚ペアの神経衰弱ゲーム",
   minPlayers: 2,
   maxPlayers: 5,
 
-  createInitialState(playerIds: string[]): NanaState {
+  createInitialState(playerIds: string[], _hostId, runtime): NanaState {
     const playerCount = playerIds.length;
     const handSize = HAND_SIZES[playerCount];
     const fieldSize = FIELD_SIZES[playerCount];
 
-    const deck = createDeck(playerCount);
+    const deck = createDeck(playerCount, runtime?.random);
 
     let idx = 0;
 
@@ -260,11 +260,11 @@ export const nanaDefinition: GameDefinition<NanaState, NanaMove> = {
     return [state.winnerId, ...others];
   },
 
-  getCurrentPlayerId(state: NanaState): string {
+  getCurrentPlayerId(state: NanaState | NanaStateView): string {
     return state.playerIds[state.currentPlayerIndex];
   },
 
-  getLogEntries(prevState: NanaState, newState: NanaState): GameLogEntry[] {
+  getLogEntries(prevState: NanaStateView, newState: NanaStateView): GameLogEntry[] {
     const entries: GameLogEntry[] = [];
     const prevPendingResult = prevState.pendingResult ?? null;
     const pendingResult = newState.pendingResult ?? null;
@@ -327,24 +327,26 @@ export const nanaDefinition: GameDefinition<NanaState, NanaMove> = {
       ...(state.hands[playerId] ?? []).map((c) => c.id),
     ]);
 
-    const maskCard = (card: NanaCard): NanaCardView =>
-      visibleIds.has(card.id)
-        ? card
-        : { id: card.id, number: null };
-
-    const maskFieldCard = (card: NanaCard | null): NanaCardView | null =>
-      card === null ? null : maskCard(card);
+    // 旧対戦も含め内部 ID は数字と対応する。公開 ID は場・手札の位置だけで決め、
+    // 取得済みの場札を詰めず、めくり中の履歴も同じ ID に変換する。
+    const publicIds = new Map<number, number>();
+    const maskCard = (card: NanaCard, id: number): NanaCardView => {
+      publicIds.set(card.id, id);
+      return { id, number: visibleIds.has(card.id) ? card.number : null };
+    };
+    const fieldCards = state.fieldCards.map((card, i) => card && maskCard(card, i));
+    const handSize = HAND_SIZES[state.playerIds.length];
+    const hands = Object.fromEntries(state.playerIds.map((id, seat) => {
+      const offset = fieldCards.length + seat * handSize;
+      return [id, state.hands[id].map((card, i) => maskCard(card, offset + i))];
+    }));
 
     return {
       ...state,
       pendingResult: state.pendingResult ?? null,
-      fieldCards: state.fieldCards.map(maskFieldCard),
-      hands: Object.fromEntries(
-        Object.entries(state.hands).map(([pid, hand]) => [
-          pid,
-          hand.map(maskCard),
-        ]),
-      ),
+      fieldCards,
+      hands,
+      turnFlips: state.turnFlips.map(flip => ({ ...flip, cardId: publicIds.get(flip.cardId)! })),
     };
   },
 };

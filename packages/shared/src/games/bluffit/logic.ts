@@ -1,12 +1,13 @@
+import type { GameRuntime } from "../../types/game.js";
 import type { BluffitMove, BluffitState, BluffitView } from "./types.js";
 
 const deck = () => Array.from({ length: 10 }, (_, i) => i + 1);
 const sum = (cards: number[]) => cards.reduce((total, card) => total + card, 0);
 
-function shuffled(cards: number[]) {
+function shuffled(cards: number[], random: () => number) {
   const result = [...cards];
   for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [result[i], result[j]] = [result[j], result[i]];
   }
   return result;
@@ -16,13 +17,14 @@ function clockwise(ids: string[], first: number) {
   return [...ids.slice(first), ...ids.slice(0, first)];
 }
 
-export function createInitialState(playerIds: string[]): BluffitState {
+export function createInitialState(playerIds: string[], _hostId?: string, runtime?: GameRuntime): BluffitState {
+  const random = runtime?.random ?? Math.random;
   return {
     playerIds,
-    order: clockwise(playerIds, Math.floor(Math.random() * playerIds.length)),
+    order: clockwise(playerIds, Math.floor(random() * playerIds.length)),
     hands: Object.fromEntries(playerIds.map((id) => [id, deck()])),
     piles: Object.fromEntries(playerIds.map((id) => [id, []])),
-    market: shuffled(deck()).slice(0, playerIds.length),
+    market: shuffled(deck(), random).slice(0, playerIds.length),
     round: 1,
     phase: "bid",
     turn: 0,
@@ -46,7 +48,7 @@ export function validateMove(s: BluffitState, m: BluffitMove, id: string) {
   return m.type === "challenge" && m.target !== id && Object.hasOwn(s.claims, m.target);
 }
 
-function settle(s: BluffitState) {
+function settle(s: BluffitState, random: () => number) {
   let highest = 0;
   let first = s.order[0];
   for (const id of s.order) {
@@ -59,7 +61,7 @@ function settle(s: BluffitState) {
       first = id;
     }
   }
-  s.market = s.round === 11 ? [] : shuffled(Object.values(s.bids));
+  s.market = s.round === 11 ? [] : shuffled(Object.values(s.bids), random);
   s.lastAwards = { round: s.round, prizes: s.claims };
   s.bids = {};
   s.claims = {};
@@ -75,7 +77,7 @@ function settle(s: BluffitState) {
   s.phase = s.order.length ? "bid" : "finished";
 }
 
-export function applyMove(state: BluffitState, m: BluffitMove, id: string): BluffitState {
+export function applyMove(state: BluffitState, m: BluffitMove, id: string, runtime?: GameRuntime): BluffitState {
   const s = structuredClone(state);
   if (m.type === "challenge") {
     s.pendingDuel = { round: s.round, attacker: id, defender: m.target, prize: s.claims[m.target] };
@@ -100,7 +102,7 @@ export function applyMove(state: BluffitState, m: BluffitMove, id: string): Bluf
     s.duels.push({ ...duel, attack, defense, winner });
     s.pendingDuel = null;
   }
-  if (++s.turn === s.order.length) settle(s);
+  if (++s.turn === s.order.length) settle(s, runtime?.random ?? Math.random);
   return s;
 }
 

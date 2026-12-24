@@ -1,3 +1,4 @@
+import { fixedRuntime } from "../../../testing/replay.js";
 import { describe, expect, it } from "vitest";
 import { hyperRobotDefinition } from "../definition.js";
 import type { HyperRobotState, RobotColor, TargetMark } from "../types.js";
@@ -358,6 +359,32 @@ describe("bid 更新ロジック", () => {
     });
     const s = hyperRobotDefinition.applyMove(state, { type: "bid", count: 3 }, "p2");
     expect(s.timerVersion).toBe(3);
+  });
+
+  it("再接続時に経過時間を復元し、最少手数の更新と再宣言でだけ再始動する", () => {
+    const def = hyperRobotDefinition;
+    let time = 0;
+    const clock = { ...fixedRuntime(1), now: () => time };
+    let s = def.createInitialState(["p1", "p2"], "p1", clock);
+    s = def.applyMove(s, { type: "start-game", winChips: 3 }, "p1", clock);
+    expect(def.getPlayerView(s, "p1", clock)).not.toHaveProperty("timerElapsedMs");
+    s = def.applyMove(s, { type: "bid", count: 5 }, "p1", clock);
+    time += 9000;
+    s = def.applyMove(s, { type: "bid", count: 7 }, "p2", clock);
+    const restored = def.getPlayerView(structuredClone(s), "p2", clock);
+    expect(restored.timerElapsedMs).toBe(9000);
+    expect(restored).not.toHaveProperty("timerStartedAt");
+    s = def.applyMove(s, { type: "bid", count: 4 }, "p2", clock);
+    time += 250;
+    expect(def.getPlayerView(s, "p1", clock).timerElapsedMs).toBe(250);
+    s = def.applyMove(s, { type: "end-bidding" }, "p1", clock);
+    expect(def.getPlayerView(s, "p1", clock)).not.toHaveProperty("timerElapsedMs");
+    s = def.applyMove(s, { type: "give-up" }, "p2", clock);
+    s = def.applyMove(s, { type: "give-up" }, "p1", clock);
+    time += 3000;
+    expect(def.getPlayerView(s, "p1", clock)).toMatchObject({ isRetry: true, timerElapsedMs: 3000 });
+    s = def.applyMove(s, { type: "end-bidding" }, "p1", clock);
+    expect(def.getPlayerView(s, "p1", clock)).not.toHaveProperty("timerElapsedMs");
   });
 });
 
@@ -1111,5 +1138,16 @@ describe("getRanking - 3人以上", () => {
     const ranking = hyperRobotDefinition.getRanking(state);
     // p2 と p3 が同値 → 引き分けのグループがある → null
     expect(ranking).toBeNull();
+  });
+});
+
+describe("本人用の表示", () => {
+  it("ハイパーロボットは盤面と残数が同じなら次の出題順を区別できない", () => {
+    const def = hyperRobotDefinition;
+    const state = def.createInitialState(["a", "b"], "a", fixedRuntime(1));
+    const reversed = {
+      ...state, allTargets: [...state.allTargets].reverse(), remainingTargets: [...state.remainingTargets].reverse(),
+    };
+    expect(def.getPlayerView(state, "a")).toEqual(def.getPlayerView(reversed, "a"));
   });
 });

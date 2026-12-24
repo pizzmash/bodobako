@@ -1,21 +1,9 @@
+import { setupPlayer } from "../fixtures/room";
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // シティチェイスゲームフロー（2タブ使用）
 // -------------------------------------------------------------------------
-
-async function setupPlayer(page: Page, name: string) {
-  await page.goto("/");
-  const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" });
-  try {
-    await nameInput.waitFor({ state: "visible", timeout: 8000 });
-    await nameInput.fill(name);
-    await page.getByRole("button", { name: "ゲームを始める" }).click();
-    await expect(nameInput).not.toBeVisible();
-  } catch {
-    // 名前が既にlocalStorageに設定済み、またはモーダルが表示されていない
-  }
-}
 
 /** 2つのページから、特定テキストが表示されている方を返す */
 async function findPageWithText(

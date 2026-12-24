@@ -170,7 +170,6 @@ export function DrawCardsView({ state, myId, playerNames, onDraw }: DrawCardsVie
     if (drawQueue.length === 0 && lastDrawer === myId && drawnCard != null) return;
     const t = setTimeout(() => onDraw(), 300);
     return () => clearTimeout(t);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentDrawer, state.drawPileCount]);
 
   useEffect(() => {
@@ -188,7 +187,6 @@ export function DrawCardsView({ state, myId, playerNames, onDraw }: DrawCardsVie
       sendAckIfNeeded(ack);
     }, 2000);
     return () => clearTimeout(t);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawnCard, state.drawPileCount]);
 
   const drawerName = playerNames[currentDrawer ?? ""] ?? currentDrawer ?? "";

@@ -1,23 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { setupPlayer } from "../fixtures/room";
+import { ports } from "../../scripts/ports";
+import { expect, test } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // ルーム作成・参加・退出フローテスト（2タブ使用）
 // -------------------------------------------------------------------------
-
-/** 名前を設定してロビーを表示する */
-async function setupPlayer(page: Page, name: string) {
-  await page.goto("/");
-  // 既に名前が設定されていなければ設定する
-  const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" });
-  try {
-    await nameInput.waitFor({ state: "visible", timeout: 8000 });
-    await nameInput.fill(name);
-    await page.getByRole("button", { name: "ゲームを始める" }).click();
-    await expect(nameInput).not.toBeVisible();
-  } catch {
-    // 名前が既にlocalStorageに設定済み、またはモーダルが表示されていない
-  }
-}
 
 test.describe("ルーム作成・参加フロー", () => {
   test("ルームを作成すると /room/:code に遷移する", async ({ page }) => {
@@ -105,7 +92,7 @@ test.describe("ルームページ - 直接アクセス", () => {
   test("/room/:code に直接アクセスして参加できる", async ({ page }) => {
     // まずルームを API で作成する
     const sessionToken = crypto.randomUUID();
-    const res = await page.request.post("http://localhost:8787/rooms", {
+    const res = await page.request.post(`${ports(true).apiURL}/rooms`, {
       data: { playerName: "Alice", gameId: "aiuebattle", sessionToken },
       headers: { "Content-Type": "application/json" },
     });

@@ -42,15 +42,6 @@ function setBit(row: number, col: number): string {
   return toHex(1n << BigInt(row * BOARD_SIZE + col));
 }
 
-/** 複数マスをセットした hex を返す */
-function setBits(...positions: [number, number][]): string {
-  let bb = 0n;
-  for (const [r, c] of positions) {
-    bb |= 1n << BigInt(r * BOARD_SIZE + c);
-  }
-  return toHex(bb);
-}
-
 // ---------------------------------------------------------------------------
 // canPlace
 // ---------------------------------------------------------------------------

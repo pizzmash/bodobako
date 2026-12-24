@@ -253,11 +253,11 @@ export function assembleBoard(arrangement: [0 | 1 | 2 | 3, 0 | 1 | 2 | 3, 0 | 1 
   return { rightWalls, bottomWalls, targets };
 }
 
-export function generateRandomBoard(): AssembledBoard {
+export function generateRandomBoard(random = Math.random): AssembledBoard {
   const indices: [0 | 1 | 2 | 3, 0 | 1 | 2 | 3, 0 | 1 | 2 | 3, 0 | 1 | 2 | 3] = [0, 1, 2, 3];
   // Fisher-Yates shuffle
   for (let i = 3; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     const tmp = indices[i]!;
     indices[i] = indices[j]!;
     indices[j] = tmp;

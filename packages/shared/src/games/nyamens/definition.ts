@@ -15,27 +15,27 @@ import {
 } from "./logic.js";
 import type { NyaCard, NyaMensMove, NyaMensPlayerView, NyaMensState, NyaRole } from "./types.js";
 
-export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
+export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMensPlayerView> = {
   id: "nyamens",
   name: "ニャーメンズ",
   description: "アサシンが潜む協力修理ゲーム。全30枚のカードを順番に並べ修理を完成させよ！",
   minPlayers: 2,
   maxPlayers: 5,
 
-  createInitialState(playerIds: string[]): NyaMensState {
+  createInitialState(playerIds: string[], _hostId, runtime): NyaMensState {
     const playerCount = playerIds.length;
     const handSize = getHandSize(playerCount);
     const eventCardCount = getEventCardCount(playerCount);
 
     // 役職割り当て
-    const rolePool = shuffleArray(getRolePool(playerCount));
+    const rolePool = shuffleArray(getRolePool(playerCount), runtime?.random);
     const roles: Record<string, NyaRole> = {};
     for (let i = 0; i < playerIds.length; i++) {
       roles[playerIds[i]!] = rolePool[i]!;
     }
 
     // 数字カード 1〜30 をシャッフルして手札配布
-    const numberedCards = shuffleArray(Array.from({ length: 30 }, (_, i) => i + 1));
+    const numberedCards = shuffleArray(Array.from({ length: 30 }, (_, i) => i + 1), runtime?.random);
     const hands: Record<string, number[]> = {};
     let cardIdx = 0;
     for (const pid of playerIds) {
@@ -49,11 +49,11 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
       "shirokuma", "shirokuma",
       "tuning", "tuning",
     ] as const;
-    const selectedEvents = shuffleArray([...allEvents]).slice(0, eventCardCount);
+    const selectedEvents = shuffleArray([...allEvents], runtime?.random).slice(0, eventCardCount);
 
     // 残り数字カード + イベントカード → シャッフルしてドロー山
     const remainingNumbers = numberedCards.slice(cardIdx);
-    const drawPile = shuffleArray([...remainingNumbers, ...selectedEvents]);
+    const drawPile = shuffleArray([...remainingNumbers, ...selectedEvents], runtime?.random);
 
     return {
       phase: "role-reveal",
@@ -220,7 +220,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
     }
   },
 
-  applyMove(state: NyaMensState, move: NyaMensMove, playerId: string): NyaMensState {
+  applyMove(state: NyaMensState, move: NyaMensMove, playerId: string, runtime): NyaMensState {
     switch (state.phase) {
       case "role-reveal": {
         if (move.type !== "role-ready") return state;
@@ -233,7 +233,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
 
       case "dice-roll": {
         if (move.type !== "roll-dice") return state;
-        const roll = Math.floor(Math.random() * 6) + 1;
+        const roll = Math.floor((runtime?.random ?? Math.random)() * 6) + 1;
 
         if (roll === 1) {
           // 焼却: リサイクルボックスのカードを廃棄
@@ -312,7 +312,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
         if (move.type === "confirm-submission") {
           // 全選択カードを集めてシャッフル
           const allCards = Object.values(state.selectedCards).flat();
-          const shuffled = shuffleArray(allCards);
+          const shuffled = shuffleArray(allCards, runtime?.random);
           // 各プレイヤーの手札から選択カードを削除
           const newHands = { ...state.hands };
           for (const [pid, cards] of Object.entries(state.selectedCards)) {
@@ -470,7 +470,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
           // 手札が空で実行不可 → 修理失敗
           return { ...state, phase: "vote", votes: {} };
         }
-        const randomIndex = Math.floor(Math.random() * targetHand.length);
+        const randomIndex = Math.floor((runtime?.random ?? Math.random)() * targetHand.length);
         const pickedCard = targetHand[randomIndex]!;
         const newTargetHand = targetHand.filter((_, i) => i !== randomIndex);
         const newHands = { ...state.hands, [move.playerId]: newTargetHand };
@@ -546,10 +546,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
     return [...assassinIds, ...nyamenIds];
   },
 
-  getLogEntries(prevState: NyaMensState, newState: NyaMensState): GameLogEntry[] {
-    // クライアントサイドでは NyaMensPlayerView が渡される
-    const prev = prevState as unknown as NyaMensPlayerView;
-    const next = newState as unknown as NyaMensPlayerView;
+  getLogEntries(prev: NyaMensPlayerView, next: NyaMensPlayerView): GameLogEntry[] {
     const entries: GameLogEntry[] = [];
 
     // ロール確認完了
@@ -604,7 +601,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
     return entries;
   },
 
-  getCurrentPlayerId(state: NyaMensState): string {
+  getCurrentPlayerId(state: NyaMensState | NyaMensPlayerView): string {
     const dutyPlayer = state.playerOrder[state.repairDutyIndex] ?? state.playerOrder[0]!;
     switch (state.phase) {
       // 全員同時入力フェーズ：特定の手番プレイヤーなし

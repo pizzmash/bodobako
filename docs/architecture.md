@@ -1,0 +1,31 @@
+# アーキテクチャと通信
+
+| 領域 | 入口 | 責務 |
+| --- | --- | --- |
+| shared | [GameDefinition](../packages/shared/src/types/game.ts)、[ゲーム一覧](../packages/shared/src/games/index.ts) | ゲームの初期化、入力解析、ルール、勝敗、プレイヤー別の表示 |
+| worker | [HTTP](../packages/worker/src/index.ts)、[RoomSession](../packages/worker/src/RoomSession.ts) | Hono、ルームごとの Durable Object、WebSocket、保存、切断猶予 |
+| client | [App](../packages/client/src/App.tsx)、[RoomContext](../packages/client/src/context/RoomContext.tsx)、[GameView](../packages/client/src/components/GameView.tsx) | React Router、ブラウザのセッション、盤面とサイドバー |
+
+## 対戦の流れ
+
+1. ロビー `/` で名前を入力し、作成は HTTP `POST /rooms`、参加は WebSocket の `room:join`。セッションはブラウザの localStorage に保持する。ルームの URL は `/room/:code`。
+2. [socket](../packages/client/src/lib/socket.ts) が接続を維持する。参加と明示的な復帰は reqId と ack で対応付ける。[メッセージ型](../packages/shared/src/types/protocol.ts) を参照。
+3. ホストの開始操作で Worker が参加順をシャッフルし、ゲームを初期化する。手の確定は parseMove → validateMove → applyMove。状態は DO storage の room に保存する。
+4. shared の登録からゲーム ID、内部状態、手、プレイヤー別表示の型を導出する。[client の登録](../packages/client/src/games/registry.ts)から Board と PlayerSlot を読み込み、本人向け状態を表示する。[useGameLog](../packages/client/src/hooks/useGameLog.ts) が表示の差分からログを生成する。終了時には結果と再戦希望を共有する。
+5. 直接アクセスと再読み込みは [RoomPage](../packages/client/src/components/RoomPage.tsx) が制御する。既存セッションの復帰を試し、失敗時に参加処理へ移る。ブラウザの戻る操作は退出確認を挟む。
+
+## 認証とプロフィール
+
+ゲスト対戦では Firebase は不要。設定時は [AuthContext](../packages/client/src/context/AuthContext.tsx) で Google ログインと ID トークンを管理し、Worker が jose で検証する。プロフィール、フレンド、招待は [R2 の保存処理](../packages/worker/src/lib/r2UserStorage.ts) が担当する。ローカルのゲスト E2E は実際の Google ログインを検証しない。
+
+## 状態の復元
+
+- 全員共通の RoomInfo の gameState は互換用の null。開始・更新・復帰の本体は同じプレイヤー別変換を使う。結果の参加者一覧は退出者の名前も表示できるよう終了時に保持する。
+- 入室後の通信再開では socket が `session:reconnect` を明示的に送り、対応する ack の RoomSnapshot を RoomContext に渡す。ページ再読み込みとロビーからの `room:join` も同じ復元処理を使う。接続直後の固定 ID の ack は個別リクエストへの応答と区別する。本人の席は作成時の HTTP 応答または本人用のスナップショットで確定する。
+- 対戦ごとに gameInstanceId を変え、手を適用するたびに revision を増やす。再接続で同じ更新を繰り返し適用せず、再戦中は前の対戦の更新を無視する。旧形式のルームは初回の読み込みで不足する対戦 ID と結果の参加者一覧を補い、次の休眠に備えて保存する。旧形式で既に退出していた参加者は復元できない。
+
+## 切断・退出・再戦
+
+- 同じ席の接続がすべて閉じた時点から標準30秒の猶予を設ける。復帰すればその席の予約を解除。DO の alarm はルームに1つなので、未処理のうち最も早い期限に合わせる。
+- 明示的な退出と猶予切れを同じ処理で確定する。ホストがいなくなった場合は、退出予約のない残存者を優先して入室順に引き継ぐ。プレイ中の退出は従来通りその人の敗退で対戦終了。最後の1人が退出すると保存データを削除する。
+- 再戦では希望者にホストが含まれ、最小人数が揃ったことを再確認してから非参加者に room:left を送る。希望を収集しない開始操作は従来通り全員で開始する。

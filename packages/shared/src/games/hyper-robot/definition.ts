@@ -1,4 +1,4 @@
-import type { GameDefinition, GameLogEntry } from "../../types/game.js";
+import type { GameDefinition, GameLogEntry, GameRuntime } from "../../types/game.js";
 import { generateRandomBoard } from "./board.js";
 import {
     getWinChips,
@@ -12,6 +12,7 @@ import type {
     Direction,
     HyperRobotMove,
     HyperRobotState,
+    HyperRobotView,
     Position,
     RobotColor,
     TargetMark,
@@ -19,10 +20,10 @@ import type {
 
 const ROBOT_COLORS: RobotColor[] = ["red", "yellow", "green", "blue", "silver"];
 
-function shuffleArray<T>(arr: T[]): T[] {
+function shuffleArray<T>(arr: T[], random = Math.random): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     const tmp = a[i]!;
     a[i] = a[j]!;
     a[j] = tmp;
@@ -70,6 +71,7 @@ function startSolving(state: HyperRobotState): HyperRobotState {
   return {
     ...state,
     biddingOpen: false,
+    timerStartedAt: undefined,
     phase: "solving",
     currentBidIndex: 0,
     moveCount: 0,
@@ -79,10 +81,10 @@ function startSolving(state: HyperRobotState): HyperRobotState {
   };
 }
 
-function advanceTarget(state: HyperRobotState): HyperRobotState {
+function advanceTarget(state: HyperRobotState, random = Math.random): HyperRobotState {
   let remaining = [...state.remainingTargets];
   if (remaining.length === 0) {
-    remaining = shuffleArray([...state.allTargets]);
+    remaining = shuffleArray([...state.allTargets], random);
   }
   const currentTarget = remaining[0]!;
   const newRemaining = remaining.slice(1);
@@ -96,6 +98,7 @@ function advanceTarget(state: HyperRobotState): HyperRobotState {
     bids: [],
     biddingOpen: true,
     timerVersion: 0,
+    timerStartedAt: undefined,
     isRetry: false,
     confirmedBidders: [],
     revealingTarget: null,
@@ -104,7 +107,7 @@ function advanceTarget(state: HyperRobotState): HyperRobotState {
   };
 }
 
-function nextSolver(state: HyperRobotState): HyperRobotState {
+function nextSolver(state: HyperRobotState, runtime?: GameRuntime): HyperRobotState {
   // 失敗時の最終ロボット位置を記録（state.robots は呼び出し元が最終位置を持つ）
   const lastFailureRobots = copyRobots(state.robots);
 
@@ -128,7 +131,7 @@ function nextSolver(state: HyperRobotState): HyperRobotState {
       isRetry: false,
       phase: "bidding",
       lastFailureRobots,
-    });
+    }, runtime?.random);
   }
   // 1回目の全員失敗 → isRetry:true で即時タイマー開始
   return {
@@ -141,6 +144,7 @@ function nextSolver(state: HyperRobotState): HyperRobotState {
     moveCount: 0,
     isRetry: true,
     timerVersion: state.timerVersion + 1,
+    timerStartedAt: runtime?.now() ?? Date.now(),
     confirmedBidders: [],
     revealingTarget: null,
     revealingPlayer: null,
@@ -155,17 +159,17 @@ function getDirectionStr(prev: Position, next: Position): string {
   return "左";
 }
 
-export const hyperRobotDefinition: GameDefinition<HyperRobotState, HyperRobotMove> = {
+export const hyperRobotDefinition: GameDefinition<HyperRobotState, HyperRobotMove, HyperRobotView> = {
   id: "hyper-robot",
   name: "ハイパーロボット",
   description: "壁にぶつかるまでスライド移動！最少手数でロボットをゴールへ導け！",
   minPlayers: 2,
   maxPlayers: null,
 
-  createInitialState(playerIds: string[], hostId?: string): HyperRobotState {
-    const { rightWalls, bottomWalls, targets } = generateRandomBoard();
-    const shuffledTargets = shuffleArray(targets);
-    const robots = placeRobotsRandomly(shuffledTargets);
+  createInitialState(playerIds: string[], hostId, runtime): HyperRobotState {
+    const { rightWalls, bottomWalls, targets } = generateRandomBoard(runtime?.random);
+    const shuffledTargets = shuffleArray(targets, runtime?.random);
+    const robots = placeRobotsRandomly(shuffledTargets, runtime?.random);
     const winChips = getWinChips(playerIds.length);
 
     const chips: Record<string, number> = {};
@@ -291,14 +295,14 @@ export const hyperRobotDefinition: GameDefinition<HyperRobotState, HyperRobotMov
     }
   },
 
-  applyMove(state: HyperRobotState, move: HyperRobotMove, playerId: string): HyperRobotState {
+  applyMove(state: HyperRobotState, move: HyperRobotMove, playerId: string, runtime): HyperRobotState {
     switch (move.type) {
       case "start-game": {
         return advanceTarget({
           ...state,
           winChips: move.winChips,
           lastFailureRobots: null,
-        });
+        }, runtime?.random);
       }
       case "bid": {
         const existingIdx = state.bids.findIndex((b) => b.playerId === playerId);
@@ -318,13 +322,14 @@ export const hyperRobotDefinition: GameDefinition<HyperRobotState, HyperRobotMov
         const sorted = sortBids(newBids, state.chips);
         const prevMin = state.bids.length > 0 ? sortBids(state.bids, state.chips)[0]!.count : Infinity;
         const newMin = sorted.length > 0 ? sorted[0]!.count : Infinity;
-        const timerVersion = newMin < prevMin ? state.timerVersion + 1 : state.timerVersion;
+        const resetTimer = newMin < prevMin;
 
         return {
           ...state,
           bids: sorted,
           nextOrderId,
-          timerVersion,
+          timerVersion: resetTimer ? state.timerVersion + 1 : state.timerVersion,
+          timerStartedAt: resetTimer ? runtime?.now() ?? Date.now() : state.timerStartedAt,
           confirmedBidders: state.confirmedBidders.filter(id => id !== playerId),
         };
       }
@@ -332,14 +337,14 @@ export const hyperRobotDefinition: GameDefinition<HyperRobotState, HyperRobotMov
       case "end-bidding": {
         if (state.bids.length === 0) {
           // 宣言なし → 自動スキップ
-          return advanceTarget({ ...state, lastFailureRobots: null });
+          return advanceTarget({ ...state, lastFailureRobots: null }, runtime?.random);
         }
         // 解決フェーズへ
         return startSolving(state);
       }
 
       case "skip-target": {
-        return advanceTarget({ ...state, lastFailureRobots: null });
+        return advanceTarget({ ...state, lastFailureRobots: null }, runtime?.random);
       }
 
       case "move-robot": {
@@ -418,14 +423,14 @@ export const hyperRobotDefinition: GameDefinition<HyperRobotState, HyperRobotMov
         // 手数上限チェック
         const currentBid = state.bids[state.currentBidIndex];
         if (currentBid && newMoveCount >= currentBid.count) {
-          return nextSolver(newState);
+          return nextSolver(newState, runtime);
         }
 
         return newState;
       }
 
       case "give-up": {
-        return nextSolver(state);
+        return nextSolver(state, runtime);
       }
 
       case "confirm-bid": {
@@ -447,9 +452,21 @@ export const hyperRobotDefinition: GameDefinition<HyperRobotState, HyperRobotMov
           revealingTarget: null,
           revealingPlayer: null,
           lastFailureRobots: null,
-        });
+        }, runtime?.random);
       }
     }
+  },
+
+  getPlayerView(state, _playerId, runtime) {
+    const { timerStartedAt, ...view } = state;
+    // 盤面のマークと残数は公開。出題順はシャッフル前の ID 順に戻して隠す。
+    const byId = (a: TargetMark, b: TargetMark) => a.id - b.id;
+    return {
+      ...view,
+      ...(timerStartedAt != null && { timerElapsedMs: Math.max(0, (runtime?.now() ?? Date.now()) - timerStartedAt) }),
+      allTargets: [...state.allTargets].sort(byId),
+      remainingTargets: [...state.remainingTargets].sort(byId),
+    };
   },
 
   getCurrentPlayerId(state: HyperRobotState): string {

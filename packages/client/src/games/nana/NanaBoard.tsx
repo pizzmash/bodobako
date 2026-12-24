@@ -1,4 +1,4 @@
-import type { NanaCardView, NanaMove, NanaStateView } from "@bodobako/shared";
+import type { NanaCardView, NanaMove, NanaStateView, RoomInfo } from "@bodobako/shared";
 import { getGameDefinition } from "@bodobako/shared";
 import { MousePointer } from "lucide-react";
 import { memo, useCallback, useMemo, useRef } from "react";
@@ -351,15 +351,18 @@ const HandFooter = memo(function HandFooter({
 // ── メインコンポーネント ──────────────────────────────────────────────
 
 export function NanaBoard() {
-  const { gameState, playerId, sendMove, room, gameResult, startGame, leaveRoom, resultPlayers, rematchRequests, requestRematch } = useRoom();
-  // フックはすべて条件リターンより前に呼ぶ（React Hooks のルール）
-  const state = gameState?.gameId === "nana" ? gameState.state : null;
-  const isMobile = useIsMobile();
-  const prevStateRef = useRef<NanaStateView | null>(null);
-  const playersRef = useRef(room?.players ?? []);
-  playersRef.current = room?.players ?? [];
+  const { gameState, playerId, room } = useRoom();
+  if (gameState?.gameId !== "nana" || !playerId || !room) return null;
+  return <NanaTable state={gameState.state} playerId={playerId} room={room} />;
+}
 
-  const resolveColor = useResolvedPlayerColors(room?.players ?? null);
+function NanaTable({ state, playerId, room }: { state: NanaStateView; playerId: string; room: RoomInfo }) {
+  const { sendMove, gameResult, startGame, leaveRoom, resultPlayers, rematchRequests, requestRematch } = useRoom();
+  const isMobile = useIsMobile();
+  const playersRef = useRef(room.players);
+  playersRef.current = room.players;
+
+  const resolveColor = useResolvedPlayerColors(room.players);
 
   const getName = useCallback(
     (pid: string) => playersRef.current.find((p) => p.id === pid)?.name ?? pid,
@@ -371,15 +374,6 @@ export function NanaBoard() {
     const fallback = PLAYER_COLORS[(i >= 0 ? i : 0) % PLAYER_COLORS.length];
     return resolveColor(pid, fallback);
   }, [resolveColor]);
-
-  // prevStateRef の更新（ゲームロジックで参照される場合に備える）
-  if (state && state !== prevStateRef.current) {
-    prevStateRef.current = state;
-  }
-
-  // ── 早期リターン ──────────────────────────────────────────────────
-  if (gameState !== null && gameState.gameId !== "nana") return null;
-  if (!state || !playerId || !room) return null;
 
   // ── ゲーム結果オーバーレイ ───────────────────────────────────────
   let resultOverlay = null;
@@ -455,7 +449,6 @@ export function NanaBoard() {
   const myMaxId = myActiveCards[myActiveCards.length - 1]?.id;
   const myColor = useMemo(() => getPlayerColor(playerId), [getPlayerColor, playerId]);
   const currentPlayerName = getName(state.playerIds[state.currentPlayerIndex]);
-  const playerList = state.playerIds;
 
   // ── ムーブ送信 ────────────────────────────────────────────────────
   const handleFlipField = useCallback((index: number) => {

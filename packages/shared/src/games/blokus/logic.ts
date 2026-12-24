@@ -8,7 +8,6 @@ import {
   getCornerAdjacent,
   getEdgeAdjacent,
   pieceToBitboard,
-  popcount,
   toBigInt,
   toHex,
 } from "./bitboard.js";

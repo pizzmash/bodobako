@@ -1,0 +1,80 @@
+import { isGameId, type GameId, type GamePlayerView, type GameStateEntry } from "@bodobako/shared";
+import { lazy, type ComponentType, type ReactNode } from "react";
+import type { PlayerSlotProps } from "../components/GameSidebar/PlayerCard";
+import type { GameLogItem } from "../hooks/useGameLog";
+import { getBlokusTrigonPlayerColorMap, renderBlokusTrigonLogItemExtra } from "./blokus-trigon/sidebarExtras";
+import { getBlokusPlayerColorMap, renderBlokusLogItemExtra } from "./blokus/sidebarExtras";
+import { getCiaoCiaoPlayerColorMap } from "./ciao-ciao/sidebarExtras";
+import { CoyoteEmblem } from "./coyote/CoyoteEmblem";
+import { renderHyperRobotLogItemExtra } from "./hyper-robot/sidebarExtras";
+
+interface GameUI<K extends GameId> {
+  Board: ComponentType;
+  PlayerSlot: ComponentType<PlayerSlotProps>;
+  getPlayerColorMap?: (state: GamePlayerView<K>) => Record<string, string>;
+  renderLogItemExtra?: (item: GameLogItem) => ReactNode;
+  icon?: { component: ComponentType<{ className?: string }>; className: string };
+}
+
+// 各ゲームの画面は対戦時に読み込む。未指定のアイコンには GameIdenticon を使用する。
+const games: { [K in GameId]: GameUI<K> } = {
+  coyote: {
+    Board: lazy(() => import("./coyote/CoyoteBoard").then(m => ({ default: m.CoyoteBoard }))),
+    PlayerSlot: lazy(() => import("./coyote/CoyotePlayerSlot").then(m => ({ default: m.CoyotePlayerSlot }))),
+    icon: { component: CoyoteEmblem, className: "bg-[#101827] text-[#e8b86b] shadow-lg" },
+  },
+  aiuebattle: {
+    Board: lazy(() => import("./aiuebattle/AiueBattleBoard").then(m => ({ default: m.AiueBattleBoard }))),
+    PlayerSlot: lazy(() => import("./aiuebattle/AiueBattlePlayerSlot").then(m => ({ default: m.AiueBattlePlayerSlot }))),
+  },
+  "ciao-ciao": {
+    Board: lazy(() => import("./ciao-ciao/CiaoCiaoBoard").then(m => ({ default: m.CiaoCiaoBoard }))),
+    PlayerSlot: lazy(() => import("./ciao-ciao/CiaoCiaoPlayerSlot").then(m => ({ default: m.CiaoCiaoPlayerSlot }))),
+    getPlayerColorMap: getCiaoCiaoPlayerColorMap,
+  },
+  citychase: {
+    Board: lazy(() => import("./citychase/CitychaseBoard").then(m => ({ default: m.CitychaseBoard }))),
+    PlayerSlot: lazy(() => import("./citychase/CitychasePlayerSlot").then(m => ({ default: m.CitychasePlayerSlot }))),
+  },
+  "sonic-restaurant": {
+    Board: lazy(() => import("./sonic-restaurant/SonicRestaurantBoard").then(m => ({ default: m.SonicRestaurantBoard }))),
+    PlayerSlot: lazy(() => import("./sonic-restaurant/SonicRestaurantPlayerSlot").then(m => ({ default: m.SonicRestaurantPlayerSlot }))),
+  },
+  blokus: {
+    Board: lazy(() => import("./blokus/BlokusBoard").then(m => ({ default: m.BlokusBoard }))),
+    PlayerSlot: lazy(() => import("./blokus/BlokusPlayerSlot").then(m => ({ default: m.BlokusPlayerSlot }))),
+    getPlayerColorMap: getBlokusPlayerColorMap,
+    renderLogItemExtra: renderBlokusLogItemExtra,
+  },
+  "blokus-trigon": {
+    Board: lazy(() => import("./blokus-trigon/BlokusTrigonBoard").then(m => ({ default: m.BlokusTrigonBoard }))),
+    PlayerSlot: lazy(() => import("./blokus-trigon/BlokusTrigonPlayerSlot").then(m => ({ default: m.BlokusTrigonPlayerSlot }))),
+    getPlayerColorMap: getBlokusTrigonPlayerColorMap,
+    renderLogItemExtra: renderBlokusTrigonLogItemExtra,
+  },
+  nana: {
+    Board: lazy(() => import("./nana/NanaBoard").then(m => ({ default: m.NanaBoard }))),
+    PlayerSlot: lazy(() => import("./nana/NanaPlayerSlot").then(m => ({ default: m.NanaPlayerSlot }))),
+  },
+  nyamens: {
+    Board: lazy(() => import("./nyamens/NyaMensBoard").then(m => ({ default: m.NyaMensBoard }))),
+    PlayerSlot: lazy(() => import("./nyamens/NyaMensPlayerSlot").then(m => ({ default: m.NyaMensPlayerSlot }))),
+  },
+  "hyper-robot": {
+    Board: lazy(() => import("./hyper-robot/HyperRobotBoard").then(m => ({ default: m.HyperRobotBoard }))),
+    PlayerSlot: lazy(() => import("./hyper-robot/HyperRobotPlayerSlot").then(m => ({ default: m.HyperRobotPlayerSlot }))),
+    renderLogItemExtra: renderHyperRobotLogItemExtra,
+  },
+  bluffit: {
+    Board: lazy(() => import("./bluffit/BluffitBoard")),
+    PlayerSlot: lazy(() => import("./bluffit/BluffitPlayerSlot")),
+  },
+};
+
+export function getGameUI(id: string) {
+  return isGameId(id) ? games[id] : undefined;
+}
+
+export function getPlayerColors<K extends GameId>({ gameId, state }: GameStateEntry<K>) {
+  return games[gameId].getPlayerColorMap?.(state);
+}

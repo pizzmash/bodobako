@@ -2,7 +2,7 @@
  * 手札コンポーネント（下部固定エリア）
  */
 
-import type { Card, SonicRestaurantState } from "@bodobako/shared";
+import type { Card, GamePlayerView, MenuTreeNode } from "@bodobako/shared";
 import { canPlayCard } from "@bodobako/shared";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { MOBILE_TAB_BAR_HEIGHT } from "../../lib/constants";
@@ -12,7 +12,7 @@ import { CardComponent } from "./CardComponent";
 import { styles } from "./constants";
 
 interface HandCardsProps {
-  state: SonicRestaurantState;
+  state: GamePlayerView<"sonic-restaurant"> & { currentNode: MenuTreeNode };
   playerId: string;
   onCardPlay: (card: Card, index: number) => void;
 }
@@ -101,6 +101,7 @@ export const HandCards = React.memo(function HandCards({ state, playerId, onCard
         onScroll={updateScrollButtons}
       >
         {myHand.map((card, index) => {
+          if (card === "?") return null;
           // カードが出せるか判定
           const canPlay = !isFinished && canPlayCard(state, card);
 

@@ -1,44 +1,16 @@
+import { startPair } from "../fixtures/room";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // ハイパーロボットゲームフロー（2タブ使用）
 // -------------------------------------------------------------------------
 
-async function setupPlayer(page: Page, name: string) {
-  await page.goto("/");
-  const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" });
-  try {
-    await nameInput.waitFor({ state: "visible", timeout: 8000 });
-    await nameInput.fill(name);
-    await page.getByRole("button", { name: "ゲームを始める" }).click();
-    await expect(nameInput).not.toBeVisible();
-  } catch {
-    // 名前が既にlocalStorageに設定済み
-  }
-}
-
 /**
  * 2人でハイパーロボットルームを作成・参加し、configuring フェーズまで進める。
  * pageA（Alice）がホスト、pageB（Bob）がゲスト。
  */
 async function startHyperRobotGame(browser: { newContext: () => Promise<BrowserContext> }) {
-  const contextA = await browser.newContext();
-  const pageA = await contextA.newPage();
-  await setupPlayer(pageA, "Alice");
-  await pageA.getByRole("searchbox", { name: "ゲーム検索" }).fill("ハイパーロボット");
-  await pageA.getByLabel("ハイパーロボットのルームを作成").click();
-  await expect(pageA).toHaveURL(/\/room\/[A-Z0-9]{4}/);
-  const code = pageA.url().match(/\/room\/([A-Z0-9]{4})/)?.[1]!;
-
-  const contextB = await browser.newContext();
-  const pageB = await contextB.newPage();
-  await setupPlayer(pageB, "Bob");
-  await pageB.getByRole("textbox", { name: "ルームコード入力" }).fill(code);
-  await pageB.getByRole("button", { name: "ルームに参加" }).click();
-  await expect(pageA.getByText("Bob")).toBeVisible({ timeout: 10_000 });
-
-  // Room 待機室の「ゲーム開始」ボタン
-  await pageA.getByRole("button", { name: "ゲーム開始" }).click();
+  const { pageA, pageB, contextA, contextB, code } = await startPair(browser, "ハイパーロボット");
 
   // configuring フェーズへ（ボードが起動したことを、常時表示される「残り目標:」で確認）
   // ConfiguringPanel よりも早く検知でき、サーバー負荷時に強い
@@ -168,7 +140,7 @@ test.describe("ハイパーロボットゲーム", () => {
     await contextB.close();
   });
 
-  test("TC-004: 宣言するとタイマーが起動し宣言一覧に表示、pageB にもリアルタイム反映される", async ({
+  test("TC-004: 宣言が両席に反映され、再読み込み後も同じ残り時間から続けられる", async ({
     browser,
   }) => {
     const { pageA, pageB, contextA, contextB } = await startHyperRobotGame(browser);
@@ -193,6 +165,16 @@ test.describe("ハイパーロボットゲーム", () => {
     // pageB: 「宣言一覧」と「3手」がリアルタイム反映される
     await expect(pageB.getByText("宣言一覧")).toBeVisible({ timeout: 10_000 });
     await expect(pageB.getByTestId("bid-list").getByText("3手", { exact: true })).toBeVisible({ timeout: 10_000 });
+
+    // 一方だけ再読み込みしても60秒に戻らない。秒の境界をまたいだ読み取りを許容する。
+    const seconds = async (page: Page) => parseInt(await page.getByText(/^\d+秒$/).innerText(), 10);
+    await expect.poll(() => seconds(pageB), { timeout: 12_000 }).toBeLessThanOrEqual(55);
+    await pageB.reload();
+    await expect(pageB.getByTestId("bid-list").getByText("3手", { exact: true })).toBeVisible();
+    await expect.poll(async () => {
+      const [a, b] = await Promise.all([seconds(pageA), seconds(pageB)]);
+      return Math.abs(a - b);
+    }).toBeLessThanOrEqual(1);
 
     await contextA.close();
     await contextB.close();

@@ -13,27 +13,36 @@ export interface GameLogEntry {
   metadata?: Record<string, unknown>;
 }
 
-export interface GameDefinition<TState = unknown, TMove = unknown> {
+/** 再現テスト・開発プレビュー用。指定しなければ各ゲーム本来の乱数と時刻を使う。 */
+export interface GameRuntime {
+  /** [0, 1) の乱数 */
+  random(): number;
+  /** Unix 時刻（ミリ秒） */
+  now(): number;
+}
+
+export interface GameDefinition<TState = unknown, TMove = unknown, TView = TState> {
   id: string;
   name: string;
   description: string;
   minPlayers: number;
   maxPlayers: number | null;
 
-  createInitialState(playerIds: string[], hostId?: string): TState;
+  createInitialState(playerIds: string[], hostId?: string, runtime?: GameRuntime): TState;
   /** rawデータをTMove型にパース。構造が不正な場合はnullを返す。 */
-  parseMove?(raw: unknown): TMove | null;
+  parseMove(raw: unknown): TMove | null;
   validateMove(state: TState, move: TMove, playerId: string): boolean;
-  applyMove(state: TState, move: TMove, playerId: string): TState;
+  applyMove(state: TState, move: TMove, playerId: string, runtime?: GameRuntime): TState;
   getStatus(state: TState): GameStatus;
   /** プレイヤーIDの順位リスト（1位から順）を返す。nullの場合は引き分け。 */
   getRanking(state: TState): string[] | null;
-  getCurrentPlayerId(state: TState): string;
-  getPlayerView?(state: TState, playerId: string): unknown;
+  getCurrentPlayerId(state: TState | TView): string;
+  /** 送信可能な本人用データを返す。全公開のゲームも明示する。 */
+  getPlayerView(state: TState, playerId: string, runtime?: GameRuntime): TView;
   /**
    * 状態遷移のログエントリを生成する。
    * prevState と newState の差分からログを生成して返す。
    * クライアントはこれを蓄積して表示する。
    */
-  getLogEntries?(prevState: TState, newState: TState): GameLogEntry[];
+  getLogEntries?(prevState: TView, newState: TView): GameLogEntry[];
 }

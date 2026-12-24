@@ -21,7 +21,7 @@ export function SonicRestaurantBoard() {
   const { gameState, playerId, sendMove, room, gameResult, startGame, leaveRoom, resultPlayers, rematchRequests, requestRematch } = useRoom();
   const rawState = gameState?.gameId === "sonic-restaurant" ? gameState.state : null;
 
-  // Socket.IOでシリアライズされたMapを復元
+  // WebSocket で届いた現在のパスからメニュー木を復元
   const state = useMemo(() => {
     if (!rawState) return null;
 

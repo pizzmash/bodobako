@@ -1,8 +1,8 @@
-import { getGameIcon } from "../../games/icons";
+import { getGameUI } from "../../games/registry";
 import { GameIdenticon } from "./GameIdenticon";
 
 export function GameIcon({ gameId }: { gameId: string }) {
-  const icon = getGameIcon(gameId);
+  const icon = getGameUI(gameId)?.icon;
   if (!icon) return <GameIdenticon gameId={gameId} />;
 
   const Icon = icon.component;

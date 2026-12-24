@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { toHex } from "../bitboard.js";
 import { blokusDefinition } from "../definition.js";
 import { PIECES } from "../pieces.js";
 import type { BlokusMove, BlokusState } from "../types.js";
-import { BOARD_SIZE } from "../types.js";
 
 // ---------------------------------------------------------------------------
 // ヘルパー
@@ -24,10 +22,6 @@ function makeState(overrides: Partial<BlokusState> = {}): BlokusState {
     finished: false,
     ...overrides,
   };
-}
-
-function setBit(row: number, col: number): string {
-  return toHex(1n << BigInt(row * BOARD_SIZE + col));
 }
 
 // ---------------------------------------------------------------------------

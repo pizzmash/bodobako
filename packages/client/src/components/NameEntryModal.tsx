@@ -92,6 +92,8 @@ export function NameEntryModal() {
 
                 <button
                   className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-indigo-300/30 bg-[rgba(238,242,255,0.6)] py-3 font-poppins text-[0.95rem] font-semibold text-indigo-700 shadow-[0_2px_8px_rgba(99,102,241,0.08)] transition duration-200 hover:-translate-y-px hover:bg-indigo-gradient-deep hover:text-white hover:shadow-[0_6px_20px_rgba(99,102,241,0.35)] focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 active:translate-y-0"
+                  disabled={!signInWithGoogle}
+                  title={signInWithGoogle ? undefined : "Google ログインには Firebase の設定が必要です"}
                   onClick={signInWithGoogle}
                   aria-label="Googleアカウントでサインイン"
                 >

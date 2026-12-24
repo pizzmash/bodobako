@@ -1,4 +1,5 @@
-import type { WsClientMessage, WsServerMessage } from "@bodobako/shared";
+import { syncDebug } from "./syncDebug";
+import type { RoomSnapshot, WsClientMessage, WsServerMessage } from "@bodobako/shared";
 
 // 環境変数でAPI URLを切替（例: VITE_API_URL=http://localhost:8787）
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -9,8 +10,9 @@ function toWsUrl(httpUrl: string): string {
 }
 
 type EventHandler<T> = (data: T) => void;
+type SocketEvent = WsServerMessage | { type: "session:restored"; data: RoomSnapshot };
 type ServerEventMap = {
-  [K in WsServerMessage["type"]]: Extract<WsServerMessage, { type: K }>;
+  [K in SocketEvent["type"]]: Extract<SocketEvent, { type: K }>;
 };
 
 type PendingRequest = {
@@ -33,12 +35,13 @@ class BodobakoWs {
   private roomCode: string | null = null;
   private sessionToken: string | null = null;
 
-  private handlers = new Map<string, Set<EventHandler<WsServerMessage>>>();
+  private handlers = new Map<string, Set<EventHandler<SocketEvent>>>();
   private pending = new Map<string, PendingRequest>();
 
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempt = 0;
   private manualClose = false;
+  private joined = false;
 
   // -------------------------------------------------------------------------
   // 接続管理
@@ -46,6 +49,7 @@ class BodobakoWs {
 
   connect(roomCode: string, sessionToken: string): void {
     this.clearReconnectTimer();
+    this.joined = false;
     this.roomCode = roomCode;
     this.sessionToken = sessionToken;
     this.manualClose = false;
@@ -81,6 +85,7 @@ class BodobakoWs {
   /** 応答不要メッセージ送信 */
   send(msg: WsClientMessage): void {
     if (!this.connected) return;
+    syncDebug("send", msg.type);
     this.ws!.send(JSON.stringify(msg));
   }
 
@@ -95,6 +100,7 @@ class BodobakoWs {
         resolve: resolve as (d: unknown) => void,
         reject,
       });
+      syncDebug("send", msg.type);
       this.ws!.send(JSON.stringify(msg));
       // タイムアウト (10秒)
       setTimeout(() => {
@@ -110,22 +116,22 @@ class BodobakoWs {
   // イベント購読
   // -------------------------------------------------------------------------
 
-  on<K extends WsServerMessage["type"]>(
+  on<K extends SocketEvent["type"]>(
     type: K,
     handler: EventHandler<ServerEventMap[K]>
   ): void {
     if (!this.handlers.has(type)) this.handlers.set(type, new Set());
-    this.handlers.get(type)!.add(handler as EventHandler<WsServerMessage>);
+    this.handlers.get(type)!.add(handler as EventHandler<SocketEvent>);
   }
 
-  off<K extends WsServerMessage["type"]>(
+  off<K extends SocketEvent["type"]>(
     type: K,
     handler: EventHandler<ServerEventMap[K]>
   ): void {
-    this.handlers.get(type)?.delete(handler as EventHandler<WsServerMessage>);
+    this.handlers.get(type)?.delete(handler as EventHandler<SocketEvent>);
   }
 
-  once<K extends WsServerMessage["type"]>(
+  once<K extends SocketEvent["type"]>(
     type: K,
     handler: EventHandler<ServerEventMap[K]>
   ): void {
@@ -197,10 +203,26 @@ class BodobakoWs {
     this.ws = ws;
 
     ws.onopen = () => {
+      if (this.ws !== ws) return;
+      syncDebug("open");
       this.reconnectAttempt = 0;
+      // 初回の join/reconnect は RoomContext が担当する。回線復帰時は同じ
+      // リクエストを出し、対応する応答を受け取ってから状態を復元する。
+      if (this.joined && this.sessionToken) {
+        void this.request<RoomSnapshot>({
+          type: "session:reconnect", reqId: crypto.randomUUID(), sessionToken: this.sessionToken,
+        }).then((data) => {
+          if (this.ws === ws && this.connected) this.dispatch({ type: "session:restored", data });
+        }).catch((error) => {
+          if (this.ws !== ws || !this.connected) return;
+          if (error === "タイムアウトしました") ws.close();
+          else this.dispatch({ type: "room:left" });
+        });
+      }
     };
 
     ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
       let msg: WsServerMessage;
       try {
         msg = JSON.parse(ev.data as string) as WsServerMessage;
@@ -210,8 +232,9 @@ class BodobakoWs {
       this.dispatch(msg);
     };
 
-    ws.onclose = (ev) => {
-      if (this.manualClose) return;
+    ws.onclose = () => {
+      if (this.manualClose || this.ws !== ws) return;
+      syncDebug("close");
       this.scheduleReconnect();
     };
 
@@ -220,7 +243,9 @@ class BodobakoWs {
     };
   }
 
-  private dispatch(msg: WsServerMessage): void {
+  private dispatch(msg: SocketEvent): void {
+    syncDebug("receive", msg.type, "sync" in msg ? msg.sync : undefined);
+    if (msg.type === "room:updated") this.joined = true;
     // ack はペンディングPromiseを解決
     if (msg.type === "ack") {
       const pending = this.pending.get(msg.reqId);

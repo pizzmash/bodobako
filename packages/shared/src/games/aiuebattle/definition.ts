@@ -78,7 +78,7 @@ export const aiuebattleDefinition: GameDefinition<AiueBattleState, AiueBattleMov
     }
   },
 
-  applyMove(state: AiueBattleState, move: AiueBattleMove, playerId: string): AiueBattleState {
+  applyMove(state: AiueBattleState, move: AiueBattleMove, playerId: string, runtime): AiueBattleState {
     switch (state.phase) {
       case "topic-select": {
         const m = move as { type: "select-topic"; topic: string };
@@ -101,7 +101,7 @@ export const aiuebattleDefinition: GameDefinition<AiueBattleState, AiueBattleMov
 
         if (newSubmitted.length === state.playerIds.length) {
           // All players submitted → transition to battle
-          const startIndex = Math.floor(Math.random() * state.playerIds.length);
+          const startIndex = Math.floor((runtime?.random ?? Math.random)() * state.playerIds.length);
           return {
             ...state,
             phase: "battle",
@@ -144,6 +144,15 @@ export const aiuebattleDefinition: GameDefinition<AiueBattleState, AiueBattleMov
     const elimOrder = [...state.eliminationOrder];
     const winner = elimOrder.pop()!;
     return [winner, ...elimOrder.reverse()];
+  },
+
+  getPlayerView(state, playerId) {
+    // 長さも秘密。未公開の埋め文字「×」を含め、相手の欄は常に7枠。
+    const words = Object.fromEntries(Object.entries(state.words).map(([id, word]) => [
+      id,
+      id === playerId ? word : word.map((char, i) => state.revealed[id]?.[i] ? char : "?"),
+    ]));
+    return { ...state, words };
   },
 
   getCurrentPlayerId(state: AiueBattleState): string {

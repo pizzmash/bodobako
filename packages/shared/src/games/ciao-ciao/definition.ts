@@ -26,7 +26,7 @@ function isDeclareValue(v: unknown): v is 1 | 2 | 3 | 4 {
 
 // ---------- Definition ----------
 
-export const ciaoCiaoDefinition: GameDefinition<CiaoCiaoState, CiaoCiaoMove> = {
+export const ciaoCiaoDefinition: GameDefinition<CiaoCiaoState, CiaoCiaoMove, CiaoCiaoStateView> = {
   id: "ciao-ciao",
   name: "チャオチャオ",
   description: "サイコロを振ってウソをつけ！橋を渡るブラフすごろく",
@@ -105,10 +105,10 @@ export const ciaoCiaoDefinition: GameDefinition<CiaoCiaoState, CiaoCiaoMove> = {
     }
   },
 
-  applyMove(state: CiaoCiaoState, move: CiaoCiaoMove, _playerId: string): CiaoCiaoState {
+  applyMove(state: CiaoCiaoState, move: CiaoCiaoMove, _playerId: string, runtime): CiaoCiaoState {
     switch (move.type) {
       case "roll":
-        return applyRoll(state);
+        return applyRoll(state, runtime?.random);
       case "declare":
         return applyDeclare(state, move.value);
       case "challenge":
@@ -128,7 +128,7 @@ export const ciaoCiaoDefinition: GameDefinition<CiaoCiaoState, CiaoCiaoMove> = {
     return buildRanking(state);
   },
 
-  getCurrentPlayerId(state: CiaoCiaoState): string {
+  getCurrentPlayerId(state: CiaoCiaoState | CiaoCiaoStateView): string {
     if (state.phase === "challenging" && state.currentChallengerIndex !== null) {
       return state.playerIds[state.currentChallengerIndex];
     }
@@ -146,7 +146,7 @@ export const ciaoCiaoDefinition: GameDefinition<CiaoCiaoState, CiaoCiaoMove> = {
     };
   },
 
-  getLogEntries(prevState: CiaoCiaoState, newState: CiaoCiaoState): GameLogEntry[] {
+  getLogEntries(prevState: CiaoCiaoStateView, newState: CiaoCiaoStateView): GameLogEntry[] {
     const entries: GameLogEntry[] = [];
 
     // rolling → declaring（rollされただけ、ログ不要）
@@ -314,14 +314,14 @@ function appendEliminationLogs(
  * これにより「ウソだった場合の前進取り消し」が不要になる。
  */
 
-function applyRoll(state: CiaoCiaoState): CiaoCiaoState {
+function applyRoll(state: CiaoCiaoState, random = Math.random): CiaoCiaoState {
   const currentPid = state.playerIds[state.currentPlayerIndex];
   const newState = shallowClone(state);
   // 橋上にコマがない場合、ストックから補充
   if (newState.bridgePositions[currentPid] === null) {
     replenishPiece(newState, currentPid);
   }
-  newState.diceRoll = rollDice();
+  newState.diceRoll = rollDice(random);
   newState.phase = "declaring";
   return newState;
 }

@@ -5,7 +5,6 @@ import type { CitychaseState } from "../types.js";
 const HOST = "host";
 const P1 = "player1";
 const P2 = "player2";
-const P3 = "player3";
 
 function makeFullGameState(overrides: Partial<CitychaseState> = {}): CitychaseState {
   return {

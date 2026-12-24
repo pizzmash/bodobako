@@ -7,13 +7,39 @@
     "packages/client"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=packages/shared & npm run dev --workspace=packages/worker & npm run dev --workspace=packages/client & wait",
-    "build": "npm run build --workspace=packages/shared && npm run build --workspace=packages/worker && npm run build --workspace=packages/client",
+    "setup": "npm ci && npm run build:shared && playwright install chromium",
+    "doctor": "tsx scripts/doctor.ts",
+    "dev": "tsx scripts/dev.ts",
+    "lab": "tsx scripts/dev.ts --lab",
+    "build:shared": "npm run build -w packages/shared",
+    "build": "npm run build:shared && npm run build -w packages/worker && npm run build -w packages/client",
     "update-readme": "tsx scripts/update-readme.ts",
-    "test": "npm run test --workspace=packages/shared && npm run test --workspace=packages/client && npm run test --workspace=packages/worker",
-    "test:e2e": "playwright test"
+    "docs:check": "npm run update-readme -- --check",
+    "lint": "eslint . --max-warnings=0",
+    "type-check": "npm run build:shared && tsc -p packages/shared/tsconfig.check.json && tsc -p packages/client/tsconfig.check.json && npm run type-check -w packages/worker && tsc -p tsconfig.tools.json",
+    "pretest": "npm run build:shared",
+    "test": "npm run test:unit",
+    "test:unit": "npm test -w packages/shared && npm test -w packages/client && npm test -w packages/worker",
+    "test:game": "tsx scripts/test-game.ts",
+    "test:e2e": "playwright test",
+    "test:visual": "playwright test game-lab.spec visual.spec",
+    "check": "npm run type-check && npm run lint && npm run docs:check && npm run test:unit",
+    "verify": "npm run check && npm run build && npm run test:e2e"
   },
   "devDependencies": {
-    "@playwright/test": "^1.58.2"
-  }
+    "@fontsource-variable/noto-sans-jp": "5.3.2",
+    "@playwright/test": "^1.58.2",
+    "@types/node": "24.19.5",
+    "@typescript-eslint/eslint-plugin": "8.77.0",
+    "@typescript-eslint/parser": "8.77.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": "24.x",
+    "npm": "11.x"
+  },
+  "packageManager": "npm@11.19.0"
 }

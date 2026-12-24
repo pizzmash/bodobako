@@ -2,12 +2,12 @@
  * 音速飯店 - リザルト画面
  */
 
-import type { Player, RoomInfo, SonicRestaurantState } from "@bodobako/shared";
+import type { Player, RoomInfo, GamePlayerView } from "@bodobako/shared";
 import { GameRankingResult } from "../../components/GameRankingResult";
 import { C } from "./constants";
 
 interface SonicRestaurantResultProps {
-  state: SonicRestaurantState;
+  state: GamePlayerView<"sonic-restaurant">;
   room: RoomInfo;
   playerId: string;
   ranking: string[];
