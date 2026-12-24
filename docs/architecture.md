@@ -11,7 +11,7 @@
 1. ロビー `/` で名前を入力し、作成は HTTP `POST /rooms`、参加は WebSocket の `room:join`。セッションはブラウザの localStorage に保持する。ルームの URL は `/room/:code`。
 2. [socket](../packages/client/src/lib/socket.ts) が接続を維持する。参加と明示的な復帰は reqId と ack で対応付ける。[メッセージ型](../packages/shared/src/types/protocol.ts) を参照。
 3. ホストの開始操作で Worker が参加順をシャッフルし、ゲームを初期化する。手の確定は parseMove → validateMove → applyMove。状態は DO storage の room に保存する。
-4. ゲームごとの本人向け状態を Board が表示する。[useGameLog](../packages/client/src/hooks/useGameLog.ts) が表示の差分からログを生成する。終了時には結果と再戦希望を共有する。
+4. shared の登録からゲーム ID、内部状態、手、プレイヤー別表示の型を導出する。[client の登録](../packages/client/src/games/registry.ts)から Board と PlayerSlot を読み込み、本人向け状態を表示する。[useGameLog](../packages/client/src/hooks/useGameLog.ts) が表示の差分からログを生成する。終了時には結果と再戦希望を共有する。
 5. 直接アクセスと再読み込みは [RoomPage](../packages/client/src/components/RoomPage.tsx) が制御する。既存セッションの復帰を試し、失敗時に参加処理へ移る。ブラウザの戻る操作は退出確認を挟む。
 
 ## 認証とプロフィール

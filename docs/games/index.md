@@ -1,11 +1,29 @@
 # ゲームガイド
 
-ゲーム ID は [登録一覧](../../packages/shared/src/games/index.ts) を参照。個別仕様は [コヨーテ](../coyote-spec.md)、[ブラフィット](bluffit.md) を参照。
+[収録ゲーム一覧](../../README.md#収録)のゲーム名から、採用ルール、表示してよい情報、終了条件、受け入れ確認と関連ファイルをたどれる。全ゲーム共通の入退室・再接続・再戦は[通信の仕様](../architecture.md)を参照。
 
 ## ゲームの追加
 
-1. 採用ルール、公開範囲、終了条件と受け入れ条件を docs/games に記録する。
-2. packages/shared/src/games/ 以下に型、ロジック、定義、テストを追加する。shared の games/index.ts の ID・型・登録、必要な公開型を src/index.ts に追加。
-3. packages/client/src/games/ 以下に Board と PlayerSlot を配置。RoomContext の GameStateEntry と GameView の遅延読み込み、分岐、表示マップに登録。任意でサイドバー拡張とアイコンを追加。
-4. Worker は共通の GameDefinition を使用する。追加したゲームの E2E を用意し、対戦・結果・復帰・再戦を検証する。
-5. `npm run update-readme` と [検証手順](../testing.md) を実行する。
+通常はゲームごとの新規ファイルに加え、次の2ファイルを編集する。
+
+| 登録先 | 登録内容 |
+| --- | --- |
+| [shared の一覧](../../packages/shared/src/games/index.ts) | 定義を import して games に登録。キーは定義の id と揃え、ロビーの表示順を保つ |
+| [client の一覧](../../packages/client/src/games/registry.ts) | 同じキーで Board と PlayerSlot を lazy import。独自のアイコン、色、ログの拡張は任意 |
+
+1. `docs/games/<id>.md` を作る。先頭をゲーム名の H1、本文冒頭を「2〜4人。」「2人以上。」など定義と同じ人数にする。下記4項目を H2 にし、ルール・盤面・テストへ相対リンクを張る。[ブラフィット](bluffit.md)が一例。
+   - **進行と操作** で手番、同時入力、禁止手、特殊な裁定を決める。
+   - **公開範囲** で自分と他人、公開前後、脱落時、復帰時の違いを明記する。
+   - **終了と順位** で勝利条件、同点、例外を明記する。
+   - **受け入れ確認** に具体的な局面、確認する席と期待結果を書く。
+2. `packages/shared/src/games/<id>/definition.ts` に [GameDefinition](../../packages/shared/src/types/game.ts) を実装して shared に登録。状態、手、プレイヤー別表示を型引数にする。全公開でも getPlayerView を実装する。入力は parseMove で形式を、validateMove で権限と合法性を検査し、applyMove で反映する。ランダムな処理や時刻は [GameRuntime と再生処理](../../packages/shared/src/testing/replay.ts) で検証できるようにする。
+3. 同じディレクトリの `__tests__` に正常系、違反手、秘匿、終了、状態復元のテストを置く。最小・最大人数、保存と配信用 JSON、ログなどは[共通テスト](../../packages/shared/src/games/__tests__/registry.test.ts)にも自動で加わる。
+4. `packages/client/src/games/<id>/` に Board と PlayerSlot を実装し client に登録する。型は shared の GameMove、GamePlayerView と gameState.gameId による絞り込みを使う。共通の GameView、RoomContext、Worker への個別分岐は不要。登録後は [Game Lab](../development.md#game-lab) に初期局面が追加され、[盤面の共通テスト](../../packages/client/src/dev/__tests__/boards.test.tsx)も走る。
+5. [対戦ヘルパー](../../e2e/fixtures/room.ts)を使って `e2e/tests/game-<id>.spec.ts` で開始、代表的な操作、復帰、終了と再戦を確認する。複数の視点で非公開情報を検査する。
+6. `npm run update-readme` で一覧を生成し、`npm run test:game -- <id>`、対象の E2E、`npm run verify` を実行する。[検証手順](../testing.md)を参照。
+
+## 既存ゲームの変更
+
+- ルールは先にテストで再現する。表示と送信情報を分け、以前に保存した対戦が再開できるか確認する。表示用データから非公開の状態を復元しない。
+- UI は [Game Lab](../development.md#game-lab) で視点と画面幅を切り替え、実通信は E2E で検証する。再利用する局面のみ [scenes.ts](../../packages/client/src/dev/scenes.ts) に合法手の列を残す。
+- 新しいゲーム固有 CSS はゲーム配下に置き、クラス・アニメーション名に固有の接頭辞を付け、該当コンポーネントから読み込む。既存の Tailwind のレイヤーに依存する場合は [index.css](../../packages/client/src/index.css) の import 順を保つ。[global.css](../../packages/client/src/styles/global.css) に残っている旧スタイルは関連画面の変更時に移し、移動前後を比較する。

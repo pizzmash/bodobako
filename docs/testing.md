@@ -10,6 +10,8 @@
 | 型・静的解析・生成物・単体と統合 | `npm run check` |
 | ビルド、Worker dry-run、全 E2E まで | `npm run verify` |
 
+- `npm run test:game -- <id>` は対象のルールと全ゲームの登録・保存・表示の共通契約を検査する。client と Worker のテストは `npm test` に含まれる。
+- `npm run docs:check` は定義の登録、README の一覧、各ゲームの仕様書の名前・人数・見出しとローカルのリンク先を確認する。ルールの意味や外部サイト、見出しアンカーは手動で確認する。
 - `npm test` は shared のビルド後に3パッケージの Vitest を実行。shared は src 配下のテストのみ収集。client は happy-dom と Testing Library。Worker は cloudflare:test の SELF から Durable Object と通信する。
 - `npm run test:e2e -- --list` で一覧を表示。Playwright が Chromium と独立したローカルサーバーを使用。失敗したケースは test-results の画像と `npx playwright show-trace <trace.zip>` から原因を確認する。trace はローカルのテスト専用で、実データで記録しない。
 - 対戦は席ごとに別 BrowserContext を使う。再読み込みと WebSocket の再接続は別経路。手番、秘匿情報、退出、終了、再戦を複数の視点で照合する。
