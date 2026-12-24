@@ -48,6 +48,12 @@ const solving: Step<"hyper-robot">[] = [
   { playerId: "a", move: { type: "end-bidding" } },
 ];
 
+const selection: Step<"nyamens">[] = [
+  { playerId: "a", move: { type: "role-ready" } },
+  { playerId: "b", move: { type: "role-ready" } },
+  { playerId: "a", move: { type: "roll-dice" } },
+];
+
 const trio = { seed: 1, playerIds: seats.slice(0, 3) };
 export const scenes: Scene[] = [
   { ...trio, gameId: "bluffit", id: "duel", title: "一騎打ち・公開直前", viewer: "b", steps: duel },
@@ -55,6 +61,7 @@ export const scenes: Scene[] = [
   { ...trio, gameId: "coyote", id: "eliminated", title: "脱落後の観戦", viewer: "a", steps: eliminated },
   { seed: 1, playerIds: seats, gameId: "coyote", id: "full", title: "10人・長い名前", viewer: "a", steps: [] },
   { seed: 1, playerIds: ["a", "b"], gameId: "hyper-robot", id: "solving", title: "8手で解答中", viewer: "a", steps: solving },
+  { seed: 11, playerIds: ["a", "b"], gameId: "nyamens", id: "selection", title: "修理に2枚提出", viewer: "a", steps: selection },
   ...getAllGames().map(({ id, minPlayers }) => ({
     seed: 1, playerIds: seats.slice(0, minPlayers), gameId: id, id: "initial", title: "開始直後", viewer: "a", steps: [],
   })),

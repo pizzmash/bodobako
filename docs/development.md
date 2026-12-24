@@ -77,5 +77,6 @@ npx wrangler deploy --config packages/worker/wrangler.toml
 
 - 全ゲームの初期画面は `/__dev/games/<id>/initial`。画面サイズと視点を選び、実際の操作で進める。別の席に切り替えても確定した手は残る。「1手戻す」は試した手を1件取り消し、「初期化」は指定した局面に戻す。
 - `/__dev/games/bluffit/duel?viewer=c&size=390x844` は一騎打ちを第三者から見る。a は防衛側、b は挑戦者。`/__dev/games/coyote/eliminated` は脱落後、`/__dev/games/coyote/full` は10人と長い名前、`/__dev/games/hyper-robot/solving` は固定盤面の解答中。
+- `/__dev/games/nyamens/selection` はニャーメンズで出目が2のとき。a と b で1枚ずつ選び、a が修理を確定する前後で相手の札が公開されるタイミングを確認できる。
 - URL に `board=1` を付けると操作パネルなしで表示する。再読み込みで追加した手はリセット。プレビューは架空の席を使い、ルームの作成、招待、再戦や自動復帰は再現しない。通信の検証は [実対戦のテスト](testing.md) を使う。
 - [局面定義](../packages/client/src/dev/scenes.ts) にプレイヤー、シード、合法手の列を追加する。[再生処理](../packages/shared/src/testing/replay.ts) は通常の入力検証と勝敗判定を使い、盤面には選択した席の表示データだけを渡す。テストデータには実際の対戦記録や認証情報を含めない。

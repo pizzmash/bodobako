@@ -15,6 +15,7 @@
 - `npm test` は shared のビルド後に3パッケージの Vitest を実行。shared は src 配下のテストのみ収集。client は happy-dom と Testing Library。Worker は cloudflare:test の SELF から Durable Object と通信する。
 - `npm run test:e2e -- --list` で一覧を表示。Playwright が Chromium と独立したローカルサーバーを使用。失敗したケースは test-results の画像と `npx playwright show-trace <trace.zip>` から原因を確認する。trace はローカルのテスト専用で、実データで記録しない。
 - 対戦は席ごとに別 BrowserContext を使う。再読み込みと WebSocket の再接続は別経路。手番、秘匿情報、退出、終了、再戦を複数の視点で照合する。
+- 2人対戦が繰り返し必要なら [ナナの例](../e2e/tests/game-nana.spec.ts) のように `pairTest("ゲーム名")` を使う。ランダムな結果は [音速飯点](../e2e/tests/game-sonicrestaurant.spec.ts) のように配られた札を見て操作し、必ず期待した結果を検査する。特定の出目や手札が必要な検査には [ニャーメンズの例](../e2e/tests/game-nyamens.spec.ts) のように Game Lab の固定局面を併用する。
 - CI は check、ビルド、ゲスト E2E を実行。表示文言だけの変更でも accessible name を使うテストを確認する。
 
 ## 通信断の再現

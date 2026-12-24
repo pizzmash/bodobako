@@ -1,240 +1,83 @@
-import { startPair } from "../fixtures/room";
-import { test, expect, type Page, type BrowserContext } from "@playwright/test";
+import { expect, test as labTest, type Page } from "@playwright/test";
+import { pairTest } from "../fixtures/room";
 
-// -------------------------------------------------------------------------
-// ニャーメンズゲームフロー（2タブ使用）
-// -------------------------------------------------------------------------
+const test = pairTest("ニャーメンズ");
+const ready = (page: Page) => page.getByRole("button", { name: "準備完了" });
+const roll = (page: Page) => page.getByRole("button", { name: "サイコロを振る" });
+const waiting = (page: Page) => page.getByText(/がサイコロを振っています/);
+const selection = (page: Page) => page.getByText(/^必要: [2-5]枚 .*全体選択: 0枚$/);
+const draw = (page: Page) => page.getByText("手札補充フェーズ", { exact: true });
 
-/** 2人のプレイヤーでニャーメンズゲームを開始し、ページとコンテキストを返す */
-async function startNyaMensGame(browser: {
-  newContext: () => Promise<BrowserContext>;
-}) {
-  const { pageA, pageB, contextA, contextB } = await startPair(browser, "ニャーメンズ");
-
-  return { pageA, pageB, contextA, contextB };
-}
-
-/** 両プレイヤーの準備完了を実行 */
-async function readyBothPlayers(pageA: Page, pageB: Page) {
-  await pageA
-    .getByRole("button", { name: "準備完了" })
-    .waitFor({ state: "visible", timeout: 10_000 });
-  await pageA.getByRole("button", { name: "準備完了" }).click();
-  await pageB
-    .getByRole("button", { name: "準備完了" })
-    .waitFor({ state: "visible", timeout: 10_000 });
-  await pageB.getByRole("button", { name: "準備完了" }).click();
-}
-
-/** サイコロを振り、当番ページと非当番ページを返す */
-async function rollDice(
-  pageA: Page,
-  pageB: Page
-): Promise<{ dutyPage: Page; otherPage: Page }> {
-  // 当番プレイヤーのサイコロボタンが表示されるのを待つ
-  const diceButtonA = pageA.getByRole("button", { name: "サイコロを振る" });
-  const diceButtonB = pageB.getByRole("button", { name: "サイコロを振る" });
-
-  // どちらかにサイコロボタンが表示されるまで待つ
-  await Promise.race([
-    diceButtonA.waitFor({ state: "visible", timeout: 15_000 }).catch(() => {}),
-    diceButtonB.waitFor({ state: "visible", timeout: 15_000 }).catch(() => {}),
-  ]);
-
-  // どちらのページが当番かを確認（waitFor後に isVisible でチェック）
-  const aVisible = await diceButtonA.isVisible().catch(() => false);
-  const bVisible = await diceButtonB.isVisible().catch(() => false);
-  // サイレント失敗の検出: 少なくとも一方が表示されていなければ失敗
-  if (!aVisible && !bVisible) {
-    throw new Error("サイコロボタンがどちらのページにも表示されませんでした");
-  }
-
-  const dutyPage = aVisible ? pageA : pageB;
-  const otherPage = aVisible ? pageB : pageA;
-
-  await dutyPage.getByRole("button", { name: "サイコロを振る" }).click();
-  return { dutyPage, otherPage };
-}
-
-/**
- * サイコロを振り card-selection フェーズに到達するまで繰り返す。
- * dice=1 or 6 の場合: draw-cards → 当番ローテート → 次プレイヤーの dice-roll → 再ロール
- * dice=2-5 の場合: 即 card-selection へ遷移
- * @returns card-selection フェーズの当番ページ（「修理を確定する →」ボタンを持つ側）
- */
-async function rollDiceUntilCardSelection(
-  pageA: Page,
-  pageB: Page
-): Promise<{ dutyPage: Page; otherPage: Page }> {
-  for (let i = 0; i < 6; i++) {
-    await rollDice(pageA, pageB);
-    await drawCardsIfNeeded(pageA, pageB);
-
-    // card-selection に到達したかを「必要:X枚」テキスト（両ページに表示）で確認（5秒以内）
-    const reached = await Promise.any([
-      pageA
-        .getByText(/必要:.*枚/)
-        .waitFor({ state: "visible", timeout: 5_000 })
-        .then(() => true),
-      pageB
-        .getByText(/必要:.*枚/)
-        .waitFor({ state: "visible", timeout: 5_000 })
-        .then(() => true),
-    ]).catch(() => false);
-
-    if (reached) {
-      // 「修理を確定する →」ボタンが表示されるのは当番プレイヤーのみ
-      // どちらのページに表示されるかで当番を判定する（描画を待つため最大3秒）
-      const confirmBtnA = pageA.getByRole("button", { name: "修理を確定する →" });
-      const confirmBtnB = pageB.getByRole("button", { name: "修理を確定する →" });
-      const dutyPage = await Promise.any([
-        confirmBtnA.waitFor({ state: "visible", timeout: 3_000 }).then(() => pageA),
-        confirmBtnB.waitFor({ state: "visible", timeout: 3_000 }).then(() => pageB),
-      ]).catch(() => null);
-      if (dutyPage) return { dutyPage, otherPage: dutyPage === pageA ? pageB : pageA };
-      // card-selection に到達したがボタンが見えない場合は想定外の状態
-      throw new Error("card-selection に到達したが「修理を確定する →」ボタンが見つかりませんでした");
-    }
-    // dice=1 or 6 により当番がローテートして dice-roll に戻った → 再ループ
-  }
-  throw new Error("6ラウンドのサイコロで card-selection に到達できませんでした");
-}
-
-/**
- * dice=1 or 6 のとき発生する draw-cards フェーズを処理する。
- * 「▲引く」テキスト（山札クリックのヒント）が表示されたらクリックして
- * カードを引く。表示されなければ即座に返る。
- */
-async function drawCardsIfNeeded(pageA: Page, pageB: Page): Promise<void> {
-  // draw-cards フェーズが発生していれば「▲引く」が最大 10 秒以内に表示される
-  // 表示されなければ draw-cards フェーズは発生していないので即返る
-  const drawAppeared = await Promise.any([
-    pageA.getByText("▲引く").waitFor({ state: "visible", timeout: 10_000 }).then(() => true),
-    pageB.getByText("▲引く").waitFor({ state: "visible", timeout: 10_000 }).then(() => true),
-  ]).catch(() => false);
-
-  if (!drawAppeared) return;
-
-  for (let i = 0; i < 15; i++) {
-    const [aHasDraw, bHasDraw] = await Promise.all([
-      pageA.getByText("▲引く").isVisible().catch(() => false),
-      pageB.getByText("▲引く").isVisible().catch(() => false),
-    ]);
-    if (!aHasDraw && !bHasDraw) break;
-
-    const drawPage = aHasDraw ? pageA : pageB;
-    await drawPage.getByText("▲引く").click();
-    // カードオーバーレイが 2 秒後に自動解除されるので余裕を持って待つ
-    await drawPage.waitForTimeout(3000);
-  }
+async function readyBoth(a: Page, b: Page) {
+  await Promise.all([ready(a).click(), ready(b).click()]);
+  for (const page of [a, b]) await expect(roll(page).or(waiting(page))).toBeVisible();
+  const [duty, other] = await roll(a).isVisible() ? [a, b] : [b, a];
+  await expect(roll(duty)).toBeEnabled();
+  await expect(waiting(other)).toBeVisible();
+  await expect(roll(other)).toHaveCount(0);
+  return { duty, other };
 }
 
 test.describe("ニャーメンズゲーム", () => {
-  test("2人でゲームを開始すると役職公開フェーズが表示される", async ({
-    browser,
-  }) => {
-    const { pageA, pageB, contextA, contextB } =
-      await startNyaMensGame(browser);
-
-    // 両タブに役職説明テキストが表示される
-    await expect(
-      pageA.getByText("あなたは隊員です").or(pageA.getByText("あなたは裏切り者です"))
-    ).toBeVisible({ timeout: 10_000 });
-    await expect(
-      pageB.getByText("あなたは隊員です").or(pageB.getByText("あなたは裏切り者です"))
-    ).toBeVisible({ timeout: 10_000 });
-
-    // 「準備完了」ボタンが表示される
-    await expect(
-      pageA.getByRole("button", { name: "準備完了" })
-    ).toBeVisible();
-    await expect(
-      pageB.getByRole("button", { name: "準備完了" })
-    ).toBeVisible();
-
-    await contextA.close();
-    await contextB.close();
+  test("2人で開始すると各自の役職と準備ボタンが表示される", async ({ pair }) => {
+    for (const page of [pair.pageA, pair.pageB]) {
+      await expect(page.getByText(/あなたは(隊員|裏切り者)です/)).toBeVisible();
+      await expect(ready(page)).toBeEnabled();
+    }
   });
 
-  test("準備完了後にサイコロフェーズに遷移する", async ({ browser }) => {
-    const { pageA, pageB, contextA, contextB } =
-      await startNyaMensGame(browser);
-
-    await readyBothPlayers(pageA, pageB);
-
-    // サイコロフェーズへ遷移: どちらかに「サイコロを振る」ボタンまたは待機テキストが表示される
-    const diceButtonA = pageA.getByRole("button", {
-      name: "サイコロを振る",
-    });
-    const waitingTextA = pageA.getByText(/がサイコロを振っています/);
-    const diceButtonB = pageB.getByRole("button", {
-      name: "サイコロを振る",
-    });
-    const waitingTextB = pageB.getByText(/がサイコロを振っています/);
-
-    // 当番プレイヤーにはサイコロボタン、もう一方には待機テキストが表示される
-    await Promise.race([
-      diceButtonA.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {}),
-      waitingTextA.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {}),
-      diceButtonB.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {}),
-      waitingTextB.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {}),
-    ]);
-
-    // 少なくともどちらか一方にサイコロ関連の要素が表示されている
-    const aVisible =
-      (await diceButtonA.isVisible().catch(() => false)) ||
-      (await waitingTextA.isVisible().catch(() => false));
-    const bVisible =
-      (await diceButtonB.isVisible().catch(() => false)) ||
-      (await waitingTextB.isVisible().catch(() => false));
-    expect(aVisible || bVisible).toBe(true);
-
-    await contextA.close();
-    await contextB.close();
+  test("全員が準備した後だけ当番がサイコロを振れる", async ({ pair }) => {
+    await readyBoth(pair.pageA, pair.pageB);
   });
 
-  test("サイコロを振るとカード選択フェーズに遷移する", async ({ browser }) => {
-    test.setTimeout(90_000);
+  test("初回の出目に応じて両席が同じカード選択か補充に移り、担当を復元できる", async ({ pair }) => {
+    const { duty, other } = await readyBoth(pair.pageA, pair.pageB);
+    await roll(duty).click();
+    await expect(selection(duty).or(draw(duty))).toBeVisible();
 
-    const { pageA, pageB, contextA, contextB } =
-      await startNyaMensGame(browser);
-
-    await readyBothPlayers(pageA, pageB);
-    // dice=1 or 6 の場合は draw-cards → 当番ローテート → 再ロールが必要なため
-    // card-selection に到達するまでサイコロを振り続ける
-    const { dutyPage } = await rollDiceUntilCardSelection(pageA, pageB);
-
-    // カード選択フェーズへ遷移確認
-    await expect(
-      dutyPage.getByText(/必要:.*枚/).or(dutyPage.getByText(/選択中:/))
-    ).toBeVisible({ timeout: 5_000 });
-
-    await contextA.close();
-    await contextB.close();
+    if (await selection(duty).isVisible()) {
+      const text = await selection(duty).innerText();
+      await expect(selection(other)).toHaveText(text);
+      await duty.reload();
+      await expect(selection(duty)).toHaveText(text);
+      await expect(duty.getByRole("button", { name: /修理を確定する/ })).toBeDisabled();
+      await expect(other.getByRole("button", { name: /修理を確定する/ })).toHaveCount(0);
+    } else {
+      // 初回の1・6は空の箱を処理し、当番だけが1枚引く。
+      await expect(draw(other)).toBeVisible();
+      await expect(other.getByText("▲引く")).toHaveCount(0);
+      await duty.reload();
+      await expect(duty.getByText("あと 1枚 引いてください")).toBeVisible();
+      await expect(duty.getByText("24枚", { exact: true })).toBeVisible();
+      await duty.getByText("▲引く").click();
+      // イベントの場合は同じ席が続けて引く。どちらの場合も山札は1枚減る。
+      await expect(other.getByText("23枚", { exact: true })).toBeVisible();
+    }
   });
+});
 
-  test("カード選択と修理確定ボタンが表示される", async ({ browser }) => {
-    test.setTimeout(90_000);
-
-    const { pageA, pageB, contextA, contextB } =
-      await startNyaMensGame(browser);
-
-    await readyBothPlayers(pageA, pageB);
-    // dice=1 or 6 の場合は draw-cards → 当番ローテート → 再ロールが必要なため
-    // card-selection に到達するまでサイコロを振り続ける
-    const { dutyPage } = await rollDiceUntilCardSelection(pageA, pageB);
-
-    await expect(
-      dutyPage.getByText(/必要:.*枚/).or(dutyPage.getByText(/選択中:/))
-    ).toBeVisible({ timeout: 5_000 });
-
-    // 当番プレイヤーに「修理を確定する →」ボタンが存在する
-    const confirmBtn = dutyPage.getByRole("button", {
-      name: "修理を確定する →",
-    });
-    await expect(confirmBtn).toBeVisible({ timeout: 5_000 });
-
-    await contextA.close();
-    await contextB.close();
-  });
+// ランダムな出目を引き直さずに、提出人数、確定権限、公開の境界を毎回検査する。
+labTest("ニャーメンズで各席が1枚ずつ提出し、当番が確定するまで相手の数字を隠す", async ({ page }) => {
+  await page.goto("/__dev/games/nyamens/selection?size=390x844");
+  const board = page.frameLocator("iframe");
+  const viewer = page.getByLabel("視点");
+  const confirm = board.getByRole("button", { name: /修理を確定する/ });
+  const mine = board.getByText("27", { exact: true });
+  const theirs = board.getByText("17", { exact: true });
+  await expect(confirm).toBeDisabled();
+  await mine.click();
+  await expect(board.getByText("必要: 2枚 / 全体選択: 1枚")).toBeVisible();
+  await viewer.selectOption("b");
+  await expect(theirs).toBeVisible();
+  await expect(mine).toHaveCount(0);
+  await expect(confirm).toHaveCount(0);
+  await theirs.click();
+  await expect(board.getByText("必要: 2枚 / 全体選択: 2枚")).toBeVisible();
+  await viewer.selectOption("a");
+  await expect(confirm).toBeEnabled();
+  await expect(theirs).toHaveCount(0);
+  await confirm.click();
+  await expect(board.getByText(/公開カード（配置先を選んでください/)).toBeVisible();
+  await expect(mine).toBeVisible();
+  await expect(theirs).toBeVisible();
 });
