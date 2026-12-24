@@ -452,6 +452,16 @@ export const hyperRobotDefinition: GameDefinition<HyperRobotState, HyperRobotMov
     }
   },
 
+  getPlayerView(state) {
+    // 盤面のマークと残数は公開。出題順はシャッフル前の ID 順に戻して隠す。
+    const byId = (a: TargetMark, b: TargetMark) => a.id - b.id;
+    return {
+      ...state,
+      allTargets: [...state.allTargets].sort(byId),
+      remainingTargets: [...state.remainingTargets].sort(byId),
+    };
+  },
+
   getCurrentPlayerId(state: HyperRobotState): string {
     switch (state.phase) {
       case "configuring":

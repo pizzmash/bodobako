@@ -7,6 +7,6 @@ if (!getGameDefinition(id)) {
   process.exit(1);
 }
 const result = spawnSync(process.execPath, [
-  process.env.npm_execpath!, "test", "-w", "packages/shared", "--", `src/games/${id}/`, ...args,
+  process.env.npm_execpath!, "test", "-w", "packages/shared", "--", `src/games/${id}/`, "src/games/__tests__/registry.test.ts", ...args,
 ], { stdio: "inherit" });
 process.exitCode = result.status ?? 1;

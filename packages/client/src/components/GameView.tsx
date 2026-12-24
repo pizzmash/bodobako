@@ -11,7 +11,7 @@ import {
     type ReactElement,
     type ReactNode,
 } from "react";
-import type { GameStateEntry } from "../context/RoomContext";
+import type { GameStateEntry } from "@bodobako/shared";
 import { useRoom } from "../context/RoomContext";
 import { getBlokusTrigonPlayerColorMap, renderBlokusTrigonLogItemExtra } from "../games/blokus-trigon/sidebarExtras";
 import { getBlokusPlayerColorMap, renderBlokusLogItemExtra } from "../games/blokus/sidebarExtras";

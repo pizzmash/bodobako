@@ -117,6 +117,9 @@ export const blokusDefinition: GameDefinition<BlokusState, BlokusMove> = {
     return scores.map((s) => s.playerId);
   },
 
+  // 盤面・残りピース・得点は全席で公開する。
+  getPlayerView: state => state,
+
   getCurrentPlayerId(state: BlokusState): string {
     return getCurrentPlayerId(state);
   },

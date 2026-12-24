@@ -110,6 +110,9 @@ export const blokusTrigonDefinition: GameDefinition<BlokusTrigonState, BlokusTri
     return scores.map((s) => s.playerId);
   },
 
+  // 盤面・残りピース・得点は全席で公開する。
+  getPlayerView: state => state,
+
   getCurrentPlayerId(state: BlokusTrigonState): string {
     return getCurrentPlayerId(state);
   },

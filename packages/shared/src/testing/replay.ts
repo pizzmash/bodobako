@@ -26,7 +26,7 @@ export function fixedRuntime(seed: number): GameRuntime {
 }
 
 /** Worker と同じ入力検査で先頭から再生。記録するのはテスト用の席と手だけ。 */
-export function replayGame<State, Move>(def: GameDefinition<State, Move>, replay: Replay<Move>): State {
+export function replayGame<State, Move, View>(def: GameDefinition<State, Move, View>, replay: Replay<Move>): State {
   const { seed, playerIds, hostId = playerIds[0], steps } = replay;
   if (playerIds.length < def.minPlayers || (def.maxPlayers != null && playerIds.length > def.maxPlayers)
     || !playerIds.includes(hostId) || new Set(playerIds).size !== playerIds.length) {
@@ -35,7 +35,7 @@ export function replayGame<State, Move>(def: GameDefinition<State, Move>, replay
   const runtime = fixedRuntime(seed);
   let state = def.createInitialState([...playerIds], hostId, runtime);
   for (const [index, step] of steps.entries()) {
-    const move = def.parseMove ? def.parseMove(step.move) : step.move;
+    const move = def.parseMove(step.move);
     if (!playerIds.includes(step.playerId) || def.getStatus(state) !== "playing"
       || move === null || !def.validateMove(state, move, step.playerId)) {
       throw new Error(`${def.id} の ${index + 1} 手目が不正です`);

@@ -15,11 +15,13 @@ import type {
   CompletedMenu,
   SonicRestaurantMove,
   SonicRestaurantState,
+  SonicRestaurantView,
 } from "./types.js";
 
 export const sonicRestaurantGame: GameDefinition<
   SonicRestaurantState,
-  SonicRestaurantMove
+  SonicRestaurantMove,
+  SonicRestaurantView
 > = {
   id: "sonic-restaurant",
   name: "音速飯点",
@@ -293,12 +295,12 @@ export const sonicRestaurantGame: GameDefinition<
     return ranking.length > 0 ? ranking : null;
   },
 
-  getCurrentPlayerId(state: SonicRestaurantState): string {
+  getCurrentPlayerId(_state): string {
     // 非ターン制のため、全員が常に行動可能（空文字を返す）
     return "";
   },
 
-  getLogEntries(prevState: SonicRestaurantState, newState: SonicRestaurantState): GameLogEntry[] {
+  getLogEntries(prevState: SonicRestaurantView, newState: SonicRestaurantView): GameLogEntry[] {
     const entries: GameLogEntry[] = [];
 
     // カウントダウン完了
@@ -348,28 +350,12 @@ export const sonicRestaurantGame: GameDefinition<
     return entries;
   },
 
-  getPlayerView(
-    state: SonicRestaurantState,
-    playerId: string
-  ): SonicRestaurantState {
-    // hands のみプレイヤー別にフィルタリング
-    // 自分の手札はフル表示、他プレイヤーは枚数分の "?" 配列
-    const hands: Record<string, Card[]> = {};
-
+  getPlayerView(state, playerId) {
+    const { currentNode: _tree, hands, ...view } = state;
+    const visible: SonicRestaurantView["hands"] = {};
     for (const id of state.playerIds) {
-      if (id === playerId) {
-        // 自分の手札はそのまま
-        hands[id] = state.hands[id];
-      } else {
-        // 他プレイヤーは枚数分の "?" で表現
-        const handCount = state.hands[id].length;
-        hands[id] = Array(handCount).fill("?" as Card);
-      }
+      visible[id] = id === playerId ? hands[id] : hands[id].map(() => "?");
     }
-
-    return {
-      ...state,
-      hands,
-    };
+    return { ...view, hands: visible };
   },
 };

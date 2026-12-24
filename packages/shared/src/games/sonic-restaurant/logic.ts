@@ -109,7 +109,7 @@ export function shuffleArray<T>(array: T[], random = Math.random): T[] {
 /**
  * 指定カードが現在の場の状態で出せるか判定
  */
-export function canPlayCard(state: SonicRestaurantState, card: Card): boolean {
+export function canPlayCard(state: Pick<SonicRestaurantState, "currentNode">, card: Card): boolean {
   // 「とりけし」カードは常に出せる
   if (card === "とりけし") {
     return true;

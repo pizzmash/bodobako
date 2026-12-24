@@ -2,14 +2,14 @@
  * 中央テーブルコンポーネント（回転テーブル）
  */
 
-import type { Card, SonicRestaurantState } from "@bodobako/shared";
+import type { Card, GamePlayerView } from "@bodobako/shared";
 import React from "react";
 import { Z } from "../../styles/tokens";
 import { CardComponent } from "./CardComponent";
 import { LAYOUT, styles } from "./constants";
 
 interface CenterTableProps {
-  state: SonicRestaurantState;
+  state: GamePlayerView<"sonic-restaurant">;
   lastPlayedCard: Card | null;
 }
 

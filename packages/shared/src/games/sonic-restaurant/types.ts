@@ -81,6 +81,11 @@ export interface SonicRestaurantState {
   finished: boolean;
 }
 
+/** メニュー木はパスから復元する。他の席の手札は枚数だけ公開する。 */
+export interface SonicRestaurantView extends Omit<SonicRestaurantState, "hands" | "currentNode"> {
+  hands: Record<string, (Card | "?")[]>;
+}
+
 /**
  * 音速飯点のプレイヤーの手
  */

@@ -21,7 +21,7 @@ export interface GameRuntime {
   now(): number;
 }
 
-export interface GameDefinition<TState = unknown, TMove = unknown> {
+export interface GameDefinition<TState = unknown, TMove = unknown, TView = TState> {
   id: string;
   name: string;
   description: string;
@@ -30,18 +30,19 @@ export interface GameDefinition<TState = unknown, TMove = unknown> {
 
   createInitialState(playerIds: string[], hostId?: string, runtime?: GameRuntime): TState;
   /** rawデータをTMove型にパース。構造が不正な場合はnullを返す。 */
-  parseMove?(raw: unknown): TMove | null;
+  parseMove(raw: unknown): TMove | null;
   validateMove(state: TState, move: TMove, playerId: string): boolean;
   applyMove(state: TState, move: TMove, playerId: string, runtime?: GameRuntime): TState;
   getStatus(state: TState): GameStatus;
   /** プレイヤーIDの順位リスト（1位から順）を返す。nullの場合は引き分け。 */
   getRanking(state: TState): string[] | null;
-  getCurrentPlayerId(state: TState): string;
-  getPlayerView?(state: TState, playerId: string): unknown;
+  getCurrentPlayerId(state: TState | TView): string;
+  /** 送信可能な本人用データを返す。全公開のゲームも明示する。 */
+  getPlayerView(state: TState, playerId: string): TView;
   /**
    * 状態遷移のログエントリを生成する。
    * prevState と newState の差分からログを生成して返す。
    * クライアントはこれを蓄積して表示する。
    */
-  getLogEntries?(prevState: TState, newState: TState): GameLogEntry[];
+  getLogEntries?(prevState: TView, newState: TView): GameLogEntry[];
 }

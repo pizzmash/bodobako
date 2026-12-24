@@ -1,3 +1,4 @@
+import { fixedRuntime } from "../../../testing/replay.js";
 import { describe, expect, it } from "vitest";
 import { hyperRobotDefinition } from "../definition.js";
 import type { HyperRobotState, RobotColor, TargetMark } from "../types.js";
@@ -1111,5 +1112,16 @@ describe("getRanking - 3人以上", () => {
     const ranking = hyperRobotDefinition.getRanking(state);
     // p2 と p3 が同値 → 引き分けのグループがある → null
     expect(ranking).toBeNull();
+  });
+});
+
+describe("本人用の表示", () => {
+  it("ハイパーロボットは盤面と残数が同じなら次の出題順を区別できない", () => {
+    const def = hyperRobotDefinition;
+    const state = def.createInitialState(["a", "b"], "a", fixedRuntime(1));
+    const reversed = {
+      ...state, allTargets: [...state.allTargets].reverse(), remainingTargets: [...state.remainingTargets].reverse(),
+    };
+    expect(def.getPlayerView(state, "a")).toEqual(def.getPlayerView(reversed, "a"));
   });
 });

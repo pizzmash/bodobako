@@ -29,7 +29,7 @@ function findCard(state: NanaState, cardId: number): NanaCard {
   throw new Error(`Card not found: ${cardId}`);
 }
 
-export const nanaDefinition: GameDefinition<NanaState, NanaMove> = {
+export const nanaDefinition: GameDefinition<NanaState, NanaMove, NanaStateView> = {
   id: "nana",
   name: "ナナ",
   description: "7をねらえ！3枚ペアの神経衰弱ゲーム",
@@ -260,11 +260,11 @@ export const nanaDefinition: GameDefinition<NanaState, NanaMove> = {
     return [state.winnerId, ...others];
   },
 
-  getCurrentPlayerId(state: NanaState): string {
+  getCurrentPlayerId(state: NanaState | NanaStateView): string {
     return state.playerIds[state.currentPlayerIndex];
   },
 
-  getLogEntries(prevState: NanaState, newState: NanaState): GameLogEntry[] {
+  getLogEntries(prevState: NanaStateView, newState: NanaStateView): GameLogEntry[] {
     const entries: GameLogEntry[] = [];
     const prevPendingResult = prevState.pendingResult ?? null;
     const pendingResult = newState.pendingResult ?? null;

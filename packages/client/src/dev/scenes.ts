@@ -1,6 +1,6 @@
-import { getAllGames, getGameDefinition, type GameDefinitionMap, type GameId, type GameResult } from "@bodobako/shared";
+import { getAllGames, getGameDefinition, type GameMove, type GameId, type GameResult } from "@bodobako/shared";
 import { replayGame, type ReplayStep } from "@bodobako/shared/testing";
-import type { GameStateEntry } from "../context/RoomContext";
+import type { GameStateEntry } from "@bodobako/shared";
 
 export interface Scene {
   gameId: string;
@@ -22,7 +22,7 @@ export function getPlayers(scene: Scene) {
   }));
 }
 
-type Step<K extends GameId> = ReplayStep<Parameters<GameDefinitionMap[K]["applyMove"]>[1]>;
+type Step<K extends GameId> = ReplayStep<GameMove<K>>;
 const duel: Step<"bluffit">[] = [
   { playerId: "a", move: { type: "bid", round: 1, value: 4 } },
   { playerId: "b", move: { type: "bid", round: 1, value: 8 } },
@@ -65,7 +65,7 @@ export function playScene(scene: Scene, viewer: string, actions: ReplayStep[] = 
   if (!def || !scene.playerIds.includes(viewer)) throw new Error("局面または視点が不正です");
   const state = replayGame(def, { ...scene, steps: [...scene.steps, ...actions] });
   // 通常の WebSocket と同じく、本人用の表示だけを JSON 化して盤面に渡す。
-  const view = def.getPlayerView ? def.getPlayerView(state, viewer) : state;
+  const view = def.getPlayerView(state, viewer);
   const gameState = { gameId: def.id, state: JSON.parse(JSON.stringify(view)) } as GameStateEntry;
   const status = def.getStatus(state);
   const ranking = status === "finished" ? def.getRanking(state) : null;

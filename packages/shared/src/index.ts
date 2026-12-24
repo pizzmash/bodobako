@@ -42,8 +42,8 @@ export type {
     RevealedTrace,
     SearchResult
 } from "./games/citychase/types.js";
-export { getAllGames, getGameDefinition } from "./games/index.js";
-export type { GameDefinitionMap, GameId } from "./games/index.js";
+export { getAllGames, getGameDefinition, isGameId } from "./games/index.js";
+export type { GameDefinitionMap, GameId, GameMove, GamePlayerView, GameState, GameStateEntry } from "./games/index.js";
 export { nanaDefinition } from "./games/nana/index.js";
 export { checkWinCondition, createDeck, getActiveHandCard } from "./games/nana/logic.js";
 export type { NanaCard, NanaCardView, NanaMove, NanaState, NanaStateView } from "./games/nana/types.js";

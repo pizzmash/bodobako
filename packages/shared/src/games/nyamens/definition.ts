@@ -15,7 +15,7 @@ import {
 } from "./logic.js";
 import type { NyaCard, NyaMensMove, NyaMensPlayerView, NyaMensState, NyaRole } from "./types.js";
 
-export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
+export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMensPlayerView> = {
   id: "nyamens",
   name: "ニャーメンズ",
   description: "アサシンが潜む協力修理ゲーム。全30枚のカードを順番に並べ修理を完成させよ！",
@@ -546,10 +546,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
     return [...assassinIds, ...nyamenIds];
   },
 
-  getLogEntries(prevState: NyaMensState, newState: NyaMensState): GameLogEntry[] {
-    // クライアントサイドでは NyaMensPlayerView が渡される
-    const prev = prevState as unknown as NyaMensPlayerView;
-    const next = newState as unknown as NyaMensPlayerView;
+  getLogEntries(prev: NyaMensPlayerView, next: NyaMensPlayerView): GameLogEntry[] {
     const entries: GameLogEntry[] = [];
 
     // ロール確認完了
@@ -604,7 +601,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove> = {
     return entries;
   },
 
-  getCurrentPlayerId(state: NyaMensState): string {
+  getCurrentPlayerId(state: NyaMensState | NyaMensPlayerView): string {
     const dutyPlayer = state.playerOrder[state.repairDutyIndex] ?? state.playerOrder[0]!;
     switch (state.phase) {
       // 全員同時入力フェーズ：特定の手番プレイヤーなし

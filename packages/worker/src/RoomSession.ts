@@ -579,8 +579,7 @@ export class RoomSession implements DurableObject {
     const def = getGameDefinition(this.room.gameId);
     if (!def) return;
 
-    // parseMove が定義されていればパース＆型チェックを行う
-    const parsedMove = def.parseMove ? def.parseMove(move) : move;
+    const parsedMove = def.parseMove(move);
     if (parsedMove === null) {
       ws.send(JSON.stringify({ type: "error", message: "無効な手です" } satisfies WsServerMessage));
       return;
@@ -665,8 +664,7 @@ export class RoomSession implements DurableObject {
   private getPlayerView(playerId: string): unknown {
     if (!this.room?.gameState) return null;
     const def = getGameDefinition(this.room.gameId);
-    if (!def?.getPlayerView) return this.room.gameState;
-    return def.getPlayerView(this.room.gameState, playerId);
+    return def?.getPlayerView(this.room.gameState, playerId) ?? null;
   }
 
   private sendAck(ws: WebSocket, reqId: string, data: unknown, ok: true): void;

@@ -40,7 +40,7 @@ export function getCoyoteLogEntries(prev: CoyotePublicState, next: CoyotePublicS
   if (next.roundNumber > prev.roundNumber) entries.push({ playerId: next.playerIds[next.currentPlayerIndex], message: `ラウンド${next.roundNumber}開始`, tag: '配札' });
   return entries;
 }
-export const coyoteDefinition: GameDefinition<CoyoteState, CoyoteMove> = {
+export const coyoteDefinition: GameDefinition<CoyoteState, CoyoteMove, CoyotePlayerView> = {
   id: 'coyote', name: 'コヨーテ', description: '自分だけ見えない。数字を上げるか、見破るか。月夜のブラフカードゲーム', minPlayers: 2, maxPlayers: 10,
   createInitialState: (playerIds, _hostId, runtime) => createCoyoteState(playerIds, runtime?.random),
   parseMove(raw) {

@@ -1,14 +1,12 @@
-import type { CoyotePlayerView } from "@bodobako/shared";
-import type {
-    BluffitView,
-    AiueBattleState,
-    BlokusState,
-    BlokusTrigonState,
-    CiaoCiaoStateView,
-    CitychasePlayerView, GameResult, HyperRobotState, NanaStateView,
-    NyaMensPlayerView,
-    Player, GameSync, RoomSnapshot,
-    RoomInfo, SonicRestaurantState, WsServerMessage
+import {
+    isGameId,
+    type GameResult,
+    type GameStateEntry,
+    type GameSync,
+    type Player,
+    type RoomInfo,
+    type RoomSnapshot,
+    type WsServerMessage,
 } from "@bodobako/shared";
 import {
     createContext,
@@ -25,22 +23,11 @@ import { syncDebug } from "../lib/syncDebug";
 import { wsClient } from "../lib/socket";
 import { useAuth } from "./AuthContext";
 
-/**
- * サーバーから受け取る gameState の discriminated union。
- * 各ゲームボードでは `gameState.gameId` で分岐することで `as` キャストが不要になる。
- */
-export type GameStateEntry =
-  | { gameId: "coyote"; state: CoyotePlayerView }
-  | { gameId: "bluffit"; state: BluffitView }
-  | { gameId: "aiuebattle"; state: AiueBattleState }
-  | { gameId: "citychase"; state: CitychasePlayerView }
-  | { gameId: "sonic-restaurant"; state: SonicRestaurantState }
-  | { gameId: "blokus"; state: BlokusState }
-  | { gameId: "blokus-trigon"; state: BlokusTrigonState }
-  | { gameId: "ciao-ciao"; state: CiaoCiaoStateView }
-  | { gameId: "nana"; state: NanaStateView }
-  | { gameId: "nyamens"; state: NyaMensPlayerView }
-  | { gameId: "hyper-robot"; state: HyperRobotState };
+/** Worker の本人用データを受け取る境界。未登録のゲームを盤面に渡さない。 */
+function fromWire(gameId: string, state: unknown): GameStateEntry | null {
+  if (state == null || !isGameId(gameId)) return null;
+  return { gameId, state } as GameStateEntry;
+}
 
 const STORAGE_KEYS = {
   sessionToken: "bodobako:sessionToken",
@@ -180,7 +167,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     setPlayerId(playerId);
     // 同一状態の再適用によるログと演出の二重発火を防ぐ。
     if (!sameGame || sync.revision !== previous.revision) {
-      setGameState(gameState != null ? { gameId: room.gameId, state: gameState } as GameStateEntry : null);
+      setGameState(fromWire(room.gameId, gameState));
     }
     setGameResult(gameResult ?? null);
     setResultPlayers(gameResult ? data.resultPlayers ?? room.players : null);
@@ -214,7 +201,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       syncRef.current = msg.sync ?? null;
       syncDebug("apply", msg.type, msg.sync);
       const gameId = roomRef.current?.gameId ?? "";
-      setGameState({ gameId, state: msg.state } as GameStateEntry);
+      setGameState(fromWire(gameId, msg.state));
       setGameResult(null);
       setResultPlayers(null);
       setForfeitNotification(null);
@@ -230,7 +217,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       syncRef.current = msg.sync ?? null;
       syncDebug("apply", msg.type, msg.sync);
       const gameId = roomRef.current?.gameId ?? "";
-      setGameState({ gameId, state: msg.state } as GameStateEntry);
+      setGameState(fromWire(gameId, msg.state));
     };
     const onGameEnded = (msg: Extract<WsServerMessage, { type: "game:ended" }>) => {
       setGameResult(msg.result);

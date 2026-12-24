@@ -26,7 +26,7 @@ function isDeclareValue(v: unknown): v is 1 | 2 | 3 | 4 {
 
 // ---------- Definition ----------
 
-export const ciaoCiaoDefinition: GameDefinition<CiaoCiaoState, CiaoCiaoMove> = {
+export const ciaoCiaoDefinition: GameDefinition<CiaoCiaoState, CiaoCiaoMove, CiaoCiaoStateView> = {
   id: "ciao-ciao",
   name: "チャオチャオ",
   description: "サイコロを振ってウソをつけ！橋を渡るブラフすごろく",
@@ -128,7 +128,7 @@ export const ciaoCiaoDefinition: GameDefinition<CiaoCiaoState, CiaoCiaoMove> = {
     return buildRanking(state);
   },
 
-  getCurrentPlayerId(state: CiaoCiaoState): string {
+  getCurrentPlayerId(state: CiaoCiaoState | CiaoCiaoStateView): string {
     if (state.phase === "challenging" && state.currentChallengerIndex !== null) {
       return state.playerIds[state.currentChallengerIndex];
     }
@@ -146,7 +146,7 @@ export const ciaoCiaoDefinition: GameDefinition<CiaoCiaoState, CiaoCiaoMove> = {
     };
   },
 
-  getLogEntries(prevState: CiaoCiaoState, newState: CiaoCiaoState): GameLogEntry[] {
+  getLogEntries(prevState: CiaoCiaoStateView, newState: CiaoCiaoStateView): GameLogEntry[] {
     const entries: GameLogEntry[] = [];
 
     // rolling → declaring（rollされただけ、ログ不要）
