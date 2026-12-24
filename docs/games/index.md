@@ -16,7 +16,7 @@
    - **公開範囲** で自分と他人、公開前後、脱落時、復帰時の違いを明記する。
    - **終了と順位** で勝利条件、同点、例外を明記する。
    - **受け入れ確認** に具体的な局面、確認する席と期待結果を書く。
-2. `packages/shared/src/games/<id>/definition.ts` に [GameDefinition](../../packages/shared/src/types/game.ts) を実装して shared に登録。状態、手、プレイヤー別表示を型引数にする。全公開でも getPlayerView を実装する。入力は parseMove で形式を、validateMove で権限と合法性を検査し、applyMove で反映する。ランダムな処理や時刻は [GameRuntime と再生処理](../../packages/shared/src/testing/replay.ts) で検証できるようにする。
+2. `packages/shared/src/games/<id>/definition.ts` に [GameDefinition](../../packages/shared/src/types/game.ts) を実装して shared に登録。状態、手、プレイヤー別表示を型引数にする。型宣言を生成できるよう、名前を付けた型は定義元のファイルで export する。shared のルートからの個別の再エクスポートは不要。全公開でも getPlayerView を実装する。入力は parseMove で形式を、validateMove で権限と合法性を検査し、applyMove で反映する。ランダムな処理や時刻は [GameRuntime と再生処理](../../packages/shared/src/testing/replay.ts) で検証できるようにする。
 3. 同じディレクトリの `__tests__` に正常系、違反手、秘匿、終了、状態復元のテストを置く。最小・最大人数、保存と配信用 JSON、ログなどは[共通テスト](../../packages/shared/src/games/__tests__/registry.test.ts)にも自動で加わる。
 4. `packages/client/src/games/<id>/` に Board と PlayerSlot を実装し client に登録する。型は shared の GameMove、GamePlayerView と gameState.gameId による絞り込みを使う。共通の GameView、RoomContext、Worker への個別分岐は不要。登録後は [Game Lab](../development.md#game-lab) に初期局面が追加され、[盤面の共通テスト](../../packages/client/src/dev/__tests__/boards.test.tsx)も走る。
 5. [対戦ヘルパー](../../e2e/fixtures/room.ts)を使って `e2e/tests/game-<id>.spec.ts` で開始、代表的な操作、復帰、終了と再戦を確認する。複数の視点で非公開情報を検査する。
