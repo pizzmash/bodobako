@@ -65,7 +65,7 @@ test.describe("ブロックストライゴン", () => {
   });
 
   test("ピースパレットにピースが表示される", async ({ browser }) => {
-    const { pageA, pageB, contextA, contextB } =
+    const { pageA, contextA, contextB } =
       await startBlokusTrigonGame(browser);
 
     // 2人プレイでは各プレイヤーが2色を担当するため、各色22個 × 2色 = 44個のピースボタン

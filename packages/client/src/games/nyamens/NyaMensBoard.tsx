@@ -17,72 +17,6 @@ import { DANGER, cardColor } from "./nyaUtils";
 
 const BG_CARD = "rgba(255,255,255,0.06)";
 
-// ---- プレイヤーバー ----
-function PlayerBar({
-  state,
-  myId,
-  playerNames,
-  photoURLs,
-}: {
-  state: NyaMensPlayerView;
-  myId: string;
-  playerNames: Record<string, string>;
-  photoURLs: Record<string, string>;
-}) {
-  const { playerOrder, repairDutyIndex, otherHandCounts, myHand, readyPlayers, phase, assassinIds, myRole } = state;
-  return (
-    <div
-      className="flex gap-1.5 flex-wrap py-2.5 px-3 rounded-xl items-center"
-      style={{ background: BG_CARD }}
-    >
-      {playerOrder.map((pid: string, idx: number) => {
-        const isMe = pid === myId;
-        const isDuty = idx === repairDutyIndex;
-        const isReady = readyPlayers.includes(pid);
-        const isKnownAssassin = assassinIds.includes(pid) || (isMe && myRole === "assassin");
-        const handCount = isMe ? myHand.length : (otherHandCounts[pid] ?? 0);
-        const name = playerNames[pid] ?? pid.slice(0, 10);
-        return (
-          <div
-            key={pid}
-            style={{
-              padding: "6px 10px",
-              borderRadius: 10,
-              background: isDuty ? `${ACCENT}20` : "rgba(255,255,255,0.05)",
-              border: isDuty ? `2px solid ${ACCENT}` : "2px solid transparent",
-              display: "flex",
-              alignItems: "center",
-              gap: 7,
-              fontSize: "0.78rem",
-              color: isDuty ? ACCENT : "#94a3b8",
-              fontWeight: isDuty ? 700 : 400,
-              transition: "all 0.2s",
-            }}
-          >
-            <Avatar photoURL={photoURLs[pid]} displayName={name} size={26} />
-            <span>
-              {name}{isMe ? <span style={{ color: "#475569", fontSize: "0.7rem" }}>（自分）</span> : ""}
-            </span>
-            {isKnownAssassin && (
-              <span title="アサシン"><Sword size={14} /></span>
-            )}
-            {phase !== "finished" && (
-              <span style={{ color: "#475569", fontSize: "0.7rem" }}>
-                {phase === "role-reveal"
-                  ? isReady ? "✓" : "..."
-                  : `${handCount}枚`}
-              </span>
-            )}
-            {isDuty && (
-              <span style={{ marginLeft: 2 }} title="修理当番"><Wrench size={13} /></span>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 // ---- CSS 3D サイコロ ----
 function Dice3D({
   rollingForResult,
@@ -297,6 +231,8 @@ export function NyaMensBoard() {
     return () => { canceled = true; };
   }, [room]);
 
+  const send = useCallback((move: object) => sendMove(move), [sendMove]);
+
   if (gameState !== null && gameState.gameId !== "nyamens") return null;
   if (!state || !playerId) {
     return (
@@ -310,8 +246,6 @@ export function NyaMensBoard() {
   const dutyPlayer = state.playerOrder[state.repairDutyIndex] ?? "";
   const isDuty = dutyPlayer === myId;
   const dutyName = nameOf(dutyPlayer);
-
-  const send = useCallback((move: object) => sendMove(move), [sendMove]);
 
   // ---- role-reveal ----
   if (state.phase === "role-reveal") {

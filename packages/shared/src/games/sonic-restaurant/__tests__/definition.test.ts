@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { sonicRestaurantGame } from "../definition.js";
-import { buildMenuTree, createDeck } from "../logic.js";
+import { buildMenuTree } from "../logic.js";
 import { CARD_COUNTS, type Card, type SonicRestaurantState } from "../types.js";
 
 const P1 = "player1";

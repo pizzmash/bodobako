@@ -74,14 +74,6 @@ function simulateServerEvent(type: string, data: unknown) {
 // テスト用ヘルパー
 // -------------------------------------------------------------------------
 
-// RoomContextを消費するシンプルなコンポーネント
-let capturedContext: ReturnType<typeof import("../../context/RoomContext.js")["useRoom"]> | null = null;
-
-function TestConsumer() {
-  const room = import("../../context/RoomContext.js");
-  return null;
-}
-
 // モジュールを直接インポートしてテスト
 async function renderRoomProvider() {
   const { RoomProvider, useRoom } = await import("../../context/RoomContext.js");
@@ -586,7 +578,7 @@ describe("bfcache (pageshow) 復元", () => {
   });
 
   it("pageshow(persisted=true)かつroomが設定済みのときwsClient.disconnectは呼ばれない", async () => {
-    const { getContext } = await renderRoomProvider();
+    await renderRoomProvider();
 
     // room を設定する
     act(() => {

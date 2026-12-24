@@ -166,11 +166,10 @@ export function GameSidebarContent({
     });
   };
 
-  if (!room) return null;
-
   // ユーザー設定カラーをゲーム固有カラーにマージ（ユーザー設定優先）
   const mergedColorMap = useMemo(() => {
     const base: Record<string, string> = { ...(playerColorMap ?? {}) };
+    if (!room) return base;
     const ps = (room.status === "finished" && resultPlayers) ? resultPlayers : room.players;
     for (const player of ps) {
       const isMe = player.id === playerId;
@@ -180,6 +179,8 @@ export function GameSidebarContent({
     }
     return base;
   }, [playerColorMap, room, resultPlayers, playerId, myCardStyle, profilesByUid]);
+
+  if (!room) return null;
 
   const popoverRight = isMobile ? 8 : GAME_SIDEBAR_WIDTH + 8;
   const popoverTop = Math.max(APP_HEADER_HEIGHT + 8, popoverAnchorTop);

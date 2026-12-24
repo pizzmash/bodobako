@@ -155,7 +155,7 @@ describe("disconnect", () => {
   it("disconnect時にpendingのrequestがrejectされる", async () => {
     wsClient.connect("ABCD", "token");
     const reqId = "test-req-id";
-    const promise = wsClient.request({ type: "room:join", reqId, playerName: "test" });
+    const promise = wsClient.request({ type: "room:join", roomCode: "ABCD", sessionToken: "token", reqId, playerName: "test" });
 
     wsClient.disconnect();
 
@@ -182,7 +182,7 @@ describe("request", () => {
     wsClient.connect("ABCD", "token");
     const reqId = "req-001";
 
-    const promise = wsClient.request({ type: "room:join", reqId, playerName: "testUser" });
+    const promise = wsClient.request({ type: "room:join", roomCode: "ABCD", sessionToken: "token", reqId, playerName: "testUser" });
 
     // ack(ok)を受信
     latestMockWs!.simulateMessage({
@@ -200,7 +200,7 @@ describe("request", () => {
     wsClient.connect("ABCD", "token");
     const reqId = "req-002";
 
-    const promise = wsClient.request({ type: "room:join", reqId, playerName: "testUser" });
+    const promise = wsClient.request({ type: "room:join", roomCode: "ABCD", sessionToken: "token", reqId, playerName: "testUser" });
 
     // ack(error)を受信
     latestMockWs!.simulateMessage({
@@ -215,7 +215,7 @@ describe("request", () => {
 
   it("未接続状態ではrequestがrejectされる", async () => {
     await expect(
-      wsClient.request({ type: "room:join", reqId: "req-x", playerName: "test" })
+      wsClient.request({ type: "room:join", roomCode: "ABCD", sessionToken: "token", reqId: "req-x", playerName: "test" })
     ).rejects.toMatch(/接続/);
   });
 
@@ -223,8 +223,8 @@ describe("request", () => {
     wsClient.connect("ABCD", "token");
     const ws = latestMockWs!;
 
-    const p1 = wsClient.request({ type: "room:join", reqId: "req-A", playerName: "Alice" });
-    const p2 = wsClient.request({ type: "room:join", reqId: "req-B", playerName: "Bob" });
+    const p1 = wsClient.request({ type: "room:join", roomCode: "ABCD", sessionToken: "token", reqId: "req-A", playerName: "Alice" });
+    const p2 = wsClient.request({ type: "room:join", roomCode: "ABCD", sessionToken: "token", reqId: "req-B", playerName: "Bob" });
 
     // B を先に解決、A を後に解決（順序が入れ替わっても正しく解決されることを検証）
     ws.simulateMessage({ type: "ack", reqId: "req-B", ok: true, data: "dataB" });
@@ -241,7 +241,7 @@ describe("request", () => {
       wsClient.connect("ABCD", "token");
 
       const promise = wsClient.request({
-        type: "room:join",
+        type: "room:join", roomCode: "ABCD", sessionToken: "token",
         reqId: "req-timeout",
         playerName: "test",
       });

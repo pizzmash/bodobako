@@ -14,9 +14,6 @@ import { PIECES } from "./pieces.js";
 import type { BlokusTrigonMove, BlokusTrigonState } from "./types.js";
 import { GRID_COLS, GRID_ROWS, NUM_PIECES } from "./types.js";
 
-/** 色の日本語名 */
-const COLOR_NAMES = ["青", "黄", "赤", "緑", "紫", "橙"] as const;
-
 export const blokusTrigonDefinition: GameDefinition<BlokusTrigonState, BlokusTrigonMove> = {
   id: "blokus-trigon",
   name: "ブロックストライゴン",

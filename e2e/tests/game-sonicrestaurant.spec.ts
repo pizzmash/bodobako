@@ -159,7 +159,7 @@ test.describe("音速飯店", () => {
   });
 
   test("手札のカードをクリックして中央テーブルに出せる", async ({ browser }) => {
-    const { pageA, pageB, contextA, contextB } = await startSonicRestaurantGame(browser);
+    const { pageA, contextA, contextB } = await startSonicRestaurantGame(browser);
 
     // 手札にカードが存在することを確認（sr-hand-card ボタン）
     const handCardsA = pageA.locator(".sr-hand-scroll button.sr-hand-card");

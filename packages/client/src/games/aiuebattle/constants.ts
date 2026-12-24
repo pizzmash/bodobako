@@ -111,8 +111,6 @@ export const BOARD_LAYOUT_HORIZONTAL: (string | null)[][] = [0, 1, 2, 3, 4].map(
     )
 );
 
-const WIDE_BREAKPOINT = 600;
-
 export function charToIndex(char: string): number {
   return (BOARD_CHARS as readonly string[]).indexOf(char);
 }
