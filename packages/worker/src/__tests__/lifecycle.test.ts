@@ -1,0 +1,155 @@
+import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { RoomInfo } from "@bodobako/shared";
+import { connectWs, createRoom, sendMsg } from "./roomHarness";
+
+declare module "cloudflare:test" {
+  interface ProvidedEnv {
+    ROOM_SESSION: DurableObjectNamespace;
+  }
+}
+
+type Connection = Awaited<ReturnType<typeof connectWs>>;
+const connections: Connection[] = [];
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const { ws } of connections.splice(0)) {
+    if (ws.readyState === WebSocket.OPEN) ws.close();
+  }
+});
+
+async function waitingRoom(count: number) {
+  const { code, sessionToken, playerId } = await createRoom("Host", "bluffit");
+  const stub = env.ROOM_SESSION.get(env.ROOM_SESSION.idFromName(code));
+  async function connect(token: string) {
+    const socket = await connectWs(code, token);
+    connections.push(socket);
+    return socket;
+  }
+  const host = await connect(sessionToken);
+  await host.queue.nextOfType("room:updated");
+  const seats = [{ ...host, token: sessionToken, id: playerId }];
+  for (let i = 1; i < count; i++) {
+    const token = crypto.randomUUID();
+    const seat = await connect(token);
+    const ack = await sendMsg(seat.ws, seat.queue, {
+      type: "room:join", reqId: String(i), roomCode: code, playerName: `Guest ${i}`, sessionToken: token,
+    }) as { data: { playerId: string } };
+    seats.push({ ...seat, token, id: ack.data.playerId });
+    for (const entry of seats) await entry.queue.nextOfType("room:updated");
+  }
+  const deadlines = () => runInDurableObject(stub, async (_, state) => ({
+    pending: (await state.storage.get<{ pendingRemovals: Record<string, number> }>("room"))?.pendingRemovals,
+    alarm: await state.storage.getAlarm(),
+  }));
+  return { code, seats, connect, stub, deadlines };
+}
+
+describe("接続とルームの寿命", () => {
+  it("待機中にホストが退出しても最初の参加者が開始できる", async () => {
+    const { seats: [host, next] } = await waitingRoom(3);
+    host.ws.send(JSON.stringify({ type: "room:leave" }));
+    const { room } = await next.queue.nextOfType("room:updated") as { room: RoomInfo };
+    expect(room.hostId).toBe(next.id);
+    next.ws.send(JSON.stringify({ type: "game:start" }));
+    await next.queue.nextOfType("game:started");
+  });
+
+  it("同じセッションの旧接続を閉じても、新しい接続を退出予約しない", async () => {
+    const { seats: [host], connect, deadlines } = await waitingRoom(2);
+    const replacement = await connect(host.token);
+    await replacement.queue.nextOfType("room:updated");
+    host.ws.close();
+    // 後続の往復を待って、旧接続の close が処理された後に確認する。
+    replacement.ws.send(JSON.stringify({ type: "game:start" }));
+    await replacement.queue.nextOfType("game:started");
+    expect(await deadlines()).toEqual({ pending: {}, alarm: null });
+  });
+
+  it("2人の切断期限を早い順に処理し、猶予中の復帰で残りの予約を取り消す", async () => {
+    const { seats: [host, second, third], stub, connect, deadlines } = await waitingRoom(3);
+    host.ws.close();
+    await expect.poll(async () => (await deadlines()).pending?.[host.id]).toBeTypeOf("number");
+    const first = (await deadlines()).pending![host.id];
+    const clock = vi.spyOn(Date, "now").mockReturnValue(first - 20_000);
+    second.ws.close();
+    await expect.poll(async () => (await deadlines()).pending?.[second.id]).toBeTypeOf("number");
+    const both = await deadlines();
+    expect(both.pending![second.id]).toBeGreaterThan(first);
+    expect(both.alarm).toBe(first);
+    clock.mockReturnValue(first + 1);
+    await runDurableObjectAlarm(stub);
+    const { room } = await third.queue.nextOfType("room:updated") as { room: RoomInfo };
+    expect(room.players.map(p => p.id)).toEqual([second.id, third.id]);
+    expect(room.hostId).toBe(third.id);
+    expect((await deadlines()).alarm).toBe(both.pending![second.id]);
+    const restored = await connect(second.token);
+    await restored.queue.nextOfType("ack");
+    expect(await deadlines()).toEqual({ pending: {}, alarm: null });
+  });
+
+  it("同じ接続の重複参加と開始の二重送信で席や対戦が増えない", async () => {
+    const { code, seats: [host, guest] } = await waitingRoom(2);
+    const ack = await sendMsg(guest.ws, guest.queue, {
+      type: "room:join", reqId: "again", roomCode: code, playerName: "Guest 1", sessionToken: guest.token,
+    }) as { data: { room: RoomInfo; playerId: string } };
+    expect(ack.data.playerId).toBe(guest.id);
+    expect(ack.data.room.players).toHaveLength(2);
+    host.ws.send(JSON.stringify({ type: "game:start" }));
+    await host.queue.nextOfType("game:started");
+    host.ws.send(JSON.stringify({ type: "game:start" }));
+    expect(await host.queue.next()).toMatchObject({ type: "error" });
+  });
+
+  it("対戦中の切断期限で退出を確定し、復帰時にも当時の名前と結果を残す", async () => {
+    const { seats: [host, next, guest], stub, connect, deadlines } = await waitingRoom(3);
+    host.ws.send(JSON.stringify({ type: "game:start" }));
+    const start = await next.queue.nextOfType("game:started") as { sync: unknown };
+    host.ws.close();
+    await expect.poll(async () => (await deadlines()).pending?.[host.id]).toBeTypeOf("number");
+    vi.spyOn(Date, "now").mockReturnValue((await deadlines()).pending![host.id] + 1);
+    await runDurableObjectAlarm(stub);
+    const result = {
+      reason: "退出", ranking: [next.id, guest.id, host.id],
+      forfeitedBy: { name: "Host", id: host.id },
+    };
+    expect(await next.queue.nextOfType("game:ended")).toMatchObject({ result });
+    expect(await next.queue.nextOfType("room:updated")).toMatchObject({
+      room: { hostId: next.id, status: "finished" },
+    });
+    const restored = await connect(next.token);
+    expect(await restored.queue.nextOfType("ack")).toMatchObject({
+      data: {
+        sync: start.sync, gameResult: result,
+        resultPlayers: [{ name: "Host" }, { name: "Guest 1" }, { name: "Guest 2" }],
+        room: { players: [{ id: next.id }, { id: guest.id }] },
+      },
+    });
+    expect(await deadlines()).toEqual({ pending: {}, alarm: null });
+  });
+
+  it("再戦希望者が不足している間は退出させず、揃えば希望者だけで新しい対戦を始める", async () => {
+    const { seats: [host, second, third, fourth], connect } = await waitingRoom(4);
+    host.ws.send(JSON.stringify({ type: "game:start" }));
+    const start = await host.queue.nextOfType("game:started") as { sync: { gameInstanceId: string } };
+    second.ws.send(JSON.stringify({ type: "room:leave" }));
+    await host.queue.nextOfType("game:ended");
+    host.ws.send(JSON.stringify({ type: "game:rematch-request" }));
+    await host.queue.nextOfType("game:rematch-updated");
+    host.ws.send(JSON.stringify({ type: "game:start" }));
+    expect(await host.queue.next()).toMatchObject({ type: "error", message: "プレイヤーが足りません" });
+    third.ws.send(JSON.stringify({ type: "game:rematch-request" }));
+    await host.queue.nextOfType("game:rematch-updated");
+    host.ws.send(JSON.stringify({ type: "game:start" }));
+    const next = await host.queue.nextOfType("game:started") as { sync: { gameInstanceId: string } };
+    expect(next.sync.gameInstanceId).not.toEqual(start.sync.gameInstanceId);
+    expect(await fourth.queue.nextOfType("room:left")).toMatchObject({ type: "room:left" });
+    const restored = await connect(third.token);
+    expect(await restored.queue.nextOfType("ack")).toMatchObject({
+      data: {
+        sync: { ...next.sync, revision: 0 }, gameResult: null, resultPlayers: null, rematchRequests: [],
+        room: { status: "playing", players: [{ id: host.id }, { id: third.id }] },
+      },
+    });
+  });
+});

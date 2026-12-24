@@ -5,7 +5,7 @@
 | 変更 | 実行例 |
 | --- | --- |
 | ゲームルール | `npm run test:game -- bluffit`、`npm run test:e2e -- game-bluffit` |
-| 接続やルーム | `npm test`、`npm run test:e2e -- room-flow reconnect` |
+| 接続やルーム | `npm test`、`npm run test:e2e -- room-flow connection reconnect` |
 | UI | 対象の E2E、PC・スマホでの実画面確認 |
 | 型・静的解析・生成物・単体と統合 | `npm run check` |
 | ビルド、Worker dry-run、全 E2E まで | `npm run verify` |
