@@ -1,6 +1,6 @@
 import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { RoomInfo } from "@bodobako/shared";
+import { getGameDefinition, type GameSync, type RoomInfo } from "@bodobako/shared";
 import { connectWs, createRoom, sendMsg } from "./roomHarness";
 
 declare module "cloudflare:test" {
@@ -46,6 +46,30 @@ async function waitingRoom(count: number, gameId = "bluffit") {
 }
 
 describe("接続とルームの寿命", () => {
+  it("旧形式の進行中ルームを復元した時点で、次の休眠に備えて対戦IDを保存する", async () => {
+    const code = crypto.randomUUID().toUpperCase();
+    const token = crypto.randomUUID();
+    const stub = env.ROOM_SESSION.get(env.ROOM_SESSION.idFromName(code));
+    const gameState = getGameDefinition("bluffit").createInitialState(["a", "b"], "a");
+    await runInDurableObject(stub, async (_, state) => {
+      await state.storage.put("room", {
+        code, gameId: "bluffit", hostId: "a", status: "playing", gameState, gameResult: null,
+        players: [{ id: "a", name: "Host" }, { id: "b", name: "Guest" }],
+        sessions: { [token]: "a", [crypto.randomUUID()]: "b" }, pendingRemovals: {}, rematchRequests: [],
+      });
+    });
+    const host = await connectWs(code, token);
+    connections.push(host);
+    const { data } = await host.queue.nextOfType("ack") as { data: { sync: GameSync } };
+    expect(data.sync).toEqual({ gameInstanceId: expect.any(String), revision: 0 });
+    const saved = await runInDurableObject(stub, async (_, state) =>
+      state.storage.get<{ gameState: unknown; sync?: GameSync }>("room"));
+    expect(saved?.gameState).toEqual(gameState);
+    expect(saved?.sync).toEqual(data.sync);
+    host.ws.send(JSON.stringify({ type: "game:move", move: { type: "bid", round: 1, value: 4 } }));
+    expect(await host.queue.nextOfType("game:stateUpdated")).toMatchObject({ sync: { ...data.sync, revision: 1 } });
+  });
+
   it("待機中にホストが退出しても最初の参加者が開始できる", async () => {
     const { seats: [host, next] } = await waitingRoom(3);
     host.ws.send(JSON.stringify({ type: "room:leave" }));

@@ -721,9 +721,13 @@ export class RoomSession implements DurableObject {
     if (this.room) return;
     const saved = await this.state.storage.get<RoomState>("room");
     if (saved) {
-      if (saved.gameState && !saved.sync) saved.sync = { gameInstanceId: crypto.randomUUID(), revision: 0 };
-      if (saved.gameResult && !saved.resultPlayers) saved.resultPlayers = [...saved.players];
+      const needsSync = saved.gameState != null && !saved.sync;
+      const needsPlayers = saved.gameResult != null && !saved.resultPlayers;
+      if (needsSync) saved.sync = { gameInstanceId: crypto.randomUUID(), revision: 0 };
+      if (needsPlayers) saved.resultPlayers = [...saved.players];
       this.room = saved;
+      // 復帰直後に再び休眠しても、次の手を同じ対戦の更新として受け取れるようにする。
+      if (needsSync || needsPlayers) await this.saveRoom();
     }
   }
 
