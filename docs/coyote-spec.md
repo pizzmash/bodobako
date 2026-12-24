@@ -424,9 +424,9 @@ SVGはコンポーネントまたはゲーム専用publicディレクトリに�
 
 ## 11. 実装時の補足
 
-- ゲーム固有CSSは既存clientガイドに合わせて `packages/client/src/index.css` の `cy-` クラスに配置した。
+- ゲーム固有CSSは `packages/client/src/games/coyote/styles.css` の `cy-` クラスに配置する。
 - テーブルと席は `CoyoteBoard.tsx` にまとめ、カード・操作・判定・ルール・使用済み一覧・ダイアログを別コンポーネントに分割した。
-- `RoomContext.tsx` の `GameStateEntry` にマスク済みビューを登録した。ロビーは専用SVGアイコンを使用する。待機室は他ゲームと共通のUIを使う。
+- shared の定義からマスク済みの `GameStateEntry` を導出する。盤面、プレイヤー欄とロビーの専用SVGアイコンは `packages/client/src/games/registry.ts` に登録する。待機室は他ゲームと共通のUIを使う。
 - モバイルは最新宣言をスクロール領域上部に固定し、カード一覧をスクロールできる。PC・モバイルとも操作欄は画面内に残る。
 - `shuffleCount` を公開状態に保持して全員へ山札再構成を通知する。全端末の使用済み枚数はサーバーの捨て札から生成する。
 - ブラウザ戻る操作の退出確認には、コヨーテ対戦中は観戦者を含め対戦全体が終了する旨を表示する。
