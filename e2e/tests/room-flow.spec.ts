@@ -1,3 +1,4 @@
+import { ports } from "../../scripts/ports";
 import { expect, test, type Page } from "@playwright/test";
 
 // -------------------------------------------------------------------------
@@ -105,7 +106,7 @@ test.describe("ルームページ - 直接アクセス", () => {
   test("/room/:code に直接アクセスして参加できる", async ({ page }) => {
     // まずルームを API で作成する
     const sessionToken = crypto.randomUUID();
-    const res = await page.request.post("http://localhost:8787/rooms", {
+    const res = await page.request.post(`${ports(true).apiURL}/rooms`, {
       data: { playerName: "Alice", gameId: "aiuebattle", sessionToken },
       headers: { "Content-Type": "application/json" },
     });

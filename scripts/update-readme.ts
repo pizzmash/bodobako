@@ -26,25 +26,17 @@ function generateTable(): string {
   return lines.join("\n");
 }
 
-function generateList(): string {
-  const games = getAllGames();
-  return games
-    .map((g) => `- **${g.name}** - ${formatPlayers(g.minPlayers, g.maxPlayers)}、${g.description}`)
-    .join("\n");
+const filePath = resolve(__dirname, "..", "README.md");
+const content = readFileSync(filePath, "utf8");
+const start = content.indexOf(START);
+const end = content.indexOf(END);
+if (start < 0 || end < start || content.lastIndexOf(START) !== start || content.lastIndexOf(END) !== end) {
+  throw new Error("README.md に GAMES:START / END の組が1つ必要です");
 }
 
-for (const name of ["README.md", "CLAUDE.md"]) {
-  const filePath = resolve(__dirname, "..", name);
-  const content = readFileSync(filePath, "utf-8");
-  const startIdx = content.indexOf(START);
-  const endIdx = content.indexOf(END);
-  if (startIdx === -1 || endIdx === -1) {
-    console.warn(`${name}: マーカーが見つかりません（スキップ）`);
-    continue;
-  }
-  const before = content.slice(0, startIdx + START.length);
-  const after = content.slice(endIdx);
-  const section = name === "CLAUDE.md" ? generateList() : generateTable();
-  writeFileSync(filePath, `${before}\n${section}\n${after}`, "utf-8");
-  console.log(`${name} のゲーム一覧を更新しました`);
+const updated = content.slice(0, start + START.length) + "\n" + generateTable() + "\n" + content.slice(end);
+if (process.argv.includes("--check")) {
+  if (content !== updated) throw new Error("ゲーム一覧が古くなっています。npm run update-readme を実行してください");
+} else if (content !== updated) {
+  writeFileSync(filePath, updated);
 }

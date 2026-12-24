@@ -169,6 +169,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               </p>
               <button
                 className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border-0 bg-indigo-gradient py-3 font-poppins text-[0.95rem] font-semibold text-white shadow-[0_4px_12px_rgba(99,102,241,0.3)] transition duration-200 hover:-translate-y-0.5 hover:bg-indigo-gradient-deep hover:shadow-[0_8px_24px_rgba(99,102,241,0.4)] focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 active:translate-y-0"
+                disabled={!signInWithGoogle}
+                title={signInWithGoogle ? undefined : "Google ログインには Firebase の設定が必要です"}
                 onClick={signInWithGoogle}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">

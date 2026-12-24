@@ -6,63 +6,38 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  test:
-    name: Unit & Integration Tests
+  check:
+    name: Types, lint, docs, tests and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .node-version
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      # client / worker が @bodobako/shared の dist/ を参照するため先にビルド
-      - name: Build shared package
-        run: npm run build --workspace=packages/shared
-
-      - name: Run tests
-        run: npm test
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
 
   e2e:
-    name: E2E Tests
+    name: Guest multiplayer E2E
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .node-version
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      # Vite dev server が @bodobako/shared の dist/ を参照するため先にビルド
-      - name: Build shared package
-        run: npm run build --workspace=packages/shared
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Run E2E tests
-        run: npm run test:e2e
-        env:
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
-
-      - name: Upload test artifacts on failure
-        uses: actions/upload-artifact@v4
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-artifacts
-          path: |
-            test-results/
-            playwright-report/
+          path: test-results/
           retention-days: 7

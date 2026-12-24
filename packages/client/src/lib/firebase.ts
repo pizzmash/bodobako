@@ -7,6 +7,6 @@ const firebaseConfig = {
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
 };
 
-export const firebaseApp = initializeApp(firebaseConfig);
-export const auth = getAuth(firebaseApp);
+// ローカルのゲスト対戦では認証情報を要求しない。設定済み環境では従来通り初期化する。
+export const auth = firebaseConfig.apiKey ? getAuth(initializeApp(firebaseConfig)) : null;
 export const googleProvider = new GoogleAuthProvider();
