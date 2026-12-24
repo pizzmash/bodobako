@@ -26,13 +26,14 @@ export function fixedRuntime(seed: number): GameRuntime {
 }
 
 /** Worker と同じ入力検査で先頭から再生。記録するのはテスト用の席と手だけ。 */
-export function replayGame<State, Move, View>(def: GameDefinition<State, Move, View>, replay: Replay<Move>): State {
-  const { seed, playerIds, hostId = playerIds[0], steps } = replay;
+export function replayGame<State, Move, View>(
+  def: GameDefinition<State, Move, View>, replay: Replay<Move>, runtime = fixedRuntime(replay.seed),
+): State {
+  const { playerIds, hostId = playerIds[0], steps } = replay;
   if (playerIds.length < def.minPlayers || (def.maxPlayers != null && playerIds.length > def.maxPlayers)
     || !playerIds.includes(hostId) || new Set(playerIds).size !== playerIds.length) {
     throw new Error(`${def.id} の参加者が不正です`);
   }
-  const runtime = fixedRuntime(seed);
   let state = def.createInitialState([...playerIds], hostId, runtime);
   for (const [index, step] of steps.entries()) {
     const move = def.parseMove(step.move);

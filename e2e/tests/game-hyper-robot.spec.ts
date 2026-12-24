@@ -140,7 +140,7 @@ test.describe("ハイパーロボットゲーム", () => {
     await contextB.close();
   });
 
-  test("TC-004: 宣言するとタイマーが起動し宣言一覧に表示、pageB にもリアルタイム反映される", async ({
+  test("TC-004: 宣言が両席に反映され、再読み込み後も同じ残り時間から続けられる", async ({
     browser,
   }) => {
     const { pageA, pageB, contextA, contextB } = await startHyperRobotGame(browser);
@@ -165,6 +165,16 @@ test.describe("ハイパーロボットゲーム", () => {
     // pageB: 「宣言一覧」と「3手」がリアルタイム反映される
     await expect(pageB.getByText("宣言一覧")).toBeVisible({ timeout: 10_000 });
     await expect(pageB.getByTestId("bid-list").getByText("3手", { exact: true })).toBeVisible({ timeout: 10_000 });
+
+    // 一方だけ再読み込みしても60秒に戻らない。秒の境界をまたいだ読み取りを許容する。
+    const seconds = async (page: Page) => parseInt(await page.getByText(/^\d+秒$/).innerText(), 10);
+    await expect.poll(() => seconds(pageB), { timeout: 12_000 }).toBeLessThanOrEqual(55);
+    await pageB.reload();
+    await expect(pageB.getByTestId("bid-list").getByText("3手", { exact: true })).toBeVisible();
+    await expect.poll(async () => {
+      const [a, b] = await Promise.all([seconds(pageA), seconds(pageB)]);
+      return Math.abs(a - b);
+    }).toBeLessThanOrEqual(1);
 
     await contextA.close();
     await contextB.close();

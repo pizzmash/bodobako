@@ -1,5 +1,5 @@
 import { getAllGames, getGameDefinition, type GameMove, type GameId, type GameResult } from "@bodobako/shared";
-import { replayGame, type ReplayStep } from "@bodobako/shared/testing";
+import { fixedRuntime, replayGame, type ReplayStep } from "@bodobako/shared/testing";
 import type { GameStateEntry } from "@bodobako/shared";
 
 export interface Scene {
@@ -70,9 +70,10 @@ export const scenes: Scene[] = [
 export function playScene(scene: Scene, viewer: string, actions: ReplayStep[] = []) {
   const def = getGameDefinition(scene.gameId);
   if (!def || !scene.playerIds.includes(viewer)) throw new Error("局面または視点が不正です");
-  const state = replayGame(def, { ...scene, steps: [...scene.steps, ...actions] });
+  const runtime = fixedRuntime(scene.seed);
+  const state = replayGame(def, { ...scene, steps: [...scene.steps, ...actions] }, runtime);
   // 通常の WebSocket と同じく、本人用の表示だけを JSON 化して盤面に渡す。
-  const view = def.getPlayerView(state, viewer);
+  const view = def.getPlayerView(state, viewer, runtime);
   const gameState = { gameId: def.id, state: JSON.parse(JSON.stringify(view)) } as GameStateEntry;
   const status = def.getStatus(state);
   const ranking = status === "finished" ? def.getRanking(state) : null;

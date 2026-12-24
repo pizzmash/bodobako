@@ -38,7 +38,7 @@ export interface GameDefinition<TState = unknown, TMove = unknown, TView = TStat
   getRanking(state: TState): string[] | null;
   getCurrentPlayerId(state: TState | TView): string;
   /** 送信可能な本人用データを返す。全公開のゲームも明示する。 */
-  getPlayerView(state: TState, playerId: string): TView;
+  getPlayerView(state: TState, playerId: string, runtime?: GameRuntime): TView;
   /**
    * 状態遷移のログエントリを生成する。
    * prevState と newState の差分からログを生成して返す。

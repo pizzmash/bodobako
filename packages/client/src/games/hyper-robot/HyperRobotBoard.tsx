@@ -10,7 +10,8 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { Z } from "../../styles/tokens";
 import { BiddingPanel } from "./BiddingPanel";
 import { ConfiguringPanel } from "./ConfiguringPanel";
-import { BIDDING_TIME_SEC, C, FONT, RAINBOW_COIN_BG, ROBOT_COLORS, TARGET_COLORS } from "./constants";
+import { C, FONT, RAINBOW_COIN_BG, ROBOT_COLORS, TARGET_COLORS } from "./constants";
+import { useBiddingTimer } from "./hooks/useBiddingTimer";
 import { useTargetIconMap } from "./hooks/useTargetIconMap";
 import { HyperRobotGrid } from "./HyperRobotGrid";
 import { RobotBadge } from "./RobotBadge";
@@ -35,16 +36,12 @@ export function HyperRobotBoard() {
   const { firebaseUser } = useAuth();
   const isMobile = useIsMobile();
 
-  const state: HyperRobotState | null =
-    gameState?.gameId === "hyper-robot" ? gameState.state : null;
+  const state = gameState?.gameId === "hyper-robot" ? gameState.state : null;
 
   // 選択中ロボット
   const [selectedRobot, setSelectedRobot] = useState<RobotColor | null>(null);
 
-  // タイマー
-  const [timeLeft, setTimeLeft] = useState(BIDDING_TIME_SEC);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const timerVersionRef = useRef<number>(-1);
+  const timeLeft = useBiddingTimer(state, sendMove);
 
   // 結果ポップアップ
   const [solveResult, setSolveResult] = useState<{ type: "success" | "failure"; playerId: string } | null>(null);
@@ -75,39 +72,6 @@ export function HyperRobotBoard() {
     },
     [playerId, firebaseUser?.photoURL, room?.players, profilesByUid],
   );
-
-  useEffect(() => {
-    if (!state || state.phase !== "bidding") {
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerVersionRef.current = -1;
-      return;
-    }
-    // リトライ以外で宣言なし → タイマーをリセットして停止
-    if (state.bids.length === 0 && !state.isRetry) {
-      if (timerRef.current) clearInterval(timerRef.current);
-      setTimeLeft(BIDDING_TIME_SEC);
-      timerVersionRef.current = state.timerVersion;
-      return;
-    }
-    // 最初の宣言 or timerVersion 変化でタイマー起動/リセット
-    if (state.timerVersion !== timerVersionRef.current) {
-      timerVersionRef.current = state.timerVersion;
-      setTimeLeft(BIDDING_TIME_SEC);
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = setInterval(() => {
-        setTimeLeft((t) => {
-          if (t <= 1) {
-            if (timerRef.current) clearInterval(timerRef.current);
-            return 0;
-          }
-          return t - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [state?.timerVersion, state?.phase, state?.isRetry]);
 
   // 結果ポップアップの検出
   useEffect(() => {
@@ -232,16 +196,6 @@ export function HyperRobotBoard() {
     },
     [sendMove],
   );
-
-  // タイマー0で自動締め切り
-  // 宣言あり or 再宣言ラウンド → end-bidding を送信
-  useEffect(() => {
-    if (timeLeft !== 0 || state?.phase !== "bidding") return;
-    const hasBids = state.bids.length > 0;
-    if (hasBids || state.isRetry) {
-      sendMove({ type: "end-bidding" } as HyperRobotMove);
-    }
-  }, [timeLeft, state?.phase, state?.bids.length, state?.isRetry, sendMove]);
 
   // revealing フェーズで5秒後に自動的に次のターゲットへ
   useEffect(() => {
