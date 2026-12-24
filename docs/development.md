@@ -70,3 +70,12 @@ npx wrangler deploy --config packages/worker/wrangler.toml
 4. プロジェクト設定 > マイアプリ > SDK の設定と構成 から config を取得
 
 > **SPA ルーティング注意**: `packages/client/public/_redirects` に `/* /index.html 200` を記述済み。Cloudflare Pages での `/room/:code` 直アクセス・リロード時の 404 を防ぐ。
+
+## Game Lab
+
+`npm run lab` で Worker、認証、外部フォントを使わずに起動できる。通常の `npm run dev` でも同じ Client URL の `/__dev/games` を使える。両コマンドの手動用ポートは共通。開発専用のルートと再生コードが本番に入ると client ビルドが失敗する。
+
+- 全ゲームの初期画面は `/__dev/games/<id>/initial`。画面サイズと視点を選び、実際の操作で進める。別の席に切り替えても確定した手は残る。「1手戻す」は試した手を1件取り消し、「初期化」は指定した局面に戻す。
+- `/__dev/games/bluffit/duel?viewer=c&size=390x844` は一騎打ちを第三者から見る。a は防衛側、b は挑戦者。`/__dev/games/coyote/eliminated` は脱落後、`/__dev/games/coyote/full` は10人と長い名前、`/__dev/games/hyper-robot/solving` は固定盤面の解答中。
+- URL に `board=1` を付けると操作パネルなしで表示する。再読み込みで追加した手はリセット。プレビューは架空の席を使い、ルームの作成、招待、再戦や自動復帰は再現しない。通信の検証は [実対戦のテスト](testing.md) を使う。
+- [局面定義](../packages/client/src/dev/scenes.ts) にプレイヤー、シード、合法手の列を追加する。[再生処理](../packages/shared/src/testing/replay.ts) は通常の入力検証と勝敗判定を使い、盤面には選択した席の表示データだけを渡す。テストデータには実際の対戦記録や認証情報を含めない。

@@ -78,6 +78,7 @@ interface RoomContextValue {
   connectToRoom: (code: string, playerName: string) => void;
   startGame: () => void;
   sendMove: (move: unknown) => void;
+  isConnected: () => boolean;
   clearError: () => void;
   gameStartCount: number;
   /** game:ended 時点のプレイヤースナップショット（退出後も名前を保持） */
@@ -90,11 +91,13 @@ interface RoomContextValue {
   requestRematch: () => void;
 }
 
-const RoomContext = createContext<RoomContextValue>(null!);
+export const RoomContext = createContext<RoomContextValue>(null!);
 
 export function useRoom() {
   return useContext(RoomContext);
 }
+
+const isConnected = () => wsClient.connected;
 
 export function RoomProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
@@ -494,6 +497,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         connectToRoom,
         startGame,
         sendMove,
+        isConnected,
         clearError,
         gameStartCount,
         resultPlayers,

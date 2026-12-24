@@ -7,7 +7,6 @@ import { GameResultCard } from '../../components/GameResultCard';
 import { Avatar } from '../../components/ui/Avatar';
 import { useParticipantProfiles } from '../../components/AppHeader/hooks/useParticipantProfiles';
 import { Z } from '../../styles/tokens';
-import { wsClient } from '../../lib/socket';
 import { CoyoteActionPanel } from './CoyoteActionPanel';
 import { CoyoteCard } from './CoyoteCard';
 import { CoyoteDiscardPanel } from './CoyoteDiscardPanel';
@@ -16,7 +15,7 @@ import { CoyoteRulesPanel } from './CoyoteRulesPanel';
 import { PLAYER_COLORS } from './constants';
 
 export function CoyoteBoard() {
-  const { gameState, room, playerId, sendMove, errorMsg, clearError, gameResult, startGame, leaveRoom, resultPlayers, rematchRequests, requestRematch, gameStartCount } = useRoom();
+  const { gameState, room, playerId, sendMove, errorMsg, clearError, gameResult, startGame, leaveRoom, resultPlayers, rematchRequests, requestRematch, gameStartCount, isConnected } = useRoom();
   const boardRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const header = document.querySelector('header');
@@ -33,13 +32,13 @@ export function CoyoteBoard() {
   const [panel, setPanel] = useState<'rules' | 'discard' | null>(null);
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
-  const [connected, setConnected] = useState(wsClient.connected);
+  const [connected, setConnected] = useState(isConnected);
   const resolveColor = useResolvedPlayerColors(room?.players ?? null);
   const [profilesByUid] = useParticipantProfiles(room?.players ?? null);
   useEffect(() => {
-    const timer = setInterval(() => setConnected(wsClient.connected), 500);
+    const timer = setInterval(() => setConnected(isConnected()), 500);
     return () => clearInterval(timer);
-  }, []);
+  }, [isConnected]);
   useEffect(() => { lock.current = false; setPending(false); }, [state, errorMsg, connected]);
   if (!state || !room || !playerId) return null;
   const name = (id: string) => (resultPlayers ?? room.players).find(p => p.id === id)?.name ?? 'プレイヤー';
@@ -47,7 +46,7 @@ export function CoyoteBoard() {
   const isMyTurn = currentId === playerId;
   const enabled = isMyTurn && connected && !pending && !gameResult;
   const send = (action: { type: 'bid'; value: number } | { type: 'challenge' | 'continue' }) => {
-    if (!enabled || lock.current || !wsClient.connected) return;
+    if (!enabled || lock.current || !isConnected()) return;
     const move: CoyoteMove = { ...action, expectedRevision: state.revision };
     lock.current = true;
     setPending(true);

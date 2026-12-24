@@ -171,14 +171,14 @@ const playerSlotMap: Partial<Record<GameId, ComponentType<PlayerSlotProps>>> = {
   "hyper-robot": HyperRobotPlayerSlot as ComponentType<PlayerSlotProps>,
 };
 
-export function GameView() {
+export function GameView({ preview = false }: { preview?: boolean }) {
   const { room, gameState, playerId: _playerId, gameResult, gameStartCount } = useRoom();
   const isMobile = useIsMobile();
   const [mobileTab, setMobileTab] = useState<"game" | "sidebar">("game");
 
   // 手番通知音（条件リターンより前に呼ぶ）
   const currentTurnPlayerIdForSound = resolveCurrentPlayerId(gameState, gameResult);
-  useTurnSound(currentTurnPlayerIdForSound, _playerId, gameStartCount);
+  useTurnSound(currentTurnPlayerIdForSound, preview ? null : _playerId, gameStartCount);
 
   // CSS変数管理
   useEffect(() => {
@@ -197,7 +197,7 @@ export function GameView() {
     gameId: room?.gameId,
     gameState: gameState?.state ?? null,
     players: room?.players ?? [],
-    roomCode: room?.code ?? null,
+    roomCode: preview ? null : room?.code ?? null,
     resetKey: gameStartCount,
   });
 

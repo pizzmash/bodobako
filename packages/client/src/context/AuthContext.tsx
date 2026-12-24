@@ -44,7 +44,7 @@ interface AuthContextValue {
   updateCardStyle: (style: PlayerCardStyle) => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextValue>(null!);
+export const AuthContext = createContext<AuthContextValue>(null!);
 
 export function useAuth() {
   return useContext(AuthContext);

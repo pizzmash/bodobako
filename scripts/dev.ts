@@ -48,9 +48,17 @@ function run(workspace: string, bin: string, args: string[], env = {}) {
 }
 
 async function main() {
-  await checkPorts(config);
   const { clientURL, client, apiURL, worker, inspector } = config;
+  const viteArgs = ["--host", "127.0.0.1", "--port", String(client), "--strictPort"];
+  const guest = { VITE_FIREBASE_API_KEY: "", VITE_BMC_USERNAME: "" };
+  if (process.argv.includes("--lab")) {
+    console.log(`Game Lab ${clientURL}/__dev/games`);
+    run("client", "vite", viteArgs, { ...guest, VITE_API_URL: "", BODOBAKO_LAB: "1" });
+    return;
+  }
+  await checkPorts(config);
   console.log(`Client ${clientURL}   Worker ${apiURL}   Inspector ${inspector}`);
+  if (!e2e) console.log(`Game Lab ${clientURL}/__dev/games`);
   if (e2e) storage = mkdtempSync(join(tmpdir(), "bodobako-e2e-"));
 
   run("worker", "wrangler", [
@@ -67,9 +75,9 @@ async function main() {
     if (Date.now() >= deadline) throw new Error("Worker の起動がタイムアウトしました");
     await sleep(150);
   }
-  if (!stopping) run("client", "vite", ["--host", "127.0.0.1", "--port", String(client), "--strictPort"], {
+  if (!stopping) run("client", "vite", viteArgs, {
     VITE_API_URL: apiURL,
-    ...(e2e ? { VITE_FIREBASE_API_KEY: "", VITE_BMC_USERNAME: "", BODOBAKO_E2E: "1" } : {}),
+    ...(e2e ? { ...guest, BODOBAKO_E2E: "1" } : {}),
   });
 }
 

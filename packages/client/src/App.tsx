@@ -65,6 +65,10 @@ function Layout() {
 }
 
 const router = createBrowserRouter([
+  ...(import.meta.env.DEV ? [{
+    path: "/__dev/games/:gameId?/:sceneId?",
+    lazy: () => import("./dev/GameLab"),
+  }] : []),
   {
     element: <Layout />,
     children: [
