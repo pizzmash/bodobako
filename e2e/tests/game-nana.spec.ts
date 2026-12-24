@@ -1,114 +1,67 @@
-import { startPair } from "../fixtures/room";
-import { test, expect, type Page, type BrowserContext } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { pairTest } from "../fixtures/room";
 
-// -------------------------------------------------------------------------
-// ナナゲームフロー（2タブ使用）
-// -------------------------------------------------------------------------
+const test = pairTest("ナナ");
+const available = (page: Page) => page.locator(".nana-field-card.clickable");
+const faceDown = (page: Page) => page.locator(".nana-field-card");
+const revealed = (page: Page) => faceDown(page).first().locator("..").locator(".nana-card-revealed");
 
-/** 2人のプレイヤーでナナゲームを開始し、ページとコンテキストを返す */
-async function startNanaGame(browser: {
-  newContext: () => Promise<BrowserContext>;
-}) {
-  const { pageA, pageB, contextA, contextB } = await startPair(browser, "ナナ");
-
-  // ナナのフィールドが表示されるのを待つ（手札エリアの「あなたの手札」ラベル）
-  await expect(pageA.getByText("あなたの手札")).toBeVisible({ timeout: 10_000 });
-  await expect(pageB.getByText("あなたの手札")).toBeVisible({ timeout: 10_000 });
-
-  return { pageA, pageB, contextA, contextB };
+async function getTurn(a: Page, b: Page) {
+  await Promise.all([a, b].map(page => expect(faceDown(page)).toHaveCount(10)));
+  const [current, other] = await available(a).count() ? [a, b] : [b, a];
+  await expect(available(current)).toHaveCount(10);
+  await expect(available(other)).toHaveCount(0);
+  return { current, other };
 }
 
-/** 手番プレイヤーのページでフィールドカードを1枚めくる。成功したら true を返す */
-async function flipOneFieldCard(pageA: Page, pageB: Page): Promise<boolean> {
-  // WS伝播待ちのため、どちらかのページに「あなたの番です」が表示されるまで待つ
-  await expect(async () => {
-    const aHas = await pageA.getByText("あなたの番です").isVisible().catch(() => false);
-    const bHas = await pageB.getByText("あなたの番です").isVisible().catch(() => false);
-    expect(aHas || bHas).toBe(true);
-  }).toPass({ timeout: 10_000 });
-
-  for (const page of [pageA, pageB]) {
-    const isMyTurn = await page.getByText("あなたの番です").isVisible().catch(() => false);
-    if (!isMyTurn) continue;
-
-    // クリック可能なフィールドカード（.nana-field-card.clickable）をクリック
-    const clickableCard = page.locator(".nana-field-card.clickable").first();
-    if (await clickableCard.isVisible().catch(() => false)) {
-      await clickableCard.click();
-      return true;
-    }
-  }
-  return false;
+async function flip(current: Page, other: Page, count: number) {
+  await available(current).first().click();
+  await expect(revealed(current)).toHaveCount(count);
+  const values = await revealed(current).allTextContents();
+  for (const value of values) expect(value).toMatch(/^(?:[1-9]|10)$/);
+  await expect(revealed(other)).toHaveText(values);
+  return values;
 }
 
 test.describe("ナナゲーム", () => {
-  test("2人でゲームを開始するとナナのフィールドが表示される", async ({ browser }) => {
-    const { pageA, pageB, contextA, contextB } =
-      await startNanaGame(browser);
-
-    // 両タブにナナのUI要素が表示されている
-    // フィールドカードが存在する（2人プレイ: 10枚のフィールドカード）
-    const fieldCardsA = pageA.locator(".nana-field-card");
-    await expect(fieldCardsA.first()).toBeVisible({ timeout: 10_000 });
-    const countA = await fieldCardsA.count();
-    expect(countA).toBeGreaterThan(0);
-
-    const fieldCardsB = pageB.locator(".nana-field-card");
-    await expect(fieldCardsB.first()).toBeVisible({ timeout: 10_000 });
-
-    // 手札が表示されている
-    await expect(pageA.getByText("あなたの手札")).toBeVisible();
-    await expect(pageB.getByText("あなたの手札")).toBeVisible();
-
-    // 今ターンのカードセクションが表示されている
-    await expect(pageA.getByText("今ターンのカード")).toBeVisible();
-    await expect(pageB.getByText("今ターンのカード")).toBeVisible();
-
-    await contextA.close();
-    await contextB.close();
-  });
-
-  test("カードをめくることができる", async ({ browser }) => {
-    const { pageA, pageB, contextA, contextB } =
-      await startNanaGame(browser);
-
-    // 手番プレイヤーのフィールドカードをクリック
-    const flipped = await flipOneFieldCard(pageA, pageB);
-    expect(flipped).toBe(true);
-
-    // めくった後、いずれかのページでめくられたカード（.nana-card-revealed）が表示される
-    await expect(async () => {
-      const visibleA = await pageA.locator(".nana-card-revealed").first().isVisible().catch(() => false);
-      const visibleB = await pageB.locator(".nana-card-revealed").first().isVisible().catch(() => false);
-      expect(visibleA || visibleB).toBe(true);
-    }).toPass({ timeout: 5_000 });
-
-    await contextA.close();
-    await contextB.close();
-  });
-
-  test("2枚めくるとペア判定が行われる", async ({ browser }) => {
-    const { pageA, pageB, contextA, contextB } =
-      await startNanaGame(browser);
-
-    // 1枚目をめくる
-    const flipped1 = await flipOneFieldCard(pageA, pageB);
-    expect(flipped1).toBe(true);
-
-    // 2枚目をめくる（同じプレイヤーのターン）。flipOneFieldCard が手番待ちを含む
-    const flipped2 = await flipOneFieldCard(pageA, pageB);
-    expect(flipped2).toBe(true);
-
-    // 2枚めくった後、手番プレイヤーに確認ボタンが表示される
-    for (const page of [pageA, pageB]) {
-      const confirmBtn = page.getByRole("button", { name: /確認して/ });
-      if (await confirmBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
-        await confirmBtn.click();
-        break;
-      }
+  test("2人でゲームを開始すると両席に場札・手札・履歴が表示される", async ({ pair }) => {
+    for (const page of [pair.pageA, pair.pageB]) {
+      await expect(faceDown(page)).toHaveCount(10);
+      await expect(faceDown(page).first()).toBeVisible();
+      await expect(page.getByText("あなたの手札")).toBeVisible();
+      await expect(page.getByText("今ターンのカード")).toBeVisible();
     }
+  });
 
-    await contextA.close();
-    await contextB.close();
+  test("1枚目の公開番号と手番を別の席の再接続後も保つ", async ({ pair }) => {
+    const { current, other } = await getTurn(pair.pageA, pair.pageB);
+    const values = await flip(current, other, 1);
+    await other.reload();
+    await expect(revealed(other)).toHaveText(values);
+    await expect(available(other)).toHaveCount(0);
+    await expect(available(current)).toHaveCount(9);
+  });
+
+  test("異なる2枚か同じ2枚に続く3枚目で判定し、手番本人だけが確認できる", async ({ pair }) => {
+    const { current, other } = await getTurn(pair.pageA, pair.pageB);
+    await flip(current, other, 1);
+    const [first, second] = await flip(current, other, 2);
+    let success = false;
+    if (first === second) {
+      await expect(current.getByRole("button", { name: /確認して/ })).toHaveCount(0);
+      const values = await flip(current, other, 3);
+      success = values[2] === first;
+    }
+    await expect(available(current)).toHaveCount(0);
+    await expect(other.getByRole("button", { name: /確認して/ })).toHaveCount(0);
+    await current.getByRole("button", {
+      name: success ? "確認してセット獲得" : "確認してターン終了",
+    }).click();
+    if (success && first === "7") {
+      await expect(current.getByText("あなたの勝ちです！")).toBeVisible();
+    } else {
+      await expect(available(other)).toHaveCount(success ? 7 : 10);
+      await expect(revealed(current)).toHaveCount(0);
+    }
   });
 });

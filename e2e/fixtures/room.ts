@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // 新規の BrowserContext ごとに名前を設定する。入力失敗を握りつぶさない。
 export async function setupPlayer(page: Page, name: string) {
@@ -37,7 +37,26 @@ export async function startMatch(pages: Page[], game: string, names: string[]) {
 
 export async function startPair(browser: Pick<Browser, "newContext">, game: string) {
   const [contextA, contextB] = await Promise.all([browser.newContext(), browser.newContext()]);
-  const [pageA, pageB] = await Promise.all([contextA.newPage(), contextB.newPage()]);
-  const code = await startMatch([pageA, pageB], game, ["Alice", "Bob"]);
-  return { pageA, pageB, contextA, contextB, code };
+  try {
+    const [pageA, pageB] = await Promise.all([contextA.newPage(), contextB.newPage()]);
+    const code = await startMatch([pageA, pageB], game, ["Alice", "Bob"]);
+    return { pageA, pageB, contextA, contextB, code };
+  } catch (error) {
+    await Promise.allSettled([contextA.close(), contextB.close()]);
+    throw error;
+  }
+}
+
+/** 同じゲームを繰り返し検証するファイル用。失敗時にも両方のタブを閉じる。 */
+export function pairTest(game: string) {
+  return test.extend<{ pair: Awaited<ReturnType<typeof startPair>> }>({
+    pair: async ({ browser }, runTest) => {
+      const pair = await startPair(browser, game);
+      try {
+        await runTest(pair);
+      } finally {
+        await Promise.all([pair.contextA.close(), pair.contextB.close()]);
+      }
+    },
+  });
 }
