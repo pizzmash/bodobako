@@ -24,6 +24,8 @@
 
 開発サーバーのブラウザで `localStorage.setItem("bodobako:debug", "1")` を実行すると、コンソールの debug に `[room]` が出る。open / close、send / receive、restore / apply、stale の順序と対戦 ID・更新番号を比べる。通信本文やトークンは出力しない。終了後は `localStorage.removeItem("bodobako:debug")`。通信断のテストは自動で有効にする。
 
+[networkTest](../e2e/fixtures/network.ts) は失敗時に `test-results/<テスト名>/room-events.jsonl` を出力する。各行は時刻、テスト用の席名、イベント、メッセージ種別、対戦 ID、更新番号。例えば、相手の apply と復帰した席の restore が同じ game と revision なら、両席は同じ手まで受け取っている。続いて各画面と trace で表示の違いを確認する。実際の手札は席ごとに異なる。
+
 ## 表示の回帰テスト
 
 `npm run test:visual` は [視点変更・やり直し](../e2e/tests/game-lab.spec.ts) と [表示と操作](../e2e/tests/visual.spec.ts) を実行する。総合検証と CI の全 E2E にも含まれる。

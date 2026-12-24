@@ -152,12 +152,12 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, [room]);
 
-  const restoreSnapshot = useCallback((data: RoomSnapshot) => {
+  const restoreSnapshot = useCallback((data: RoomSnapshot, source: "room:join" | "session:reconnect" = "session:reconnect") => {
     const { room, playerId, gameState, gameResult, sync } = data;
     const previous = syncRef.current;
     const sameGame = previous && sync && previous.gameInstanceId === sync.gameInstanceId;
     if (sameGame && sync.revision < previous.revision) {
-      syncDebug("stale", "session:reconnect", sync);
+      syncDebug("stale", source, sync);
       return;
     }
     if (previous && sync && !sameGame) setGameStartCount((count) => count + 1);
@@ -175,7 +175,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     setForfeitNotification(null);
     setErrorMsg(null);
     saveRoomSession(room.code, playerId);
-    syncDebug("restore", "session:reconnect", sync);
+    syncDebug("restore", source, sync);
   }, [saveRoomSession]);
 
   // サーバーからのpushイベント購読
@@ -320,7 +320,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         })
         .then((data) => {
           const alreadyOnPage = window.location.pathname === `/room/${roomCode}`;
-          flushSync(() => restoreSnapshot(data));
+          flushSync(() => restoreSnapshot(data, "room:join"));
           navigate(`/room/${roomCode}`, { replace: alreadyOnPage });
         })
         .catch((err: unknown) => {
