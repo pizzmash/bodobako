@@ -17,3 +17,9 @@
 ## 認証とプロフィール
 
 ゲスト対戦では Firebase は不要。設定時は [AuthContext](../packages/client/src/context/AuthContext.tsx) で Google ログインと ID トークンを管理し、Worker が jose で検証する。プロフィール、フレンド、招待は [R2 の保存処理](../packages/worker/src/lib/r2UserStorage.ts) が担当する。ローカルのゲスト E2E は実際の Google ログインを検証しない。
+
+## 状態の復元
+
+- 全員共通の RoomInfo の gameState は互換用の null。開始・更新・復帰の本体は同じプレイヤー別変換を使う。結果の参加者一覧は退出者の名前も表示できるよう終了時に保持する。
+- 入室後の通信再開では socket が `session:reconnect` を明示的に送り、対応する ack の RoomSnapshot を RoomContext に渡す。ページ再読み込みも同じ復元処理を使う。接続直後の固定 ID の ack は個別リクエストへの応答と区別する。
+- 対戦ごとに gameInstanceId を変え、手を適用するたびに revision を増やす。再接続で同じ更新を繰り返し適用せず、再戦中は前の対戦の更新を無視する。保存済みルームの追加項目は読み込み時に補完する。

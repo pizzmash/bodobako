@@ -439,3 +439,36 @@ describe("createRoom (HTTP API)", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });
+
+it("復帰時に現在の接続の応答だけを伝え、デバッグログには本文を出さない", async () => {
+  vi.useFakeTimers();
+  const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
+  const restored = vi.fn();
+  try {
+    localStorage.setItem("bodobako:debug", "1");
+    wsClient.on("session:restored", restored);
+    wsClient.connect("ABCD", "private-token");
+    latentMockWs_simulateRoomUpdated();
+    const old = latestMockWs!;
+    old.simulateClose();
+    await vi.advanceTimersByTimeAsync(2000);
+    const current = latestMockWs!;
+    current.simulateOpen();
+    const request = JSON.parse(current.sentMessages[0]);
+    expect(request.type).toBe("session:reconnect");
+    const data = { gameState: { hand: ["secret-card"] } };
+    old.simulateMessage({ type: "ack", ok: true, reqId: request.reqId, data });
+    await Promise.resolve();
+    expect(restored).not.toHaveBeenCalled();
+    current.simulateMessage({ type: "ack", ok: true, reqId: request.reqId, data });
+    await Promise.resolve();
+    expect(restored).toHaveBeenCalledWith({ type: "session:restored", data });
+    expect(debug).toHaveBeenCalled();
+    expect(JSON.stringify(debug.mock.calls)).not.toMatch(/private-token|secret-card/);
+  } finally {
+    wsClient.off("session:restored", restored);
+    localStorage.removeItem("bodobako:debug");
+    debug.mockRestore();
+    vi.useRealTimers();
+  }
+});

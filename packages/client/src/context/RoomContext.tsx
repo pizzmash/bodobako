@@ -7,7 +7,7 @@ import type {
     CiaoCiaoStateView,
     CitychasePlayerView, GameResult, HyperRobotState, NanaStateView,
     NyaMensPlayerView,
-    Player,
+    Player, GameSync, RoomSnapshot,
     RoomInfo, SonicRestaurantState, WsServerMessage
 } from "@bodobako/shared";
 import {
@@ -21,6 +21,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { syncDebug } from "../lib/syncDebug";
 import { wsClient } from "../lib/socket";
 import { useAuth } from "./AuthContext";
 
@@ -119,6 +120,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const pendingNavigateRef = useRef<string | null>(null);
   /** イベントハンドラ内で現在の room にアクセスするための ref */
   const roomRef = useRef<RoomInfo | null>(null);
+  const syncRef = useRef<GameSync | null>(null);
   useEffect(() => { roomRef.current = room; }, [room]);
   /** WS 接続待ちポーリングの interval ID（重複起動防止用） */
   const pollingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -160,8 +162,37 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, [room]);
 
+  const restoreSnapshot = useCallback((data: RoomSnapshot) => {
+    const { room, playerId, gameState, gameResult, sync } = data;
+    const previous = syncRef.current;
+    const sameGame = previous && sync && previous.gameInstanceId === sync.gameInstanceId;
+    if (sameGame && sync.revision < previous.revision) {
+      syncDebug("stale", "session:reconnect", sync);
+      return;
+    }
+    if (previous && sync && !sameGame) setGameStartCount((count) => count + 1);
+    syncRef.current = sync ?? null;
+    roomRef.current = room;
+    setRoom(room);
+    setPlayerId(playerId);
+    // 同一状態の再適用によるログと演出の二重発火を防ぐ。
+    if (!sameGame || sync.revision !== previous.revision) {
+      setGameState(gameState != null ? { gameId: room.gameId, state: gameState } as GameStateEntry : null);
+    }
+    setGameResult(gameResult ?? null);
+    setResultPlayers(gameResult ? data.resultPlayers ?? room.players : null);
+    setRematchRequests(data.rematchRequests ?? []);
+    setForfeitNotification(null);
+    setErrorMsg(null);
+    saveRoomSession(room.code, playerId);
+    syncDebug("restore", "session:reconnect", sync);
+  }, [saveRoomSession]);
+
   // サーバーからのpushイベント購読
   useEffect(() => {
+    const onRestored = (msg: { data: RoomSnapshot }) => {
+      if (roomRef.current?.code === msg.data.room.code) restoreSnapshot(msg.data);
+    };
     const onRoomUpdated = (msg: Extract<WsServerMessage, { type: "room:updated" }>) => {
       // flushSync で setState を即時コミットしてから navigate する。
       // これにより RoomPage マウント時に room が確実にセットされている。
@@ -177,6 +208,8 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       }
     };
     const onGameStarted = (msg: Extract<WsServerMessage, { type: "game:started" }>) => {
+      syncRef.current = msg.sync ?? null;
+      syncDebug("apply", msg.type, msg.sync);
       const gameId = roomRef.current?.gameId ?? "";
       setGameState({ gameId, state: msg.state } as GameStateEntry);
       setGameResult(null);
@@ -186,17 +219,27 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       setGameStartCount((c) => c + 1);
     };
     const onGameStateUpdated = (msg: Extract<WsServerMessage, { type: "game:stateUpdated" }>) => {
+      const previous = syncRef.current;
+      if (previous && msg.sync && (previous.gameInstanceId !== msg.sync.gameInstanceId || previous.revision >= msg.sync.revision)) {
+        syncDebug("stale", msg.type, msg.sync);
+        return;
+      }
+      syncRef.current = msg.sync ?? null;
+      syncDebug("apply", msg.type, msg.sync);
       const gameId = roomRef.current?.gameId ?? "";
       setGameState({ gameId, state: msg.state } as GameStateEntry);
     };
     const onGameEnded = (msg: Extract<WsServerMessage, { type: "game:ended" }>) => {
       setGameResult(msg.result);
-      setResultPlayers(roomRef.current?.players ?? null);
+      setResultPlayers(msg.resultPlayers ?? roomRef.current?.players ?? null);
       if (msg.result.forfeitedBy) {
         setForfeitNotification(`${msg.result.forfeitedBy.name} が退出したため、ゲームが終了しました`);
       }
     };
     const onRoomLeft = (_msg: Extract<WsServerMessage, { type: "room:left" }>) => {
+      wsClient.disconnect();
+      syncRef.current = null;
+      setRematchRequests([]);
       setRoom(null);
       setPlayerId(null);
       setGameState(null);
@@ -215,6 +258,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       setCreatingGameId(null);
     };
 
+    wsClient.on("session:restored", onRestored);
     wsClient.on("room:updated", onRoomUpdated);
     wsClient.on("game:started", onGameStarted);
     wsClient.on("game:stateUpdated", onGameStateUpdated);
@@ -224,6 +268,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     wsClient.on("error", onError);
 
     return () => {
+      wsClient.off("session:restored", onRestored);
       wsClient.off("room:updated", onRoomUpdated);
       wsClient.off("game:started", onGameStarted);
       wsClient.off("game:stateUpdated", onGameStateUpdated);
@@ -232,7 +277,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       wsClient.off("game:rematch-updated", onRematchUpdated);
       wsClient.off("error", onError);
     };
-  }, [clearRoomSession, navigate]);
+  }, [clearRoomSession, navigate, restoreSnapshot]);
 
   const createRoom = useCallback((playerName: string, gameId: string) => {
     const sessionToken = getSessionToken();
@@ -337,6 +382,8 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const proceedLeave = useCallback(() => {
     wsClient.send({ type: "room:leave" });
     wsClient.disconnect();
+    syncRef.current = null;
+    setRematchRequests([]);
     setRoom(null);
     setPlayerId(null);
     setGameState(null);
@@ -376,25 +423,8 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       const reqId = crypto.randomUUID();
       const attemptReconnect = () => {
         wsClient
-          .request<{
-            room: RoomInfo;
-            playerId: string;
-            gameState: unknown | null;
-            gameResult: GameResult | null;
-          }>({ type: "session:reconnect", reqId, sessionToken })
-          .then((data) => {
-            setRoom(data.room);
-            setPlayerId(data.playerId);
-            const gsEntry = data.gameState != null
-              ? ({ gameId: data.room.gameId, state: data.gameState } as GameStateEntry)
-              : null;
-            setGameState(gsEntry);
-            setGameResult(data.gameResult ?? null);
-            if (data.gameResult) {
-              setResultPlayers(data.room.players);
-            }
-            saveRoomSession(code, data.playerId);
-          })
+          .request<RoomSnapshot>({ type: "session:reconnect", reqId, sessionToken })
+          .then(restoreSnapshot)
           .catch(() => {
             wsClient.disconnect();
             clearRoomSession();
@@ -423,7 +453,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         }, 100);
       }
     },
-    [saveRoomSession, clearRoomSession, joinRoom],
+    [restoreSnapshot, clearRoomSession, joinRoom],
   );
 
   const startGame = useCallback(() => {

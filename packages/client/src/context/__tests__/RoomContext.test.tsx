@@ -822,3 +822,35 @@ describe("clearForfeitNotification", () => {
     expect(getContext().forfeitNotification).toBeNull();
   });
 });
+
+describe("復帰時の状態更新順", () => {
+  it("別ルーム、過去の手、前の対戦の更新は適用しない", async () => {
+    const { getContext } = await renderRoomProvider();
+    const room = { code: "ABCD", gameId: "bluffit", status: "playing", players: [], hostId: "p1", gameState: null };
+    const sync = { gameInstanceId: "game1", revision: 0 };
+    act(() => {
+      simulateServerEvent("room:updated", { type: "room:updated", room });
+      simulateServerEvent("game:started", { type: "game:started", state: { round: 1 }, sync });
+    });
+    const snapshot = {
+      room, playerId: "p1", gameState: { round: 2 }, sync: { ...sync, revision: 4 },
+      rematchRequests: [], gameResult: null, resultPlayers: null,
+    };
+    act(() => simulateServerEvent("session:restored", { data: snapshot }));
+    expect(getContext().gameState?.state).toEqual({ round: 2 });
+    act(() => {
+      simulateServerEvent("game:stateUpdated", { type: "game:stateUpdated", state: { round: 1 }, sync });
+      simulateServerEvent("session:restored", { data: { ...snapshot, room: { ...room, code: "EFGH" } } });
+    });
+    expect(getContext().room?.code).toBe("ABCD");
+    expect(getContext().gameState?.state).toEqual({ round: 2 });
+    act(() => {
+      simulateServerEvent("session:restored", { data: {
+        ...snapshot, gameState: { round: 1 }, sync: { gameInstanceId: "game2", revision: 0 },
+      } });
+      simulateServerEvent("game:stateUpdated", { type: "game:stateUpdated", state: { round: 3 }, sync: snapshot.sync });
+    });
+    expect(getContext().gameStartCount).toBe(2);
+    expect(getContext().gameState?.state).toEqual({ round: 1 });
+  });
+});
