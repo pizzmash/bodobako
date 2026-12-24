@@ -1,0 +1,25 @@
+version = 1
+name = "ボド箱"
+
+[setup]
+script = "NODENV_VERSION=$(cat .node-version) npm run setup"
+
+[[actions]]
+name = "開発サーバー"
+icon = "run"
+command = "NODENV_VERSION=$(cat .node-version) npm run dev"
+
+[[actions]]
+name = "基本検証"
+icon = "test"
+command = "NODENV_VERSION=$(cat .node-version) npm run check"
+
+[[actions]]
+name = "E2E"
+icon = "test"
+command = "NODENV_VERSION=$(cat .node-version) npm run test:e2e"
+
+[[actions]]
+name = "総合検証"
+icon = "test"
+command = "NODENV_VERSION=$(cat .node-version) npm run verify"

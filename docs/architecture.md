@@ -1,0 +1,19 @@
+# アーキテクチャと通信
+
+| 領域 | 入口 | 責務 |
+| --- | --- | --- |
+| shared | [GameDefinition](../packages/shared/src/types/game.ts)、[ゲーム一覧](../packages/shared/src/games/index.ts) | ゲームの初期化、入力解析、ルール、勝敗、プレイヤー別の表示 |
+| worker | [HTTP](../packages/worker/src/index.ts)、[RoomSession](../packages/worker/src/RoomSession.ts) | Hono、ルームごとの Durable Object、WebSocket、保存、切断猶予 |
+| client | [App](../packages/client/src/App.tsx)、[RoomContext](../packages/client/src/context/RoomContext.tsx)、[GameView](../packages/client/src/components/GameView.tsx) | React Router、ブラウザのセッション、盤面とサイドバー |
+
+## 対戦の流れ
+
+1. ロビー `/` で名前を入力し、作成は HTTP `POST /rooms`、参加は WebSocket の `room:join`。セッションはブラウザの localStorage に保持する。ルームの URL は `/room/:code`。
+2. [socket](../packages/client/src/lib/socket.ts) が接続を維持する。参加と明示的な復帰は reqId と ack で対応付ける。[メッセージ型](../packages/shared/src/types/protocol.ts) を参照。
+3. ホストの開始操作で Worker が参加順をシャッフルし、ゲームを初期化する。手の確定は parseMove → validateMove → applyMove。状態は DO storage の room に保存する。
+4. ゲームごとの本人向け状態を Board が表示する。[useGameLog](../packages/client/src/hooks/useGameLog.ts) が表示の差分からログを生成する。終了時には結果と再戦希望を共有する。
+5. 直接アクセスと再読み込みは [RoomPage](../packages/client/src/components/RoomPage.tsx) が制御する。既存セッションの復帰を試し、失敗時に参加処理へ移る。ブラウザの戻る操作は退出確認を挟む。
+
+## 認証とプロフィール
+
+ゲスト対戦では Firebase は不要。設定時は [AuthContext](../packages/client/src/context/AuthContext.tsx) で Google ログインと ID トークンを管理し、Worker が jose で検証する。プロフィール、フレンド、招待は [R2 の保存処理](../packages/worker/src/lib/r2UserStorage.ts) が担当する。ローカルのゲスト E2E は実際の Google ログインを検証しない。
