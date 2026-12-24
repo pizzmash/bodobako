@@ -327,24 +327,26 @@ export const nanaDefinition: GameDefinition<NanaState, NanaMove> = {
       ...(state.hands[playerId] ?? []).map((c) => c.id),
     ]);
 
-    const maskCard = (card: NanaCard): NanaCardView =>
-      visibleIds.has(card.id)
-        ? card
-        : { id: card.id, number: null };
-
-    const maskFieldCard = (card: NanaCard | null): NanaCardView | null =>
-      card === null ? null : maskCard(card);
+    // 旧対戦も含め内部 ID は数字と対応する。公開 ID は場・手札の位置だけで決め、
+    // 取得済みの場札を詰めず、めくり中の履歴も同じ ID に変換する。
+    const publicIds = new Map<number, number>();
+    const maskCard = (card: NanaCard, id: number): NanaCardView => {
+      publicIds.set(card.id, id);
+      return { id, number: visibleIds.has(card.id) ? card.number : null };
+    };
+    const fieldCards = state.fieldCards.map((card, i) => card && maskCard(card, i));
+    const handSize = HAND_SIZES[state.playerIds.length];
+    const hands = Object.fromEntries(state.playerIds.map((id, seat) => {
+      const offset = fieldCards.length + seat * handSize;
+      return [id, state.hands[id].map((card, i) => maskCard(card, offset + i))];
+    }));
 
     return {
       ...state,
       pendingResult: state.pendingResult ?? null,
-      fieldCards: state.fieldCards.map(maskFieldCard),
-      hands: Object.fromEntries(
-        Object.entries(state.hands).map(([pid, hand]) => [
-          pid,
-          hand.map(maskCard),
-        ]),
-      ),
+      fieldCards,
+      hands,
+      turnFlips: state.turnFlips.map(flip => ({ ...flip, cardId: publicIds.get(flip.cardId)! })),
     };
   },
 };

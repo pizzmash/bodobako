@@ -374,3 +374,22 @@ describe("getCurrentPlayerId", () => {
     expect(aiuebattleDefinition.getCurrentPlayerId(state)).toBe(P1);
   });
 });
+
+describe("本人用の単語表示", () => {
+  it("提出時から長さや未命中の文字を隠し、命中した位置と終了時だけ公開する", () => {
+    const def = aiuebattleDefinition;
+    const one = def.applyMove(makeWordInputState([P1, P2]), { type: "submit-word", word: VALID_WORD }, P1);
+    const view = (state: AiueBattleState, viewer: string) =>
+      (def.getPlayerView!(state, viewer) as AiueBattleState).words;
+    expect(view(one, P2)[P1]).toEqual(Array(WORD_LENGTH).fill("?"));
+    expect(view(one, P1)[P1]).toEqual(one.words[P1]);
+    const both = def.applyMove(one, { type: "submit-word", word: VALID_WORD_P2 }, P2);
+    const hit = def.applyMove(both, { type: "attack", charIndex: 0 }, def.getCurrentPlayerId(both));
+    expect(view(hit, P2)[P1]).toEqual(["あ", "?", "?", "?", "?", "?", "?"]);
+    expect(hit.words[P1][1]).toBe("い");
+    const end = def.applyMove(hit, { type: "attack", charIndex: 1 }, def.getCurrentPlayerId(hit));
+    expect(end.finished).toBe(true);
+    expect(view(end, P1)).toEqual(end.words);
+    expect(view(end, P2)).toEqual(end.words);
+  });
+});

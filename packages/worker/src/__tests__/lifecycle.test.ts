@@ -18,8 +18,8 @@ afterEach(() => {
   }
 });
 
-async function waitingRoom(count: number) {
-  const { code, sessionToken, playerId } = await createRoom("Host", "bluffit");
+async function waitingRoom(count: number, gameId = "bluffit") {
+  const { code, sessionToken, playerId } = await createRoom("Host", gameId);
   const stub = env.ROOM_SESSION.get(env.ROOM_SESSION.idFromName(code));
   async function connect(token: string) {
     const socket = await connectWs(code, token);
@@ -151,5 +151,24 @@ describe("接続とルームの寿命", () => {
         room: { status: "playing", players: [{ id: host.id }, { id: third.id }] },
       },
     });
+  });
+
+  it("あいうえバトルの未公開文字を更新・自動復帰と明示的な復帰で他の席に渡さない", async () => {
+    const { seats, connect } = await waitingRoom(2, "aiuebattle");
+    seats[0].ws.send(JSON.stringify({ type: "game:start" }));
+    const { state } = await seats[0].queue.nextOfType("game:started") as { state: { topicSelectorId: string } };
+    const selector = seats.find(s => s.id === state.topicSelectorId)!;
+    const other = seats.find(s => s !== selector)!;
+    selector.ws.send(JSON.stringify({ type: "game:move", move: { type: "select-topic", topic: "動物" } }));
+    for (const seat of seats) await seat.queue.nextOfType("game:stateUpdated");
+    selector.ws.send(JSON.stringify({ type: "game:move", move: { type: "submit-word", word: ["ね", "こ"] } }));
+    const mask = { words: { [selector.id]: Array(7).fill("?") } };
+    expect(await selector.queue.next()).toMatchObject({ state: { words: { [selector.id]: ["ね", "こ", "×", "×", "×", "×", "×"] } } });
+    expect(await other.queue.next()).toMatchObject({ state: mask });
+    const again = await connect(other.token);
+    const expected = { data: { room: { gameState: null }, gameState: mask } };
+    expect(await again.queue.nextOfType("ack")).toMatchObject(expected);
+    again.ws.send(JSON.stringify({ type: "session:reconnect", sessionToken: other.token, reqId: "again" }));
+    expect(await again.queue.nextOfType("ack")).toMatchObject(expected);
   });
 });

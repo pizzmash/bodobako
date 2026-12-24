@@ -5,6 +5,7 @@ export interface NanaCard {
 
 /** getPlayerView で返す。number が null = このプレイヤーには非公開 */
 export interface NanaCardView {
+  /** 現在の配置における公開 ID。取得で手札が詰まったら更新する。 */
   id: number;
   number: number | null;
 }

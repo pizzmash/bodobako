@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nanaDefinition } from "../definition.js";
-import type { NanaCard, NanaState } from "../types.js";
+import type { NanaCard, NanaState, NanaStateView } from "../types.js";
 
 const P1 = "player1";
 const P2 = "player2";
@@ -768,15 +768,32 @@ describe("getPlayerView", () => {
     expect(view.fieldCards[0]).toBeNull();
   });
 
-  it("カードの id は常に公開される", () => {
-    const state = makeState({
-      fieldCards: [card(99, 6)],
-      hands: { [P1]: [], [P2]: [] },
+  it("非公開の札を入れ替えても、異なる数字や内部 ID を識別できない", () => {
+    const first = makeState({
+      fieldCards: [card(27, 10), null, card(3, 2)],
+      hands: { [P1]: [card(8, 3)], [P2]: [card(1, 1)] },
     });
-    const view = nanaDefinition.getPlayerView!(state, P2) as {
-      fieldCards: ({ id: number; number: number | null } | null)[];
-    };
-    expect(view.fieldCards[0]?.id).toBe(99);
+    const second = makeState({
+      fieldCards: [card(3, 2), null, card(1, 1)],
+      hands: { [P1]: [card(8, 3)], [P2]: [card(27, 10)] },
+    });
+    expect(nanaDefinition.getPlayerView!(first, P1)).toEqual(nanaDefinition.getPlayerView!(second, P1));
+  });
+
+  it("めくり履歴の公開 ID は手札と場札で重複せず復帰時にも一致する", () => {
+    const state = makeState({
+      fieldCards: [null, card(13, 5)],
+      hands: { [P1]: [card(20, 7)], [P2]: [card(12, 5)] },
+      turnFlips: [
+        { cardId: 13, source: { type: "field", index: 1 } },
+        { cardId: 12, source: { type: "hand", targetPlayerId: P2, position: "max" } },
+      ],
+    });
+    const view = nanaDefinition.getPlayerView!(state, P1) as NanaStateView;
+    expect(view.turnFlips.map(f => f.cardId)).toEqual([view.fieldCards[1]?.id, view.hands[P2][0].id]);
+    expect(new Set([view.fieldCards[1]?.id, view.hands[P1][0].id, view.hands[P2][0].id]).size).toBe(3);
+    expect(nanaDefinition.getPlayerView!(structuredClone(state), P1)).toEqual(view);
+    expect(state.turnFlips[0].cardId).toBe(13);
   });
 });
 

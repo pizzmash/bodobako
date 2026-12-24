@@ -146,6 +146,15 @@ export const aiuebattleDefinition: GameDefinition<AiueBattleState, AiueBattleMov
     return [winner, ...elimOrder.reverse()];
   },
 
+  getPlayerView(state, playerId) {
+    // 長さも秘密。未公開の埋め文字「×」を含め、相手の欄は常に7枠。
+    const words = Object.fromEntries(Object.entries(state.words).map(([id, word]) => [
+      id,
+      id === playerId ? word : word.map((char, i) => state.revealed[id]?.[i] ? char : "?"),
+    ]));
+    return { ...state, words };
+  },
+
   getCurrentPlayerId(state: AiueBattleState): string {
     if (state.phase === "topic-select") return state.topicSelectorId;
     if (state.phase === "word-input") return ""; // 全員同時入力フェーズ - 手番なし
