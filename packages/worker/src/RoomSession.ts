@@ -406,7 +406,8 @@ export class RoomSession implements DurableObject {
     }
     const existingId = this.room.sessions[sessionToken];
     if (existingId) {
-      this.sendAck(ws, msg.reqId, { room: this.toRoomInfo(), playerId: existingId }, true);
+      // ロビーでコードを入力し直した同じ席も、再読込と同じ視界に戻す。
+      this.sendAck(ws, msg.reqId, this.snapshot(existingId), true);
       return;
     }
     if (this.room.status !== "waiting") {
@@ -426,7 +427,7 @@ export class RoomSession implements DurableObject {
     this.room.sessions[sessionToken] = playerId;
     await this.saveRoom();
 
-    this.sendAck(ws, msg.reqId, { room: this.toRoomInfo(), playerId }, true);
+    this.sendAck(ws, msg.reqId, this.snapshot(playerId), true);
     this.broadcast({ type: "room:updated", room: this.toRoomInfo() });
   }
 

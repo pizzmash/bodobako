@@ -310,7 +310,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
 
     const tryJoin = () => {
       wsClient
-        .request<{ room: RoomInfo; playerId: string }>({
+        .request<RoomSnapshot>({
           type: "room:join",
           reqId,
           roomCode,
@@ -320,11 +320,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         })
         .then((data) => {
           const alreadyOnPage = window.location.pathname === `/room/${roomCode}`;
-          flushSync(() => {
-            setPlayerId(data.playerId);
-            setRoom(data.room);
-          });
-          saveRoomSession(roomCode, data.playerId);
+          flushSync(() => restoreSnapshot(data));
           navigate(`/room/${roomCode}`, { replace: alreadyOnPage });
         })
         .catch((err: unknown) => {
@@ -358,15 +354,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         }
       }, 100);
     }
-  }, [saveRoomSession, navigate]);
-
-  // ルーム作成者のplayerId設定（room:updatedで初回取得時）
-  useEffect(() => {
-    if (room && !playerId && room.players.length > 0) {
-      setPlayerId(room.hostId);
-      saveRoomSession(room.code, room.hostId);
-    }
-  }, [room, playerId, saveRoomSession]);
+  }, [restoreSnapshot, navigate]);
 
   /** ナビゲートなしでルーム状態をクリア（useBlocker の proceed 前に呼ぶ用） */
   const proceedLeave = useCallback(() => {

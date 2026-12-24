@@ -226,7 +226,7 @@ describe("proceedLeave", () => {
 });
 
 describe("サーバーイベント - room:updated", () => {
-  it("room:updatedイベントでroomが更新される", async () => {
+  it("room:updatedではルームだけを更新し、本人の席をホストと決めつけない", async () => {
     const { getContext } = await renderRoomProvider();
 
     const roomData = {
@@ -246,6 +246,8 @@ describe("サーバーイベント - room:updated", () => {
     });
 
     expect(getContext().room).toEqual(roomData);
+    expect(getContext().playerId).toBeNull();
+    expect(localStorage.getItem("bodobako:playerId")).toBeNull();
   });
 
   it("room:updatedイベントでisCreatingRoomがfalseになる", async () => {
