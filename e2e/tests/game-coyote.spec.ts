@@ -100,11 +100,14 @@ for (const count of [6, 10]) test(`コヨーテ: ${count}人のレスポンシ�
       const input = turn.page.getByRole('textbox', { name: '宣言する数' });
       await expect(input).toBeVisible();
       const board = turn.page.getByRole('main', { name: 'コヨーテの対戦' });
-      const boardBox = await board.boundingBox();
-      const headerBox = await turn.page.getByRole('banner').boundingBox();
-      expect(Math.abs(boardBox!.y - (headerBox!.y + headerBox!.height))).toBeLessThanOrEqual(1);
+      // matchMedia の更新でモバイルと PC の盤面が入れ替わる。ResizeObserver の
+      // 適用後に上下の境界を同時に測る（切り替え途中の座標を混ぜない）。
       const bottom = size.width < 640 ? size.height - 52 : size.height;
-      expect(Math.abs(boardBox!.y + boardBox!.height - bottom)).toBeLessThanOrEqual(1);
+      await expect.poll(() => board.evaluate((el, expectedBottom) => {
+        const rect = el.getBoundingClientRect();
+        const header = document.querySelector("header")!.getBoundingClientRect();
+        return Math.max(Math.abs(rect.top - header.bottom), Math.abs(rect.bottom - expectedBottom));
+      }, bottom)).toBeLessThanOrEqual(1);
       await expect(board.locator('header')).toHaveCount(0);
       const box = await input.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
