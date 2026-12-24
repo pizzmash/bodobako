@@ -9,6 +9,10 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./testing": {
+      "types": "./dist/testing/replay.d.ts",
+      "import": "./dist/testing/replay.js"
     }
   },
   "scripts": {

@@ -13,6 +13,14 @@ export interface GameLogEntry {
   metadata?: Record<string, unknown>;
 }
 
+/** 再現テスト・開発プレビュー用。指定しなければ各ゲーム本来の乱数と時刻を使う。 */
+export interface GameRuntime {
+  /** [0, 1) の乱数 */
+  random(): number;
+  /** Unix 時刻（ミリ秒） */
+  now(): number;
+}
+
 export interface GameDefinition<TState = unknown, TMove = unknown> {
   id: string;
   name: string;
@@ -20,11 +28,11 @@ export interface GameDefinition<TState = unknown, TMove = unknown> {
   minPlayers: number;
   maxPlayers: number | null;
 
-  createInitialState(playerIds: string[], hostId?: string): TState;
+  createInitialState(playerIds: string[], hostId?: string, runtime?: GameRuntime): TState;
   /** rawデータをTMove型にパース。構造が不正な場合はnullを返す。 */
   parseMove?(raw: unknown): TMove | null;
   validateMove(state: TState, move: TMove, playerId: string): boolean;
-  applyMove(state: TState, move: TMove, playerId: string): TState;
+  applyMove(state: TState, move: TMove, playerId: string, runtime?: GameRuntime): TState;
   getStatus(state: TState): GameStatus;
   /** プレイヤーIDの順位リスト（1位から順）を返す。nullの場合は引き分け。 */
   getRanking(state: TState): string[] | null;

@@ -36,12 +36,12 @@ export const nanaDefinition: GameDefinition<NanaState, NanaMove> = {
   minPlayers: 2,
   maxPlayers: 5,
 
-  createInitialState(playerIds: string[]): NanaState {
+  createInitialState(playerIds: string[], _hostId, runtime): NanaState {
     const playerCount = playerIds.length;
     const handSize = HAND_SIZES[playerCount];
     const fieldSize = FIELD_SIZES[playerCount];
 
-    const deck = createDeck(playerCount);
+    const deck = createDeck(playerCount, runtime?.random);
 
     let idx = 0;
 

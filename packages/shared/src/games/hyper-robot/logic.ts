@@ -102,6 +102,7 @@ const ROBOT_COLORS: RobotColor[] = ["red", "yellow", "green", "blue", "silver"];
 
 export function placeRobotsRandomly(
   targets: TargetMark[],
+  random = Math.random,
 ): Record<RobotColor, Position> {
   const forbidden = new Set<string>(targets.map((t) => `${t.position.row},${t.position.col}`));
   const placed = new Set<string>();
@@ -111,8 +112,8 @@ export function placeRobotsRandomly(
     let pos: Position;
     let key: string;
     do {
-      const row = Math.floor(Math.random() * 16);
-      const col = Math.floor(Math.random() * 16);
+      const row = Math.floor(random() * 16);
+      const col = Math.floor(random() * 16);
       pos = { row, col };
       key = `${row},${col}`;
     } while (

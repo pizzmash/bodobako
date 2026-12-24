@@ -78,7 +78,7 @@ export const aiuebattleDefinition: GameDefinition<AiueBattleState, AiueBattleMov
     }
   },
 
-  applyMove(state: AiueBattleState, move: AiueBattleMove, playerId: string): AiueBattleState {
+  applyMove(state: AiueBattleState, move: AiueBattleMove, playerId: string, runtime): AiueBattleState {
     switch (state.phase) {
       case "topic-select": {
         const m = move as { type: "select-topic"; topic: string };
@@ -101,7 +101,7 @@ export const aiuebattleDefinition: GameDefinition<AiueBattleState, AiueBattleMov
 
         if (newSubmitted.length === state.playerIds.length) {
           // All players submitted → transition to battle
-          const startIndex = Math.floor(Math.random() * state.playerIds.length);
+          const startIndex = Math.floor((runtime?.random ?? Math.random)() * state.playerIds.length);
           return {
             ...state,
             phase: "battle",

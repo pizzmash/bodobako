@@ -188,14 +188,15 @@ export const citychaseDefinition: GameDefinition<
   applyMove(
     state: CitychaseState,
     move: CitychaseMove,
-    _playerId: string
+    _playerId: string,
+    runtime,
   ): CitychaseState {
     switch (state.phase) {
       case "role-select": {
         if (move.type !== "assign-criminal") return state;
         const criminalId = move.targetId;
         const policeIds = state.playerIds.filter((id) => id !== criminalId);
-        const helicopterAssignments = assignHelicopters(policeIds);
+        const helicopterAssignments = assignHelicopters(policeIds, runtime?.random);
 
         // police-setupの最初のプレイヤー/ヘリを決定
         const firstHelis = getHelicoptersForPlayer(

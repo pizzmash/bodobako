@@ -1,9 +1,9 @@
 import type { CiaoCiaoState, DiceValue } from "./types.js";
 
 /** サイコロを振る（1,2,3,4,x,x の均等分布） */
-export function rollDice(): DiceValue {
+export function rollDice(random = Math.random): DiceValue {
   const faces: DiceValue[] = [1, 2, 3, 4, "x", "x"];
-  return faces[Math.floor(Math.random() * faces.length)];
+  return faces[Math.floor(random() * faces.length)];
 }
 
 /**

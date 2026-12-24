@@ -28,9 +28,9 @@ export const sonicRestaurantGame: GameDefinition<
   minPlayers: 2,
   maxPlayers: 6,
 
-  createInitialState(playerIds: string[]): SonicRestaurantState {
+  createInitialState(playerIds: string[], _hostId, runtime): SonicRestaurantState {
     // カードデッキを生成してシャッフル
-    const deck = shuffleArray(createDeck());
+    const deck = shuffleArray(createDeck(), runtime?.random);
 
     // 均等配布
     const hands: Record<string, Card[]> = {};
@@ -114,7 +114,8 @@ export const sonicRestaurantGame: GameDefinition<
   applyMove(
     state: SonicRestaurantState,
     move: SonicRestaurantMove,
-    playerId: string
+    playerId: string,
+    runtime,
   ): SonicRestaurantState {
     // カウントダウン完了の処理
     if (move.type === "countdown-complete") {
@@ -213,7 +214,7 @@ export const sonicRestaurantGame: GameDefinition<
         name: menuName || "不明なメニュー",
         cards: newPath,
         completedBy: playerId,
-        timestamp: Date.now(),
+        timestamp: runtime?.now() ?? Date.now(),
       };
 
       // 完成したらルートに戻る

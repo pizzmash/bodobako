@@ -6,7 +6,7 @@ import type { NanaCard } from "./types.js";
  * - 3人: 1-11 × 3枚 = 33枚
  * - 4-5人: 1-12 × 3枚 = 36枚
  */
-export function createDeck(playerCount: number): NanaCard[] {
+export function createDeck(playerCount: number, random = Math.random): NanaCard[] {
   const maxNumber = playerCount === 2 ? 10 : playerCount === 3 ? 11 : 12;
   const cards: NanaCard[] = [];
   let id = 0;
@@ -17,7 +17,7 @@ export function createDeck(playerCount: number): NanaCard[] {
   }
   // Fisher-Yates シャッフル
   for (let i = cards.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [cards[i], cards[j]] = [cards[j], cards[i]];
   }
   return cards;

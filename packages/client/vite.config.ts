@@ -20,7 +20,10 @@ export default defineConfig(({ command }) => ({
   ],
   cacheDir: e2e ? "node_modules/.vite-e2e" : undefined,
   resolve: command === "serve" ? {
-    alias: { "@bodobako/shared": fileURLToPath(new URL("../shared/src/index.ts", import.meta.url)) },
+    alias: {
+      "@bodobako/shared/testing": fileURLToPath(new URL("../shared/src/testing/replay.ts", import.meta.url)),
+      "@bodobako/shared": fileURLToPath(new URL("../shared/src/index.ts", import.meta.url)),
+    },
   } : undefined,
   server: { host: true, allowedHosts: true },
 }));
