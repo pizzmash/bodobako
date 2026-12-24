@@ -25,7 +25,8 @@ jobs:
 
   e2e:
     name: Guest multiplayer and visual E2E
-    runs-on: ubuntu-latest
+    # Playwright 1.58.2 は Ubuntu 26.04 用の Chromium を解決できない。
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
