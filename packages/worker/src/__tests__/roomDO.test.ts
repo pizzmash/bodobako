@@ -710,3 +710,39 @@ describe('coyote network privacy', () => {
     } finally { alice.ws.close(); bob.ws.close(); }
   });
 });
+
+describe("配信するゲーム状態", () => {
+  it("ルーム情報に内部状態を含めず、復帰時は本人の指し値と公開情報だけを返す", async () => {
+    const { code, sessionToken, playerId } = await createRoom("Alice", "bluffit");
+    const alice = await connectWs(code, sessionToken);
+    const bobToken = crypto.randomUUID();
+    const bob = await connectWs(code, bobToken);
+    try {
+      await sendMsg(bob.ws, bob.queue, {
+        type: "room:join", reqId: "join", roomCode: code, sessionToken: bobToken, playerName: "Bob",
+      });
+      await bob.queue.nextOfType("room:updated");
+      alice.ws.send(JSON.stringify({ type: "game:start" }));
+      const playing = await bob.queue.nextOfType("room:updated") as { room: { gameState: unknown } };
+      expect(playing.room.gameState).toBeNull();
+      const start = await bob.queue.nextOfType("game:started") as { state: unknown };
+      expect(start.state).not.toHaveProperty("hands");
+      alice.ws.send(JSON.stringify({ type: "game:move", move: { type: "bid", value: 7, round: 1 } }));
+      await bob.queue.nextOfType("game:stateUpdated");
+      bob.ws.send(JSON.stringify({ type: "session:reconnect", reqId: "resume", sessionToken: bobToken }));
+      const snapshot = await bob.queue.nextOfType("ack") as { data: { gameState: unknown } };
+      expect(snapshot.data).toMatchObject({
+        room: { gameState: null }, gameState: { bid: null, ready: [playerId] },
+        rematchRequests: [], gameResult: null,
+      });
+      expect(snapshot.data.gameState).not.toHaveProperty("bids");
+      const restored = await connectWs(code, sessionToken);
+      try {
+        const response = await restored.queue.nextOfType("ack");
+        expect(response).toMatchObject({
+          data: { room: { gameState: null }, gameState: { bid: 7, ready: [playerId] } },
+        });
+      } finally { restored.ws.close(); }
+    } finally { alice.ws.close(); bob.ws.close(); }
+  });
+});

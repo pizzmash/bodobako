@@ -1,10 +1,27 @@
-import type { RoomInfo } from "./room.js";
+import type { Player, RoomInfo } from "./room.js";
 
 export interface GameResult {
   ranking: string[] | null;
   reason: string;
   /** ゲーム中に退出したプレイヤー（強制終了時のみ付与） */
   forfeitedBy?: { id: string; name: string };
+}
+
+/** 同じルーム内の再戦と、同じ対戦内の状態更新を区別する。 */
+export interface GameSync {
+  gameInstanceId: string;
+  revision: number;
+}
+
+export interface RoomSnapshot {
+  room: RoomInfo;
+  playerId: string;
+  /** この席から見える状態だけを格納する。 */
+  gameState: unknown | null;
+  gameResult: GameResult | null;
+  resultPlayers: Player[] | null;
+  rematchRequests: string[];
+  sync: GameSync | null;
 }
 
 // --- ネイティブWebSocket用プロトコル型（Workers/DO向け） ---
@@ -25,9 +42,9 @@ export type WsServerMessage =
   | WsAckSuccess
   | WsAckError
   | { type: "room:updated"; room: RoomInfo }
-  | { type: "game:started"; state: unknown }
-  | { type: "game:stateUpdated"; state: unknown }
-  | { type: "game:ended"; result: GameResult }
+  | { type: "game:started"; state: unknown; sync?: GameSync }
+  | { type: "game:stateUpdated"; state: unknown; sync?: GameSync }
+  | { type: "game:ended"; result: GameResult; resultPlayers?: Player[] }
   | { type: "room:left" }
   | { type: "error"; message: string }
   | { type: "game:rematch-updated"; playerIds: string[] }
