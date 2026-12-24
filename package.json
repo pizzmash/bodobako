@@ -9,7 +9,6 @@
   "scripts": {
     "setup": "npm ci && npm run build:shared && playwright install chromium",
     "doctor": "tsx scripts/doctor.ts",
-    "predev": "npm run build:shared",
     "dev": "tsx scripts/dev.ts",
     "build:shared": "npm run build -w packages/shared",
     "build": "npm run build:shared && npm run build -w packages/worker && npm run build -w packages/client",

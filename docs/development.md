@@ -16,7 +16,7 @@ setup は npm ci、shared ビルド、Chromium の準備を行う。Linux でブ
 
 ## 同時起動と Worktree
 
-`npm run dev` は shared の監視、ローカル Worker、Vite をまとめて起動する。Ctrl+C で停止。ログの Client URL を開く。通常 checkout は 127.0.0.1 の 5173 / 8787、リンクした Worktree は絶対パスから決めたポートを使用。API 接続先はローカル Worker に合わせる。手動対戦のデータは各 checkout の `packages/worker/.wrangler` 配下に保存される。
+`npm run dev` は ローカル Worker と Vite をまとめて起動する。開発中は両方が shared のソースを直接監視するので、テスト時の dist 再生成は影響しない。Ctrl+C で停止。ログの Client URL を開く。通常 checkout は 127.0.0.1 の 5173 / 8787、リンクした Worktree は絶対パスから決めたポートを使用。API 接続先はローカル Worker に合わせる。手動対戦のデータは各 checkout の `packages/worker/.wrangler` 配下に保存される。
 
 Playwright は同じ checkout でも別ポート、実行ごとの一時ストレージを使い、既存サーバーは再利用しない。同じ checkout で複数の E2E を同時起動せず、並行作業は Worktree に分ける。衝突時は起動前に次の環境変数で上書きできる。
 

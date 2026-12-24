@@ -29,9 +29,8 @@ function stop(code: number) {
 // npm のシェルを介さず各 workspace のロック済み CLI を直接起動する。
 function run(workspace: string, bin: string, args: string[], env = {}) {
   const cwd = resolve("packages", workspace);
-  const pkg = bin === "tsc" ? "typescript" : bin;
   const require = createRequire(join(cwd, "package.json"));
-  const file = require.resolve(`${pkg}/package.json`);
+  const file = require.resolve(`${bin}/package.json`);
   const cli = resolve(dirname(file), require(file).bin[bin]);
   const child = spawn(process.execPath, [cli, ...args], {
     detached: process.platform !== "win32",
@@ -53,9 +52,10 @@ async function main() {
   const { clientURL, client, apiURL, worker, inspector } = config;
   console.log(`Client ${clientURL}   Worker ${apiURL}   Inspector ${inspector}`);
   if (e2e) storage = mkdtempSync(join(tmpdir(), "bodobako-e2e-"));
-  else run("shared", "tsc", ["--watch", "--preserveWatchOutput"]);
+
   run("worker", "wrangler", [
     "dev", "--local", "--ip", "127.0.0.1", "--port", String(worker),
+    "--alias", `@bodobako/shared:${resolve("packages/shared/src/index.ts")}`,
     "--inspector-port", String(inspector), "--log-level", "warn",
     ...(storage ? ["--persist-to", storage] : []),
   ]);
@@ -69,7 +69,7 @@ async function main() {
   }
   if (!stopping) run("client", "vite", ["--host", "127.0.0.1", "--port", String(client), "--strictPort"], {
     VITE_API_URL: apiURL,
-    ...(e2e ? { VITE_FIREBASE_API_KEY: "", VITE_BMC_USERNAME: "" } : {}),
+    ...(e2e ? { VITE_FIREBASE_API_KEY: "", VITE_BMC_USERNAME: "", BODOBAKO_E2E: "1" } : {}),
   });
 }
 
