@@ -29,6 +29,7 @@ npm run dev
 - [テストと不具合調査](docs/testing.md)
 - [ゲーム仕様・追加方法](docs/games/index.md)
 - [エージェント向けの作業手順](AGENTS.md)
+- [開発基盤の変更前後の検証結果](docs/baseline.md)
 
 ## 収録
 
