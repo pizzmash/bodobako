@@ -3,7 +3,7 @@ import { atSeat, dailyTurns, decisionAt } from "../../decisions.js";
 import type { Replay } from "../../replay.js";
 import type { Clip } from "../script.js";
 import { colorTable, fps } from "../script.js";
-import { revealedVotes } from "./conflict.js";
+import { receipts, revealedVotes } from "./conflict.js";
 import { contrast } from "./evidence.js";
 
 // 編集時の省略を検査。対局が済んだ後にだけ実行する。台詞や選択をモデルに送り返さない。
@@ -17,6 +17,8 @@ export function contestCoverage(replay: Replay, clips: Clip[]) {
   const shownDays=new Set<number>(),hands=new Set<number>();
   const beforeVotes=new Set<number>(),countedVotes=new Set<string>(),shownVotes=new Set<string>();
   const losses=new Set<number>(),shownLosses=new Set<number>();
+  const cards=new Set<number>(),trades=new Set<number>(),shownCards=new Set<number>();
+  const distribution=new Set<number>(),shownDistribution=new Set<number>();
   for(const [event,e] of replay.timeline.entries()) {
     if(!e.id||!e.move)continue;
     const p=replay.positions[e.position].state,prev=replay.positions[e.position-1].state;
@@ -25,13 +27,20 @@ export function contestCoverage(replay: Replay, clips: Clip[]) {
       beforeVotes.add(p.board.round);
       for(const r of revealedVotes(p.board))countedVotes.add(p.board.round+"/"+r.from);
     }
-    if(p.board.seats.some((s,i)=>s.death&&!prev.board.seats[i].death))losses.add(event);
+    if(p.board.seats.some((s,i)=>s.death&&!prev.board.seats[i].death)){
+      losses.add(event);
+      if(receipts(replay,event).length)distribution.add(event);
+    }
     if(e.move.type==="act"){
       const a=decisionAt(replay,event);
       cast[e.id].actions++;
       if(a.card)cast[e.id].newCards++;
     }
-    if(e.move.type==="use")cast[e.id].cardPlays++;
+    if(e.move.type==="use"){
+      cast[e.id].cardPlays++;
+      cards.add(event);
+    }
+    if(["give","accept","dismiss","trade"].includes(e.move.type))trades.add(event);
   }
   for(const [index,c] of clips.entries()){
     const e=replay.timeline[c.event],b=replay.positions[e.position].state.board;
@@ -48,6 +57,19 @@ export function contestCoverage(replay: Replay, clips: Clip[]) {
       shownDays.add(b.day);
     }
     if(c.scene==="inventory")hands.add(b.day);
+    if(c.scene==="card"||c.scene==="shoot"){
+      assert(cards.has(c.event)&&e.move?.type==="use","カードの使用記録がありません "+index);
+      assert.equal(e.move.mode==="shoot",c.scene==="shoot","射撃の操作を確認してください "+index);
+      shownCards.add(c.event);
+    }
+    if(c.scene==="exchange"){
+      assert(trades.has(c.event),"受け渡しの記録がありません "+index);
+      shownCards.add(c.event);
+    }
+    if(c.scene==="spoils"){
+      assert(receipts(replay,c.event).length,"手札の移動がありません "+index);
+      if(distribution.has(c.event))shownDistribution.add(c.event);
+    }
     if(c.scene==="action"||c.scene==="roll"){
       const a=decisionAt(replay,c.event);
       assert.equal(a.id,c.focus??e.id,"手番と画面の不一致 "+index);
@@ -81,6 +103,9 @@ export function contestCoverage(replay: Replay, clips: Clip[]) {
     days:days.length, daysShown:shownDays.size, inventoryDays:hands.size, actions:Object.values(cast).reduce((n,s)=>n+s.actions,0),
     shown:moves.size, missingActions, missingDays:daily.filter(d=>!d.hands||!d.weather).map(d=>d.day),
     ballots:beforeVotes.size, ballotsRevealed:countedVotes.size, ballotsShown:shownVotes.size,
+    cardMoves:cards.size, transferMoves:trades.size, cardAndTransferMovesShown:shownCards.size,
+    missingCards:[...cards].filter(n=>!shownCards.has(n)), missingTransfers:[...trades].filter(n=>!shownCards.has(n)),
+    inheritance:distribution.size, missingDistributions:[...distribution].filter(n=>!shownDistribution.has(n)),
     missingVotes:[...countedVotes].filter(v=>!shownVotes.has(v)), omittedExits:[...losses].filter(e=>!shownLosses.has(e)),
   };
   return {summary,cast,daily};

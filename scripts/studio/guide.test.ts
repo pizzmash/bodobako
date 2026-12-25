@@ -60,7 +60,11 @@ test("未開票の投票先を出さず、天候・全員の手札・各手番�
   assert.deepEqual(trial.missingDays,[1,2,3]);
   assert.equal(trial.missingVotes.length,9);
   assert.deepEqual(trial.omittedExits,[36,41,54]);
+  assert.deepEqual(trial.missingCards,[3]);
+  assert.deepEqual(trial.missingDistributions,[36,41]);
   const extra:Shot[]=[
+    {scene:"card",event:3,text:""},
+    ...[36,41].map(event=>({scene:"spoils" as const,event,text:""})),
     ...[1,16,43].map(event=>({scene:"inventory" as const,event,text:""})),
     ...[35,40].map(event=>({scene:"vote" as const,event,text:""})),
     ...[36,41,54].map(event=>({scene:"exit" as const,event,text:""})),
@@ -69,6 +73,9 @@ test("未開票の投票先を出さず、天候・全員の手札・各手番�
   const final=contestCoverage(replay,all).summary;
   assert.equal(final.actions,13);
   assert.equal(final.shown,13);
+  assert.equal(final.cardAndTransferMovesShown,1);
+  assert.deepEqual([...final.missingCards,...final.missingDistributions],[]);
+  assert.throws(()=>contestCoverage(replay,[{...clips[0],scene:"shoot",event:3}]));
   assert.deepEqual([...final.missingDays,...final.missingActions,...final.missingVotes,...final.omittedExits],[]);
   assert.deepEqual(contestCoverage(replay,all.filter(c=>c.event!==4)).summary.missingActions,[4]);
   assert.throws(()=>contestCoverage(replay,[{...clips[0],scene:"exit",event:1}]));
