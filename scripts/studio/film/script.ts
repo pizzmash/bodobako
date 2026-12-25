@@ -38,6 +38,7 @@ export interface Shot {
   source?: "publicSpeech" | "privateComment" | "review";
   together?: number;
   echo?: { event: number; text: string };
+  change?: { event: number; target: string; label: string };
   reviewIndex?: number;
   text: string;
   breakAfter?: string;
@@ -73,10 +74,26 @@ export function actor(id: string) {
 
 export const ja = (id: string) => palette[actor(id)].ja;
 export const display = (s: string) => actors.reduce((v, id) => v.replaceAll(id, ja(id)), s);
+
+// 見出しで扱う1回の変化と、全期間を通じた初回・直近の値を混同しない。
+export function trustChange(replay: Replay, shot: Shot) {
+  if (!shot.change) return;
+  const { event, target, label } = shot.change;
+  const e = replay.timeline[event];
+  const after = e?.reply?.trust?.[target];
+  if (shot.scene !== "history" || !shot.focus || e?.id !== shot.focus ||
+      event > shot.event || !label.trim() || after === undefined)
+    throw Error("本人が申告した信頼度を指定してください " + event);
+  const before = replay.timeline[event - 1]?.trust[shot.focus]?.[target];
+  if (before === undefined || before === after) throw Error("変化の前後を確認できません " + event);
+  return { label, target, turn: e.turn, before, after };
+}
+
 export function sourceText(replay: Replay, shot: Shot) {
   const e = replay.timeline[shot.event];
   if (!e) throw Error(`イベント #${shot.event} がありません`);
   if (!scenes.includes(shot.scene)) throw Error("画面名が不正です " + shot.scene);
+  if (shot.change) trustChange(replay, shot);
   if (shot.scene === "memento") {
     if (!shot.image || !illustrations.includes(shot.image) || shot.source !== "publicSpeech")
       throw Error("挿絵には実際の公開発言と対応する画像を指定してください " + shot.event);

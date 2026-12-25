@@ -1,7 +1,7 @@
 import type { Replay } from "../replay.js";
 import type { summarize } from "../stats.js";
 import { cream, dark, ease, gold, ink, mint, W, H, type Paint } from "./paint.js";
-import { actor, ja, palette, type Shot } from "./script.js";
+import { actor, ja, palette, trustChange, type Shot } from "./script.js";
 
 type Totals = ReturnType<typeof summarize>["totals"];
 const actionColumns = [
@@ -65,9 +65,17 @@ export function trustHistory(d: Paint, replay: Replay, c: Shot, from: string, t:
   const x = (turn: number) => x0 + (x1 - x0) * turn / Math.max(1, end);
   d.rect(0, 0, W, H, "#031c31ed");
   const color = palette[actor(from)].color;
+  const mark = trustChange(replay, c);
   d.portrait(from, 170, 131, 145, color);
-  d.text(c.title || ja(from) + " から見た信頼度", 285, 124, 71, color, "left", "Display", 1215);
-  d.text("自己申告  0〜100", 1810, 128, 40, cream, "right", "Heavy", 340);
+  d.text(c.title || ja(from) + " から見た信頼度", 285, 124, 71, color, "left", "Display", mark ? 775 : 1215);
+  if (mark) {
+    d.rect(1092, 59, 735, 125, "#fff2d61a", 19, gold, 3);
+    d.text(mark.label, 1120, 124, 46, cream, "left", "Heavy", 390);
+    d.text(mark.before + " → " + mark.after, 1798, 124, 59, gold, "right", "Heavy", 260);
+    d.text("自己申告  0〜100", 105, 232, 34, cream, "left", "Heavy", 350);
+  } else {
+    d.text("自己申告  0〜100", 1810, 128, 40, cream, "right", "Heavy", 340);
+  }
   d.text("初回  →  直近", 1635, 232, 36, gold);
   const days = new Map<number, number>();
   for (const e of replay.timeline.slice(0, c.event + 1)) {
@@ -86,7 +94,8 @@ export function trustHistory(d: Paint, replay: Replay, c: Shot, from: string, t:
     const y = 323 + i * 119;
     const yFor = (value: number) => y + 44 - .88 * value;
     const other = palette[actor(id)].color;
-    d.rect(91, y - 53, 1736, 106, "#b9deee13", 11);
+    const selected = mark?.target === id;
+    d.rect(91, y - 53, 1736, 106, selected ? "#ffd88625" : "#b9deee13", 11, selected ? gold : undefined, 3);
     d.portrait(id, 163, y, 91, other);
     d.text(ja(id), 240, y, 41, other, "left", "Heavy", 234);
     if (!values.length) {
@@ -106,6 +115,7 @@ export function trustHistory(d: Paint, replay: Replay, c: Shot, from: string, t:
       g.lineTo(x1, yFor(last.value));
       g.strokeStyle = other; g.lineWidth = 6; g.stroke();
       for (const v of values) d.circle(x(v.turn), yFor(v.value), 6, cream, ink, 2);
+      if (selected) d.circle(x(mark.turn), yFor(mark.after), 10, gold, ink, 3);
       d.circle(x1, yFor(last.value), 8, other, dark, 2);
     });
     d.text(first.value, 1548, y, 53, cream, "center", "Digits");

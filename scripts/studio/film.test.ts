@@ -10,7 +10,7 @@ import { alignment, checkTimeline } from "./film/inspect.js";
 import { effectTimes } from "./film/mix.js";
 import { drawing, playedCard } from "./film/props.js";
 import { visualKey } from "./film/render.js";
-import { captionLines, sourceText, subtitleLines, type Shot } from "./film/script.js";
+import { captionLines, sourceText, subtitleLines, trustChange, type Shot } from "./film/script.js";
 import { readingFor, recipe, srt, timeline, voices, waveform } from "./film/voice.js";
 
 test("公開・非公開の取り違えと、実際にない引用を検出", () => {
@@ -124,6 +124,13 @@ test("信頼度は本人が申告した時だけ記録し、将来の更新や�
   const now = traces(r, event, "D");
   assert.equal(now.find(row => row.id === "A")?.values.at(-1)?.value, 0);
   assert.equal(now.find(row => row.id === "B")?.values.at(-1)?.value, 48);
+  const highlight: Shot = { scene: "history", event, focus: "D", text: "",
+    change: { event, target: "A", label: "投票の前" } };
+  assert.deepEqual(trustChange(r, highlight), { target: "A", label: "投票の前",
+    turn: r.timeline[event].turn, before: 70, after: 0 });
+  assert.throws(() => sourceText(r, { ...highlight, event: first }));
+  assert.throws(() => sourceText(r, { ...highlight, focus: "E" }));
+  assert.throws(() => sourceText(r, { ...highlight, change: { event, target: "B", label: "初回" } }));
   assert.throws(() => sourceText(r, { event, scene: "ledger", text: "まだ途中" }));
   assert.throws(() => sourceText(r, { event, scene: "polls", text: "開票前" }));
   assert.throws(() => sourceText(r, { event, scene: "aside", text: "無出典" }));
