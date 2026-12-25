@@ -1,0 +1,403 @@
+import { hellapagosCards } from "../../../packages/shared/src/games/hellapagos/cards.js";
+import { actionNames, living, weatherName } from "../../../packages/shared/src/games/hellapagos/common.js";
+import type { HellapagosBoard } from "../../../packages/shared/src/games/hellapagos/types.js";
+import type { Moment, Replay } from "../replay.js";
+import { Paint, W, H, cream, dark, gold, ink, mint, ease, pop } from "./paint.js";
+import { actor, actors, ja, display, fps, palette, subtitleLines, type Clip, type Mood } from "./script.js";
+
+function phaseName(b: HellapagosBoard) {
+  if (b.interrupt) return b.interrupt.type === "shot" ? "射撃" : "毒ヘビ出現";
+  return { dawn: "夜明け", act: "行動", rest: "行動後", camp: "配給の前に", discuss: "物資不足",
+    individual: "個別に確保", confirm: "最終確認", vote: "秘密投票", crystal: "最後の一票",
+    tie: "同票の裁定", rescue: "救済を待つ", dusk: "出航判定", finished: "対戦終了" }[b.phase];
+}
+
+export class Director extends Paint {
+  c!: Clip;
+  e!: Moment;
+  b!: HellapagosBoard;
+  t = 0;
+  p = 0;
+  clock = 0;
+  level = 0;
+  focus = "";
+  constructor(readonly replay: Replay) { super(); }
+
+  get state() { return this.replay.positions[this.e.position].state; }
+  get look() { return palette[actor(this.focus)]; }
+  get mood(): Mood { return this.c.mood || this.e.reply?.emotion || "calm"; }
+  get sky() { return this.b.skies[this.b.day - 1]; }
+
+  frame(c: Clip, frame: number) {
+    this.c = c;
+    this.e = this.replay.timeline[c.event];
+    this.b = this.state.board;
+    this.focus = c.focus ?? this.e.id ?? this.b.seats[this.b.leader].id;
+    this.t = frame / fps;
+    this.p = frame / c.frames;
+    this.clock = (c.start + frame) / fps;
+    this.level = c.amplitude[frame - c.lead] ?? 0;
+    this.g.reset();
+    this.g.imageSmoothingQuality = "medium";
+    this.backdrop();
+    const headed = ["table", "aside", "duet", "vote", "action", "exit", "hook"].includes(c.scene);
+    if (headed) this.header();
+    switch (c.scene) {
+      case "title": this.title(); break;
+      case "cast": this.table(true); break;
+      case "table": this.table(false); break;
+      case "aside": this.aside(); break;
+      case "hook": case "duet": this.duet(); break;
+      case "vote": this.ballot(); break;
+      case "exit": case "action": this.action(); break;
+      case "profile": case "interview": this.profile(); break;
+      case "rule": this.rule(); break;
+      case "day": this.day(); break;
+      case "result": case "stats": case "trust": this.summary(); break;
+      case "credits": case "ending": this.ending(); break;
+    }
+    if (c.text) this.caption();
+    if (c.transition && this.t < .34) {
+      const x = W * ease(this.t / .34);
+      this.shape([x - W * 1.4, 0, x + 200, 0, x - 40, H, x - W * 1.5, H], gold);
+      this.shape([x - W * 1.4, 0, x + 155, 0, x - 85, H, x - W * 1.5, H], ink);
+    }
+    return this.canvas;
+  }
+
+  backdrop() {
+    const { scene } = this.c;
+    const night = ["camp", "dusk", "rescue", "vote", "discuss", "individual", "confirm", "tie", "crystal"].includes(this.b.phase);
+    const aftermath = ["ending", "result", "stats", "trust", "interview", "credits"].includes(scene);
+    const storm = this.sky === "storm" && !aftermath;
+    const rain = !night && !!this.sky && !aftermath;
+    const set = aftermath ? this.b.outcome?.escaped.length ? "voyage" : "sunset"
+      : storm ? "storm" : night ? "sunset" : rain ? "rain" : "shore";
+    const single = set === "shore" || set === "voyage";
+    const h = ["day","title","ending","credits"].includes(scene) ? 1110 : 941;
+    const x = .5 + .10 * Math.sin(this.clock * .12);
+    this.rect(0, 0, W, H, dark);
+    this.image(single ? set : "weather", -6, -4, W + 12, h, 0, single ? 0 : ["rain","sunset","storm"].indexOf(set),
+      1, single ? 1 : 3, x);
+    this.shade(0, 0, W, 354, ["#00172995", "#07183200"]);
+    this.shade(0, 510, W, H - 510, ["#061f3500", "#00192896", dark, dark]);
+    if (storm || rain) {
+      const n = storm ? 135 : 27 * Number(this.sky);
+      this.g.beginPath();
+      for (let j = 0; j < n; j++) {
+        const y = (j * 137.37 + this.clock * (709 + j % 7 * 61)) % 1040;
+        const x = (j * 397.21 + 2130 - y * .19) % 2070;
+        this.g.moveTo(x, y - 10);
+        this.g.lineTo(x - 7, y + 26);
+      }
+      this.g.strokeStyle = "#cdedff66"; this.g.lineWidth = 2; this.g.stroke();
+    } else {
+      for (let i = 0; i < 19; i++) {
+        const s = 1 + Math.sin(i * 37 + this.clock * 3);
+        this.star((i * 107 + this.clock * 14) % W, 405 + i * 61 % 340 - s * 6, s * 5, "#ffe5a9ba");
+      }
+    }
+  }
+
+  header() {
+    const b = this.b;
+    const weather = this.sky === undefined ? "夜明け" : weatherName(this.sky) + (this.sky === "storm" ? "　雨量 2" : "　雨量 " + this.sky);
+    this.ribbon(-30, 32, 748, 105, "#051e30f5");
+    this.ribbon(-60, 32, 301, 105, gold);
+    this.text("DAY", 40, 87, 43, ink, "left", "Digits");
+    this.text(String(b.day).padStart(2,"0"), 184, 86, 81, ink, "right", "Digits");
+    this.text(weather, 254, 84, 42, cream, "left", "Heavy", 276);
+    this.text(living(b).length + "人生存", 598, 86, 35, mint);
+    for (const [i, key] of (["water","food","wood","rafts"] as const).entries()) {
+      const x = 795 + i * 275;
+      this.ribbon(x, 34, 283, 101, "#041d30f4");
+      this.item((["bottle","sandwich","wood","rafts"] as const)[i], x + 65, 84, 73);
+      this.text(["水","食料","木材","いかだ"][i], x + 149, 85, 32, cream, "center", "Heavy", 96);
+      this.text(b[key], x + 223, 85, 61, gold, "center", "Digits", 61);
+    }
+  }
+
+  caption() {
+    const { speaker, text, source, frames, scene } = this.c;
+    const lines = subtitleLines(text);
+    const voice = speaker === "NARRATOR" ? null : palette[speaker];
+    const secret = source === "privateComment";
+    const color = voice?.color ?? gold;
+    const narrator = scene === "credits" ? "制作" : "ナレーション";
+    const name = voice ? voice.ja + (secret ? " の本音" : source === "review" ? "　個別取材" : "") : narrator;
+    this.shade(0, 728, W, 352, ["#01162b00", "#011627f2", "#021826", "#031828"]);
+    this.rect(70, 808, 1780, 3, "#cef5f64a");
+    const width = voice ? secret || source === "review" ? 450 : 315 : 341;
+    this.ribbon(73, 765, width, 80, color);
+    this.text(name, 73 + width / 2, 804, 44, dark, "center", "Heavy", width - 52);
+    if (secret) this.text("仲間には聞こえない声", 563, 804, 35, cream, "left", "Heavy", 640, 6, dark);
+    if (scene === "hook") this.text("このあと", 1812, 798, 41, gold, "right", "Heavy", 390, 7);
+    else {
+      for (let i = 0; i < 17; i++) {
+        const height = 8 + 38 * this.level * Math.abs(Math.sin(i * 19 + this.clock * 10));
+        this.rect(1670 + i * 10, 791 - height / 2, 5, height, color, 2);
+      }
+    }
+    lines.forEach((line, i) => {
+      const y = lines.length === 1 ? 931 : 888 + i * 88;
+      const size = this.text(line, W / 2, y + 14 * (1 - ease(this.t / .18)),
+        lines.length === 1 ? 77 : 70, secret ? "#fff2cc" : "#fffefa", "center", "Heavy", 1720, 3, dark);
+      this.minCaption = Math.min(size, this.minCaption);
+    });
+    this.rect(70, 1047, 1780 * this.p, 3, color + "bc");
+    if (!frames) throw Error("長さのないショット");
+  }
+
+  nameTag(id: string, x: number, y: number, on: boolean, status?: string) {
+    const { color, ja } = palette[actor(id)];
+    this.ribbon(x - 157, y - 37, 314, 74, ink);
+    this.ribbon(x - 152, y - 32, 304, 64, on ? color : "#0c3044");
+    this.ribbon(x - 151, y - 32, 26, 64, color);
+    this.text(ja, x + 4, y, 41, on ? dark : cream, "center", "Heavy", 250);
+    if (status) this.text(status, x, y + 65, 34, cream, "center", "Heavy", 320, 8, ink);
+  }
+
+  table(intro: boolean) {
+    const c = this.c, b = this.b;
+    const ids: readonly string[] = intro ? actors : this.replay.ids;
+    const title = c.title || phaseName(b);
+    if (intro) this.text(c.label ?? "BODOBAKO   /   ASTRA", W/2, 79, 44, gold, "center", "Digits", 1380, 6);
+    this.text(title, W/2, intro ? 190 : 219, intro ? 88 : 60, cream, "center", "Display", 1630, 16);
+    for (const [i, id] of ids.entries()) {
+      const p = intro ? null : b.seats[i];
+      const on = c.speaker === actor(id);
+      const x = 228 + i * 366;
+      const entrance = ease((this.t - i * (intro ? .07 : 0)) / (intro ? .55 : .3));
+      const height = (intro ? 395 : on ? (i === 2 ? 372 : 393) : 333) + (on ? this.level * 12 : Math.cos(this.clock * 2 + i) * 3);
+      const bottom = 649 + (1 - entrance) * (intro ? 350 : 29);
+      const { color, dark: back } = palette[actor(id)];
+      if (on) {
+        this.circle(x, 464, 194 + this.level * 8, back + "bf", color, 6);
+        this.star(x + 145, 320, 26 + this.level * 10, gold);
+      }
+      this.group(() => {
+        if (p?.death) { this.g.filter = "grayscale(100%)"; this.g.globalAlpha = .58; }
+        this.avatar(id, x, bottom, height, p?.death ? "sad" : on ? this.mood : "calm", on && this.level > .22);
+      });
+      const status = intro ? undefined : p?.death ? "脱落" : [
+        b.leader === i ? "リーダー" : "", p?.recoverDay ? "マヒ" : "", "手札 " + this.state.hands[i].length + "枚",
+      ].filter(Boolean).join("  ");
+      this.nameTag(id, x, 638, on || intro, status);
+    }
+  }
+
+  title() {
+    this.shade(0, 0, W, H, ["#031625eb", "#032c4599", "#06263900"], true);
+    this.compass(1477, 433, 359, this.clock);
+    this.ribbon(-60, 126, 941, 84, gold);
+    this.text("ボド箱　／　ヘルパゴス", 91, 167, 48, ink, "left", "Display", 782);
+    const x = 87 - 140 * (1 - ease(this.t / .42));
+    this.text(this.c.title || "５人のＡＩを", x, 342, 139, cream, "left", "Display", 1140, 20);
+    this.text(this.c.detail || "無人島へ。", x, 543, 181, gold, "left", "Display", 1142, 22);
+    this.text(this.c.label || "ASTRA    /    SURVIVAL  LOG     01", 102, 700, 48, cream, "left", "Digits", 1050);
+    for (const [i, id] of actors.entries()) {
+      const x = 1465 + [-198,198, -179,191,0][i];
+      const y = [418,409,720,705,606][i] + 28 * (1 - ease((this.t - i * .035) / .5));
+      this.avatar(id, x, y, i === 4 ? 390 : 340, i === 1 ? "worried" : i === 2 ? "happy" : i === 4 ? "surprised" : "calm");
+    }
+  }
+
+  aside() {
+    const { color, dark: accent } = this.look;
+    this.shape([0, 154, W, 154, W, 839, 0, 839], "#041329e6");
+    this.shape([0, 154, 805, 154, 621, 840, 0, 840], accent + "ce");
+    this.compass(369, 480, 296, this.clock);
+    this.avatar(this.focus, 362, 808, 641 + this.level * 8, this.mood, this.level > .28);
+    this.text("PRIVATE", 841, 217, 49, color, "left", "Digits");
+    this.text(this.look.ja + "の手札", 1065, 216, 41, cream, "left");
+    const cards = this.state.hands[this.replay.ids.indexOf(this.focus)];
+    const n = Math.min(cards.length, 6);
+    const w = Math.min(219, 1070 / Math.max(n, 1));
+    for (const [i, card] of cards.slice(0, 6).entries()) {
+      const x = 814 + i * w, y = 279 + 38 * (1 - pop((this.t - i * .04) / .4));
+      this.rect(x, y, w - 13, 221, cream, 18, color, 4);
+      this.item(card.kind, x + (w - 13) / 2, y + 86, Math.min(w - 24, 146));
+      this.text(hellapagosCards[card.kind].name, x + (w - 13) / 2, y + 181, 29, ink, "center", "Heavy", w - 24);
+    }
+    if (cards.length > n) this.text("ほか" + (cards.length - n) + "枚", 1825, 540, 29, cream, "right");
+    if (!n) this.text("手札なし", 1260, 388, 66, cream);
+    const trust = this.e.trust[this.focus] ?? {};
+    this.text("この時点の信頼度", 821, 569, 38, color, "left");
+    for (const [i, id] of this.replay.ids.filter(id => id !== this.focus).entries()) {
+      const x = 821 + 252 * i;
+      this.text(ja(id), x, 642, 33, cream, "left", "Heavy", 159);
+      this.text(trust[id] ?? "—", x + 213, 641, 47, gold, "right", "Digits");
+      this.rect(x, 693, 213, 12, "#2c4154", 6);
+      if (trust[id]) this.rect(x, 693, 2.13 * trust[id] * ease(this.t / .58), 12, palette[actor(id)].color, 6);
+    }
+  }
+
+  duet() {
+    const { partner, title, detail } = this.c;
+    const single = !partner;
+    this.shade(0, 137, W, 700, ["#031727aa", "#00102016", "#03172799"], true);
+    if (partner) {
+      const right = palette[actor(partner)];
+      this.circle(1470, 520, 252, right.dark + "a6", right.color, 4);
+      this.avatar(partner, 1470, 770, 526);
+      this.nameTag(partner, 1480, 686, false);
+    }
+    this.circle(445, 480, 308, this.look.dark + "cb", this.look.color, 6);
+    this.avatar(this.focus, 439, 803, 645 + this.level * 9, this.mood, this.level > .22);
+    const x = single ? 1290 : 972;
+    const max = single ? 1052 : 530;
+    this.text(title || phaseName(this.b), x, 414, 82, gold, "center", "Display", max, 17);
+    this.text(detail || "", x, 535, 53, cream, "center", "Heavy", max, 12);
+  }
+
+  action() {
+    const c = this.c, m = this.e.move;
+    const a = m?.type === "act" ? m.action : null;
+    const exit = c.scene === "exit";
+    this.rect(0, 153, W, 672, "#021926a6");
+    if (a) {
+      const n = ["fish", "water", "chop", "search"].indexOf(a);
+      this.group(() => {
+        this.shape([688, 170, W, 170, W, 770, 534, 770], "#032e38");
+        this.g.clip();
+        this.image("actions", 508, 161, 1440, 638, n % 2, Math.floor(n / 2), 2, 2);
+        this.shade(532, 162, 1388, 615, ["#011a3199", "#011a3100", "#001825ee"]);
+      });
+    }
+    if (exit) this.shade(0, 154, W, 663, ["#201023e8", "#400e14af", "#1d0717ef"], true);
+    this.compass(375, 493, 274, this.clock, this.look.color + "9f");
+    this.group(() => {
+      if (exit) this.g.filter = "grayscale(" + Math.round(100 * ease(this.t / 1.4)) + "%)";
+      this.avatar(this.focus, 375, 805, 598 + 31 * ease(this.t / .5), exit ? "worried" : this.mood);
+    });
+    const x = 1250;
+    this.ribbon(772, 242, 490, 78, this.look.color);
+    this.text(this.look.ja, 1017, 280, 48, dark, "center", "Heavy", 440);
+    this.text(c.title ?? (exit ? "脱落" : a ? actionNames[a] : "カード使用"), x, 472, 109, cream, "center", "Display", 1114, 19);
+    this.text(c.detail ?? "", x, 638, 78 + 12 * pop(this.t / .45), gold, "center", "Display", 1110, 16);
+    if (m?.type === "use" && this.e.position) {
+      const hands = this.replay.positions[this.e.position - 1].state.hands[this.replay.ids.indexOf(this.e.id!)];
+      const card = hands.find(card => card.key === m.key);
+      if (card) this.item(card.kind, 1595, 286, 185);
+    }
+  }
+
+  ballot() {
+    const b = this.b, ids = this.replay.ids, ballot = b.ballot;
+    const entries = Object.entries(ballot?.revealed ?? {});
+    this.rect(0, 152, W, 668, "#1d1226de");
+    this.text(this.c.title ?? (entries.length ? "開票" : "秘密投票"), 424, 351, 102, gold, "center", "Display", 717);
+    this.text(this.c.detail ?? "第" + b.round + "回", 422, 490, 56, cream, "center", "Heavy", 731);
+    if (b.nominee !== null) this.text(ja(ids[b.nominee]) + " が指名", 418, 624, 57, "#ff9b85", "center", "Heavy", 717);
+    const scores = ids.map(() => 0);
+    const show = this.c.label === "一斉開票" ? Math.min(entries.length, Math.floor(this.t * 2.3) + 1) : entries.length;
+    entries.slice(0, show).forEach(([from, to]) => { scores[to] += +from === ballot?.double ? 2 : 1; });
+    const voters = entries.length ? entries.map(([i]) => +i) : ballot?.voters ?? living(b);
+    for (const [i, seat] of voters.entries()) {
+      const y = 243 + i * 105;
+      const from = ids[seat], to = entries[i]?.[1];
+      this.rect(842, y - 46, 990, 90, "#ffffff14", 16);
+      this.portrait(from, 901, y, 77, palette[actor(from)].color);
+      this.text(ja(from), 972, y, 43, cream, "left", "Heavy", 236);
+      this.text("→", 1251, y, 54, mint);
+      if (i < show) {
+        this.portrait(ids[to], 1364, y, 77, palette[actor(ids[to])].color);
+        this.text(ja(ids[to]), 1425, y, 43, palette[actor(ids[to])].color, "left", "Heavy", 240);
+        this.text(+seat === ballot?.double ? "2 票" : "1 票", 1754, y, 36, gold);
+      } else this.text("？", 1551, y, 48, cream);
+    }
+    if (entries.length && voters.length < 5 && show === entries.length)
+      this.text(scores.map((s, i) => s ? ja(ids[i]) + " " + s + "票" : "").filter(Boolean).join("　"),
+        1332, 697, 37, gold, "center", "Heavy", 987);
+  }
+
+  profile() {
+    const c = this.c;
+    const interview = c.scene === "interview";
+    this.shade(0, 0, W, H, [this.look.dark + "ec", "#071b30ce", "#05263894"], true);
+    this.compass(510, 461, 395, this.clock, this.look.color + "90");
+    this.avatar(this.focus, 477, 889, 781 + this.level * 11, this.mood, this.level > .22);
+    this.ribbon(936, 157, 728, 78, this.look.color);
+    this.text(interview ? "個別インタビュー" : c.label ?? "漂流者", 1302, 195, 44, dark, "center", "Heavy", 683);
+    this.text(actor(this.focus), 969, 309, 69, this.look.color, "left", "Digits");
+    this.text(this.look.ja, 948, 449, 145, cream, "left", "Display", 887, 9, dark);
+    this.text(c.title ?? "", 961, 619, 72, gold, "left", "Display", 880);
+    this.text(c.detail ?? "", 964, 713, 39, cream, "left", "Heavy", 875);
+  }
+
+  rule() {
+    const c = this.c;
+    this.rect(0, 0, W, H, "#022639a9");
+    this.ribbon(-60, 54, 589, 78, gold);
+    this.text(c.label || "ヘルパゴスの遊び方", 254, 92, 37, ink, "center", "Display", 452);
+    this.text(c.title ?? "島を脱出せよ", 939, 233, 90, cream, "center", "Display", 1680, 10);
+    if (c.rule === "action") {
+      ["釣り", "水汲み", "伐採", "船あさり"].forEach((label, i) => {
+        const x = 106 + 435 * i, y = 363 + 38 * (1 - ease((this.t - i * .055) / .45));
+        this.rect(x - 5, y - 5, 410, 270, cream, 7);
+        this.image("actions", x, y, 400, 183, i % 2, Math.floor(i / 2), 2, 2);
+        this.text(label, x + 200, y + 224, 50, ink, "center", "Heavy");
+      });
+    } else if (c.rule === "goal" || c.rule === "ration" || c.rule === "wood") {
+      const list = c.rule === "goal" ? (["bottle", "sandwich", "rafts"] as const) :
+        c.rule === "wood" ? (["wood", "rafts"] as const) : (["bottle", "sandwich"] as const);
+      list.forEach((k, i) => {
+        const x = 960 - 278 * (list.length - 1) + 556 * i;
+        this.circle(x, 446, 114, gold);
+        this.item(k, x, 446, 218);
+        this.text(c.items?.[i] || ({ bottle: "水", sandwich: "食料", wood: "木材", rafts: "いかだ" })[k],
+          x, 610, 50, cream, "center", "Heavy", 525, 8);
+        if (i) this.text(c.rule === "wood" ? "→" : "＋", x - 278, 451, 93, gold);
+      });
+    } else {
+      if (c.rule === "storm") this.image("weather", 322, 322, 1276, 298, 0, 2, 1, 3);
+      else if (c.rule === "ballot") {
+        this.portrait(this.replay.ids[0], 564, 462, 245, mint);
+        this.text("？", 957, 466, 170, gold, "center", "Display");
+        this.portrait(this.replay.ids[1], 1340, 462, 245, gold);
+      } else (c.items ?? []).forEach((t, i) => this.text(t, 960, 356 + i * 103, 61, cream, "center", "Heavy", 1580, 7));
+    }
+    this.text(c.detail ?? "", 960, 700, 55, gold, "center", "Heavy", 1680, 10);
+  }
+
+  day() {
+    const sky = this.sky;
+    this.shade(0, 0, W, H, ["#031525e0", "#0315257b", "#041d3a00"], true);
+    this.compass(429, 413, 322, this.clock);
+    this.text("DAY", 421, 233, 102, gold, "center", "Digits");
+    this.text(String(this.b.day).padStart(2, "0"), 424, 475 + 42 * (1 - ease(this.t / .45)), 453, cream, "center", "Digits");
+    this.text(this.c.title ?? (sky === undefined ? "夜明け" : weatherName(sky)), 893, 343, 142, cream, "left", "Display", 936, 16);
+    this.ribbon(883, 484, 873, 108, gold);
+    this.text(this.c.detail ?? ("雨量 " + (sky === "storm" ? 2 : sky ?? "？") + "　" + living(this.b).length + "人生存"),
+      1316, 537, 57, ink, "center", "Heavy", 762);
+    this.text("リーダー　" + ja(this.b.seats[this.b.leader].id), 912, 659, 48, cream, "left", "Heavy", 866, 9);
+  }
+
+  summary() {
+    const c = this.c, ids = this.replay.ids, b = this.b;
+    this.rect(0, 0, W, H, "#032333ce");
+    this.text(c.title || "漂流の記録", 105, 111, 73, cream, "left", "Display", 1510, 7);
+    this.text(c.detail ?? "", 117, 213, 40, gold, "left", "Heavy", 1670);
+    for (const [i, id] of ids.entries()) {
+      const y = 311 + i * 96;
+      const { color } = palette[actor(id)];
+      this.rect(97, y - 43, 1720, 86, i % 2 ? "#e8f5fb23" : "#031b2c8a", 16);
+      this.portrait(id, 164, y, 82, color, b.seats[i].death ? "worried" : "calm");
+      this.text(ja(id), 234, y, 44, color, "left", "Heavy", 267);
+      const dead = b.seats[i].death;
+      const status = b.outcome?.escaped.includes(i) ? "生還" : dead ? dead.day + "日目　" + dead.reason + "で脱落" : "出航できず";
+      const trust = this.e.trust[id] ?? {};
+      const values = ids.filter(k => k !== id && trust[k] !== undefined).map(k => ja(k) + " " + trust[k]).join("　");
+      this.text(c.items?.[i] ?? (c.scene === "trust" ? values || "記録なし" : status),
+        563, y, 45, cream, "left", "Heavy", 1199);
+    }
+  }
+
+  ending() {
+    this.shade(0, 0, W, H, ["#001a2bea", "#03232c8c", "#02263230"], true);
+    this.text(this.c.label ?? "BODOBAKO   /   HELLAPAGOS", 106, 144, 56, mint, "left", "Digits", 1257);
+    this.text(this.c.title || "漂流の記録", 91, 321, 115, cream, "left", "Display", 1711, 14);
+    this.text(this.c.detail ?? "", 108, 487, 65, gold, "left", "Heavy", 1690, 9);
+    (this.c.items ?? []).forEach((s, i) => this.text(display(s), 118, 584 + i * 67, 42, cream, "left", "Heavy", 1639, 7));
+  }
+}

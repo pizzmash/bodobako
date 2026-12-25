@@ -1,0 +1,91 @@
+import type { Decision } from "../match.js";
+import type { Replay } from "../replay.js";
+
+export const fps = 30;
+export const actors = ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"] as const;
+export type Actor = typeof actors[number];
+export const palette: Record<Actor, { ja: string; color: string; dark: string }> = {
+  VEGA: { ja: "ベガ", color: "#ff98b8", dark: "#ac274e" },
+  SIRIUS: { ja: "シリウス", color: "#c39bff", dark: "#59269e" },
+  ALTAIR: { ja: "アルタイル", color: "#ffab49", dark: "#c04913" },
+  RIGEL: { ja: "リゲル", color: "#6bc3ff", dark: "#1453a0" },
+  SPICA: { ja: "スピカ", color: "#79e4a4", dark: "#087351" },
+};
+export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
+  "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook"] as const;
+export type Scene = typeof scenes[number];
+export type Music = "island" | "tension" | "sunset" | "none";
+export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "none";
+export type Mood = NonNullable<Decision["emotion"]>;
+
+export interface Shot {
+  scene: Scene;
+  event: number;
+  focus?: string;
+  partner?: string;
+  title?: string;
+  detail?: string;
+  label?: string;
+  items?: string[];
+  chapter?: string;
+  source?: "publicSpeech" | "privateComment" | "review";
+  reviewIndex?: number;
+  text: string;
+  reading?: string;
+  music?: Music;
+  effect?: Effect;
+  mood?: Mood;
+  hold?: number;
+  pause?: number;
+  transition?: boolean;
+  // 実際の記録から抽出するルール解説の主題。
+  rule?: "goal" | "action" | "ration" | "storm" | "wood" | "ballot" | "personal" | "custom";
+}
+
+export interface Clip extends Shot {
+  speaker: Actor | "NARRATOR";
+  music: Music;
+  audio: string;
+  start: number;
+  frames: number;
+  lead: number;
+  voiceFrames: number;
+  amplitude: number[];
+}
+
+export function actor(id: string) {
+  // ダミー局面の固定名は試写でのみ使用。
+  const mapped = actors[["A", "B", "C", "D", "E"].indexOf(id)] ?? id;
+  if (!actors.includes(mapped as Actor)) throw Error("配役がありません " + id);
+  return mapped as Actor;
+}
+
+export const ja = (id: string) => palette[actor(id)].ja;
+export const display = (s: string) => actors.reduce((v, id) => v.replaceAll(id, ja(id)), s);
+export function sourceText(replay: Replay, shot: Shot) {
+  const e = replay.timeline[shot.event];
+  if (!e) throw Error(`イベント #${shot.event} がありません`);
+  if (!shot.source) return;
+  const text = shot.source === "review" ? e.reply?.review?.[shot.reviewIndex ?? 0] : e.reply?.[shot.source];
+  if (!text || !e.id || !text.includes(shot.text) || (shot.focus && shot.focus !== e.id))
+    throw Error(`イベント #${shot.event} と引用が一致しません ${shot.text}`);
+  if ((shot.source === "privateComment") !== (shot.scene === "aside"))
+    throw Error(`公開範囲と画面が一致しません #${shot.event}`);
+  return actor(e.id);
+}
+
+export function subtitleLines(raw: string) {
+  const line = display(raw);
+  const units = (s: string) => [...s].reduce((n, c) => n + (/[a-z0-9A-Z.,!? ]/.test(c) ? 0.55 : 1), 0);
+  if (units(line) <= 23) return [line];
+  const glyphs = [...line];
+  let best = Infinity, split = 0;
+  for (let i = 1; i < glyphs.length; i++) {
+    const a = glyphs.slice(0, i).join(""), b = glyphs.slice(i).join("");
+    const cost = Math.abs(units(a) - units(b)) - (/[。！？、」]/.test(glyphs[i - 1]) ? 7 :
+      /[がをにではとものらてしよね]/.test(glyphs[i - 1]) ? 3 : 0) +
+      (/^[ぁぃぅぇぉゃゅょっ、。，。！？ー…」』）]/.test(b) || /[「『（]$/.test(a) ? 50 : 0);
+    if (cost < best) { best = cost; split = i; }
+  }
+  return [glyphs.slice(0, split).join(""), glyphs.slice(split).join("")];
+}
