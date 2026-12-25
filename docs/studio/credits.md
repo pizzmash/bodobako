@@ -6,3 +6,4 @@
 - 字幕は [Zen Kaku Gothic New](https://github.com/google/fonts/blob/main/ofl/zenkakugothicnew/OFL.txt)、見出しは [Dela Gothic One](https://github.com/google/fonts/blob/main/ofl/delagothicone/OFL.txt)、欧文・数字は [Barlow Condensed](https://github.com/google/fonts/blob/main/ofl/barlowcondensed/OFL.txt)。いずれも SIL OFL 1.1。フォントをそのまま渡すときは各 OFL.txt を添付する。
 - 島・天候・いかだ・行動・道具は [ボド箱用に生成した原画](../games/hellapagos/art.md)。人物はこの企画用に imagegen で生成。音楽・効果音は OpenAI Sound でこの企画用に生成。既存楽曲や他社ゲームの原画を外部から取得しない。[OpenAI 利用規約の Output の扱い](https://openai.com/policies/terms-of-use/) と [サービス規約](https://openai.com/policies/service-terms/) を参照。生成物の独自性や第三者の権利まで保証するものではない。
 - [YouTube の生成 AI コンテンツの開示](https://support.google.com/youtube/answer/14328491?hl=ja) に沿って投稿時に音楽などの生成 AI 利用を申告する。概要欄に「音声合成　VOICEVOX Nemo」と各役の声を記す。作品名・サービス名の扱いや掲載権限、最新の規約は投稿時にも確認する。
+- [YouTube のサムネイル仕様](https://support.google.com/youtube/answer/72431?hl=ja) に合わせ、通常動画向けに16:9、3840×2160の JPEG を制作。人物と島の背景は本編と共用する。
