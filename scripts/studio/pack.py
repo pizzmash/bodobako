@@ -1,5 +1,6 @@
 """収録の公開用ファイルと再編集用の非公開ファイルを、許可した項目から別々にまとめる。"""
 import hashlib
+import html
 import json
 import os
 import re
@@ -22,7 +23,43 @@ def checksum(path):
     return digest.hexdigest()
 
 
-def archive(destination, entries):
+def library(root, timeline, cast, reports):
+    title = require_file(root / "titles.txt").read_text().splitlines()[0]
+
+    def clock(frame):
+        minutes, seconds = divmod(frame // 30, 60)
+        return f"{minutes:02d}:{seconds:02d}"
+
+    chapters = []
+    for cue in timeline:
+        if cue["start"] and not cue.get("chapter"):
+            continue
+        label = html.escape(cue.get("chapter", "オープニング"))
+        chapters.append(f'<button data-start="{cue["start"] / 30:.6f}"><time>{clock(cue["start"])}</time>{label}</button>')
+    seats = []
+    colors = dict(VEGA="#ff98b8", SIRIUS="#c39bff", ALTAIR="#ffab49", RIGEL="#6bc3ff", SPICA="#79e4a4")
+    sample = dict(zip("ABCDE", colors))
+    for seat, info in cast.items():
+        role = sample.get(seat, seat)
+        if role not in colors:
+            raise ValueError("映像用の配役を確認してください")
+        style = f"--color:{colors[role]};--image:url('../art/{role}.png')"
+        seats.append(f'<a class="row seatlink" href="replay/{seat}.html"><b class="seat">'
+                     f'<i class="face" style="{style}"></i>{html.escape(info["name"])}</b><span>本人の視点</span></a>')
+    links = [f'<a class="row" href="{path}">{label}<span>MD</span></a>' for path, label in reports.items()]
+    values = {"TITLE": html.escape(title), "TIME": clock(timeline[-1]["start"] + timeline[-1]["frames"]),
+              "CHAPTERS": "".join(chapters), "SEATS": "".join(seats), "REPORTS": "".join(links)}
+    template = Path(__file__).with_name("collection.html").read_text()
+    page = re.sub(r"__([A-Z]+)__", lambda m: values[m[1]], template)
+    index = root / "index.html"
+    if index.is_symlink():
+        raise ValueError("制作資料の出力先を確認してください")
+    index.write_text(page)
+    # 展開後すぐに開けるよう、隠しフォルダーの外にも相対参照の入口を用意する。
+    return page.replace("<title>", f'<base href=".studio/{root.name}/">\n<title>', 1)
+
+
+def archive(destination, entries, start_page=None):
     temp = destination.with_suffix(".part")
     manifest = []
     with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=3) as package:
@@ -34,12 +71,16 @@ def archive(destination, entries):
             mode = zipfile.ZIP_STORED if original.suffix in compressed else zipfile.ZIP_DEFLATED
             package.write(original, member.as_posix(), compress_type=mode)
             manifest.append(f"{checksum(original)}  {member.as_posix()}\n")
+        if start_page is not None:
+            body = start_page.encode("utf-8")
+            package.writestr("START.html", body)
+            manifest.append(f"{hashlib.sha256(body).hexdigest()}  START.html\n")
         package.writestr("SHA256SUMS.txt", "".join(manifest))
     with zipfile.ZipFile(temp) as check:
         if check.testzip() is not None:
             raise ValueError("ZIP の検査に失敗しました")
     temp.replace(destination)
-    print(f"{destination} {len(entries)}ファイル {destination.stat().st_size:,} bytes")
+    print(f"{destination} {len(manifest)}ファイル {destination.stat().st_size:,} bytes")
 
 
 def main(name):
@@ -51,7 +92,7 @@ def main(name):
     public = ["film/movie.mp4", "film/subtitles.srt", "thumbnail.jpg", "titles.txt", "description.txt",
               "credits.txt", "chapters.txt"]
     public_entries = {root / f: Path(f).name for f in public}
-    private = public + ["record.json", "edit.json", "cover.json", "review.html", "film/timeline.json",
+    private = public + ["record.json", "edit.json", "cover.json", "review.html", "index.html", "film/timeline.json",
                         "film/readings.tsv", "film/chapters.ffmeta", "film/mix.wav", "film/mix.mp3", "replay/replay.json",
                         "replay/stats.json", "replay/verification.json", "replay/editor.html",
                         "replay/spectator.html", "qc/report.json", "qc/labels.json", "production.json"]
@@ -63,6 +104,15 @@ def main(name):
         frame = root / "replay" / (player + ".html")
         entries[frame] = frame
     timeline = json.loads(require_file(root / "film/timeline.json").read_text())
+    summary = json.loads(require_file(root / "qc/report.json").read_text())["summary"]
+    if (summary["shots"] != len(timeline) or
+            summary["frames"] != timeline[-1]["start"] + timeline[-1]["frames"]):
+        raise ValueError("編集後の映像を studio:audit で検査してください")
+    reports = {"qc/first-review.md": "初稿の独立レビュー", "qc/final-review.md": "完成版の確認記録"}
+    reports = {path: label for path, label in reports.items() if (root / path).is_file()}
+    for path in reports:
+        entries[root / path] = root / path
+    start_page = library(root, timeline, record["cast"], reports)
     for cue in timeline:
         for path in [cue["audio"], cue.get("second", {}).get("audio")]:
             if not path:
@@ -90,9 +140,11 @@ def main(name):
         for ext in [".png", ".txt"]:
             source = Path(".studio/art") / (role + ext)
             entries[source] = source
-    for source in Path(".studio/fonts").iterdir():
-        if source.suffix == ".ttf" or source.name.endswith("-OFL.txt"):
-            entries[source] = source
+    for file in ["BarlowCondensed-ExtraBold.ttf", "DelaGothicOne-Regular.ttf", "ZenKakuGothicNew-Black.ttf",
+                 "ZenKakuGothicNew-Bold.ttf", "barlowcondensed-OFL.txt", "delagothicone-OFL.txt",
+                 "zenkakugothicnew-OFL.txt"]:
+        source = Path(".studio/fonts") / file
+        entries[source] = source
     for allowed in [".studio/sound/prompts.txt", "docs/studio/README.md", "docs/studio/credits.md",
                     "docs/studio/design.md", "docs/studio/progress.md"]:
         entries[Path(allowed)] = Path(allowed)
@@ -102,7 +154,7 @@ def main(name):
     for path in entries:
         require_file(path)
     archive(out / "youtube.zip", {path: Path(leaf) for path, leaf in public_entries.items()})
-    archive(out / "production-private.zip", entries)
+    archive(out / "production-private.zip", entries, start_page)
 
 
 if __name__ == "__main__":

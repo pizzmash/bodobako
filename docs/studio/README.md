@@ -7,6 +7,7 @@
 | 目的 | 必要なもの | 手順 |
 | --- | --- | --- |
 | 完成映像を見る | MP4 | 通常の動画プレイヤーで開く。日本語字幕は映像内にも表示済み |
+| 章から再生し、資料をたどる | 制作資料一式 | 非公開 ZIP の展開先にある `START.html`、または `.studio/収録名/index.html` を開く |
 | 対戦を見直す | HTML 1枚 | `replay/editor.html` を最近の Chromium で直接開く。ローカルサーバー不要 |
 | 記録の検算・再生データの更新 | Node、`record.json` | `npm run studio:replay -- 収録名` |
 | 同じ対戦の声や演出を変える | 編集用の素材一式、FFmpeg、必要に応じて VOICEVOX | [編集と書き出し](#編集と書き出し) |
@@ -73,7 +74,17 @@ Codex では、プロジェクトを開き `$bodobako-play` にゲーム・参�
 
 ## 編集と書き出し
 
-`production-private.zip` を使う場合はプロジェクト直下で内容を復元する。ZIP 内の `.studio/` が隠しフォルダー扱いになる環境がある。新規の作業ツリーに復元すれば、前の編集データを上書きせずに比較できる。ユーザーが用意したボド箱のゲーム本体・既存の画像と、このブランチのコードが必要。Python 3 標準の zipfile で展開できる。
+閲覧のみなら `production-private.zip` を空のフォルダーに展開し、直下の `START.html` を最近の Chromium で開く。リプレイと視点切り替え、章の選択、字幕の検索にサーバーは不要。タイトルは `titles.txt` の1行目を使う。ZIP 内の `.studio/` は隠しフォルダーとして扱われることがあるので、展開した階層を保つ。配布できるファイルを選ぶときは `youtube.zip` を使う。
+
+再生成には、ボド箱のゲーム本体・既存の画像と、このブランチのコードが必要。新規にセットアップした作業ツリーで、制作資料の `.studio/` のみを復元する。初回の書き出しに使った版は `production.json` の render.version、収録に使った版は version。以下は Linux の例。ファイルの完全性を先に検査し、作業中のデータがあれば移動を止める。
+
+```sh
+archive=/path/to/production-private.zip
+temp=$(mktemp -d)
+python3 -m zipfile -e "$archive" "$temp" &&
+  (cd "$temp" && sha256sum --quiet -c SHA256SUMS.txt) &&
+  test ! -e .studio && chmod 700 "$temp/.studio" && mv "$temp/.studio" .studio
+```
 
 ### 素材
 
@@ -126,7 +137,14 @@ npm run studio:thumbnail -- island01
 3. `film/movie.mp4` は H.264、1920×1080、30 fps、BT.709、AAC ステレオ48 kHz。movie モードの storyboard は実ファイルを復号して `qc/movie/` に一覧を作る。audit は時間、字幕、録音との対応、黒画面、フリーズ、長い無音、ラウドネスとトゥルーピークを確認する。音声のずれは波形の強弱を10ミリ秒刻みで比較した推定値。誤読や発言のニュアンスは `readings.tsv`、再生、元の記録で別途確認する。
 4. 音声設定は [voice.ts](../../scripts/studio/film/voice.ts) の voices を変更。Engine を替える場合は SpeechEngine を実装し、版名を変更して48 kHz・16 bit・モノラル PCM WAV を返す。利用条件とクレジットも更新する。音量や BGM 素材だけを同じ時刻のまま変えるなら `npm run studio:film -- island01 mix` が使える。映像キャッシュがない場合は render を使う。
 5. thumbnail は cover.json がなければ3案を `covers/` に出力する。選んだ JSON を同じ収録の cover.json として保存して再実行すると `thumbnail.jpg` ができる。
-6. 自作の `titles.txt`、`description.txt`、`production.json`（収録の方式と検証の記録）を収録フォルダーに置く。Python 3 で `npm run studio:pack -- island01` を実行し、`.studio/delivery/island01/` に公開候補だけの ZIP と非公開の制作資料 ZIP を分けて作る。どちらもチェックサムを含む。投稿や公開の操作はしない。
+6. 自作の `titles.txt`、`description.txt`、`production.json`（収録の方式と検証の記録）を収録フォルダーに置く。概要欄に最新の `chapters.txt` と `credits.txt` の内容を反映する。任意で `qc/first-review.md`、`qc/final-review.md` を添付できる。Python 3 で `npm run studio:pack -- island01` を実行すると、手元の `index.html` と、`.studio/delivery/island01/` の ZIP ができる。投稿や公開の操作はしない。
+
+| ZIP | 内容 |
+| --- | --- |
+| `youtube.zip` | 本編、サムネイル、字幕、タイトル、概要欄、クレジット、章の7ファイル |
+| `production-private.zip` | 上記と、収録ログ、個別取材、リプレイ全視点、編集台本、音声・絵・フォント、手順と検証資料。秘密の手札・非公開コメントも含む |
+
+どちらにも `SHA256SUMS.txt` が入る。制作資料に含む合成済みセリフは本編に使用した部分のみ。エンジン、復旧鍵、暗号化された卓、他の対戦、音源プロジェクトの内部データは含めない。`python3 -B scripts/studio/pack_test.py` で対象の切り分け・ハッシュ・HTMLのエスケープ・古い検査結果の検出を確認できる。
 
 ### 再利用の範囲
 

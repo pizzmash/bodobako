@@ -1,0 +1,101 @@
+"""Python 標準機能だけで収録用 ZIP とローカル再生ページの境界を検査する。"""
+import hashlib
+import json
+import os
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+from pack import main
+
+
+class PackTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(temp.name)
+        self.root = Path(".studio/mock")
+        self.output = Path(".studio/delivery/mock")
+        self.root.mkdir(parents=True)
+        for name in ["titles.txt", "credits.txt", "description.txt", "chapters.txt", "thumbnail.jpg",
+                     "edit.json", "cover.json", "review.html", "production.json", "qc/labels.json",
+                     "film/movie.mp4", "film/mix.wav", "film/mix.mp3", "film/chapters.ffmeta",
+                     "film/subtitles.srt", "film/readings.tsv", "replay/editor.html", "replay/spectator.html",
+                     "replay/replay.json", "replay/verification.json", "replay/stats.json", "table.bin",
+                     "replay/A.html", "replay/SPICA.html", ".env"]:
+            path = self.root / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(name)
+        (self.root / "titles.txt").write_text("見出し & <script>test</script>\n第二候補\n")
+        (self.root / "record.json").write_text(json.dumps({
+            "cast": {"A": {"name": "<A>"}, "SPICA": {"name": "スピカ", "profile": "private-role"}}}))
+        (self.root / "qc/report.json").write_text('{"summary":{"frames":661,"shots":2}}')
+        self.timeline = self.root / "film/timeline.json"
+        self.timeline.write_text(json.dumps([
+            {"start": 0, "frames": 332, "scene": "title", "audio": "", "music": "none"},
+            {"start": 332, "frames": 329, "scene": "duet", "audio": "", "chapter": "A < B",
+             "second": {"audio": ".studio/voice/" + "a" * 32 + ".wav"}}]))
+        for person in ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"]:
+            for ext in ["png", "txt"]:
+                path = Path(".studio/art") / (person + "." + ext)
+                path.parent.mkdir(exist_ok=True)
+                path.write_text(person)
+        for f in ["BarlowCondensed-ExtraBold.ttf", "DelaGothicOne-Regular.ttf", "ZenKakuGothicNew-Black.ttf",
+                  "ZenKakuGothicNew-Bold.ttf", "barlowcondensed-OFL.txt", "delagothicone-OFL.txt",
+                  "zenkakugothicnew-OFL.txt", "other.ttf"]:
+            path = Path(".studio/fonts") / f
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(f)
+        for f in [".studio/sound/prompts.txt", ".studio/sound/unrelated.wav", ".studio/voice/" + "a" * 32 + ".wav",
+                  "docs/studio/README.md", "docs/studio/credits.md", "docs/studio/design.md", "docs/studio/progress.md"]:
+            path = Path(f)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f)
+
+    def test_scope_and_links(self):
+        main("mock")
+        with zipfile.ZipFile(self.output / "youtube.zip") as public:
+            self.assertEqual(set(public.namelist()), {"movie.mp4", "thumbnail.jpg", "subtitles.srt", "credits.txt",
+                                                     "description.txt", "chapters.txt", "titles.txt", "SHA256SUMS.txt"})
+        with zipfile.ZipFile(self.output / "production-private.zip") as private:
+            entries = private.namelist()
+            self.assertFalse(any(file.endswith((".env", "table.bin", "other.ttf", "unrelated.wav")) for file in entries))
+            self.assertIn(".studio/voice/" + "a" * 32 + ".wav", entries)
+            self.assertIn(".studio/mock/replay/A.html", entries)
+            start = private.read("START.html").decode()
+            self.assertIn('<base href=".studio/mock/">', start)
+            local = private.read(".studio/mock/index.html").decode()
+            self.assertNotIn("<base ", local)
+            self.assertIn('data-start="11.066667"', local)
+            self.assertIn("00:11", local)
+            self.assertIn("A &lt; B", local)
+            self.assertIn("見出し &amp; &lt;script&gt;", local)
+            self.assertIn("&lt;A&gt;", local)
+            self.assertNotIn("private-role", local)
+            self.assertNotIn("第二候補", local)
+            rows = private.read("SHA256SUMS.txt").decode().splitlines()
+            self.assertEqual(len(rows), len(entries) - 1)
+            for row in rows:
+                checksum, file = row.split("  ")
+                self.assertEqual(hashlib.sha256(private.read(file)).hexdigest(), checksum)
+
+    def test_refuse_unchecked_cut_and_paths(self):
+        with self.assertRaises(ValueError):
+            main("../mock")
+        data = json.loads(self.timeline.read_text())
+        data[1]["frames"] -= 1
+        self.timeline.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "studio:audit"):
+            main("mock")
+        data[1]["frames"] += 1
+        data[1]["second"]["audio"] = "../table.bin"
+        self.timeline.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "音声キャッシュ"):
+            main("mock")
+        self.assertFalse((self.output / "youtube.zip").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
