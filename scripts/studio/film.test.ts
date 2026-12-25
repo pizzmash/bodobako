@@ -16,7 +16,7 @@ import { alignment, checkChapters, checkTimeline } from "./film/inspect.js";
 import { effectTimes } from "./film/mix.js";
 import { drawing, playedCard } from "./film/props.js";
 import { visualKey } from "./film/render.js";
-import { actor, captionLines, colorTable, display, pieces, sourceText, subtitleLines, trustChange, type Shot } from "./film/script.js";
+import { actor, captionLines, colorTable, display, fps, muzzleTime, pieces, sourceText, subtitleLines, trustChange, type Shot } from "./film/script.js";
 import { Paint } from "./film/paint.js";
 import { piece } from "./film/piece.js";
 import { readingFor, recipe, srt, timeline, voices, waveform } from "./film/voice.js";
@@ -149,7 +149,7 @@ test("脱落者の札を通し番号で追い、手札キーが変わったあ�
   assert.equal(Math.round((sound+.061)*1000),840);
 });
 
-test("同じ巡の発砲で保留になった弾の譲渡と、実際に消費した弾の来歴を区別する", () => {
+test("同じ巡の発砲で保留になった弾の譲渡と、実際に消費した弾の来歴を区別する", async () => {
   const r = buildReplay(colorFixture());
   const rng = runtime(r.draw);
   r.timeline.length = 2;
@@ -169,6 +169,11 @@ test("同じ巡の発砲で保留になった弾の譲渡と、実際に消費�
   r.timeline.push({ stage:"play", turn:4, position:2, id:victim, reply, messages:[], trust:{} });
   const shot = act(first,4,"use 61 shoot "+victim);
   act(victim,5,"takeHit");
+  const firing: Shot = {event:shot,scene:"shoot",text:"",effect:"report"};
+  const [clip] = await timeline(r,[firing],{version:"no-voice",synthesize(){throw Error("音声不要")}});
+  const onset = effectTimes(r,firing)[0]+.225;
+  assert.equal(Math.round(onset*fps),Math.round(muzzleTime*fps));
+  assert.equal(clip.lead-Math.round(onset*fps),9);
   assert.deepEqual(attemptedReturn(r,shot),{from:victim,to:first,turn:4});
   assert.deepEqual(bulletHistory(r,shot-1),[]);
   assert.deepEqual(bulletHistory(r,shot),[{event:shot,route:[donor,first],obtained:0,target:victim,result:"判定前"}]);

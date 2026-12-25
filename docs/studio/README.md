@@ -125,7 +125,7 @@ python3 -m zipfile -e "$archive" "$temp" &&
 - `ledger` は終局後の共有への追加量。label が「行動回数」なら行動別と使用札の回数。`history` は focus で指定した本人が申告した信頼度の変化。`stats` の items は時計回りの席順に対応する。数値を入力する場合は stats.json と照合する。
 - `history` の `change` に、注目する変更の event、相手の ID を target、きっかけを label として指定できる。前後の値を記録から取り出しグラフ上にも印を付ける。本人が変更する前の数値がない場合、または現在の場面より後の申告の場合はエラーになる。
 - `polls` は終局後に開票履歴を5回分ずつ並べる。6回目以降を表示するには次のカットで `"page":1` と指定する。items に投票者の ID を並べると、その行を強調できる。
-- `chapter` は MP4 の章と概要欄用の時刻。`music` は次に指定するまで引き継ぎ、surf で波音、none で背景音なし。`effect` は通常カットの冒頭で1回。「一斉開票」の vote は1票ごとに、roll の wood と splash は玉の着地ごとに鳴る。別の効果音に差し替える場合は [mix.ts](../../scripts/studio/film/mix.ts) で素材ごとの音の立ち上がりも調整する。`pause` は声の後の秒数、`hold` はカット全体の最短秒数。`transition` は章替わりのワイプ。章の時刻は [YouTube の条件](https://support.google.com/youtube/answer/9884579?hl=ja) に合わせて確認する。
+- `chapter` は MP4 の章と概要欄用の時刻。`music` は次に指定するまで引き継ぎ、surf で波音、none で背景音なし。`effect` は通常カットの冒頭で1回。「一斉開票」の vote は1票ごとに、roll の wood と splash は玉の着地ごとに鳴る。射撃が確定した shoot では report で発射音を鳴らし、0.3秒後に解説を始める。別の効果音に差し替える場合は [mix.ts](../../scripts/studio/film/mix.ts) で素材ごとの音の立ち上がりも調整する。`pause` は声の後の秒数、`hold` はカット全体の最短秒数。`transition` は章替わりのワイプ。章の時刻は [YouTube の条件](https://support.google.com/youtube/answer/9884579?hl=ja) に合わせて確認する。
 
 ### 色駒の編集
 
