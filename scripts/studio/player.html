@@ -16,6 +16,7 @@ button,input,select{accent-color:#ffba53;cursor:pointer;background:#18515a;color
 <div class="bar"><h1 id="title">記録を展開中…</h1><small id="counter"></small></div>
 <div class="bar"><button id="back">← 前へ</button><select id="days" aria-label="日付に移動"></select><button id="play">再生</button><button id="next">次へ →</button></div>
 <input aria-label="イベント番号" id="time" type="range" min="0" value="0">
+<label id="editorJump" hidden>編集用イベント # <input type="number" id="source" aria-label="編集用イベント番号" min="0" value="0" style="width:6em"></label>
 <div id="resources"></div>
 <main><section><h2>漂流者と装備</h2><div id="seats"></div><h2>手札と確認情報</h2><div id="hand"></div></section>
 <section><div id="scene"></div><h2 id="trustTitle">信頼度</h2><div id="trust"></div><details><summary>この時点のデータ</summary><pre id="raw"></pre></details></section></main>
@@ -35,10 +36,13 @@ rows.forEach((e,i)=>{const d=e.view.board.day;if(!first.has(d))first.set(d,i)});
 for(const [d,i] of first) days.add(new Option(d+'日目',i));
 const phases={dawn:'朝',act:'行動',rest:'手番の確認',camp:'配給前',discuss:'不足の相談',individual:'個別確保',confirm:'生存確認',vote:'秘密投票',crystal:'後出し投票',tie:'同票の裁定',rescue:'救済',dusk:'出航判定',finished:'終了'};
 time.max=rows.length-1;
+$('editorJump').hidden=!all;
+$('source').max=time.max;
 let idx=0, timer;
 const fmt=o=>JSON.stringify(o,null,2);
 function show(i){
- idx=Math.max(0,Math.min(rows.length-1,+i)); time.value=idx;
+ idx=Math.max(0,Math.min(rows.length-1,Math.trunc(+i)||0)); time.value=idx;
+ $('source').value=idx;
  const e=rows[idx],who=lens.value,omn=who==='*',mine=omn||who===e.who;
  const v=all?e.perspectives[omn?'':who]:e.view,b=v.board;
  const weather=b.phase==='dawn'?'天候待ち':(['晴天','小雨','雨','大雨'][b.skies.at(-1)]||'嵐');
@@ -76,7 +80,10 @@ $('back').onclick=()=>show(idx-1);$('next').onclick=()=>show(idx+1);
 $('play').onclick=()=>{if(timer)return stop();if(idx===rows.length-1)show(0);$('play').textContent='一時停止';timer=setInterval(()=>show(idx+1),2100)};
 time.oninput=()=>show(time.value);lens.onchange=()=>show(idx);days.onchange=()=>show(days.value);
 document.onkeydown=e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowRight')show(idx+1);else if(e.key==='ArrowLeft')show(idx-1)};
-show(0);
+$('source').onchange=()=>{stop();show($('source').value)};
+const jump=()=>{stop();show(all?location.hash.match(/^#event=(\d+)$/)?.[1]??0:0)};
+window.addEventListener('hashchange',jump);
+jump();
 }
 init().catch(e=>{$('title').textContent='展開に失敗しました。新しいChromeで開いてください。';console.error(e)});
 </script>

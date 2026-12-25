@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { basename, resolve } from "node:path";
 import { clearAllCache, loadImage } from "@napi-rs/canvas";
 import { captureBoards } from "./board.js";
+import { writeDesk } from "./review.js";
 import { digest } from "../match.js";
 import { type Replay } from "../replay.js";
 import { Director } from "./director.js";
@@ -50,6 +51,7 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   save("timeline.json", JSON.stringify(clips, null, 2));
   save("subtitles.srt", srt(clips));
   save("readings.tsv", readings(clips));
+  writeDesk(replay, clips, resolve(folder, ".."));
   console.log(clips.length + "カット・" + frames + "フレーム・" + (frames / fps).toFixed(3) + "秒");
   const wav = resolve(folder, "mix.wav");
   mix(clips, wav);

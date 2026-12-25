@@ -47,9 +47,9 @@ test("オフライン再生で、視点・日付・前後移動・スマホ幅�
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   page.setDefaultTimeout(3500);
-  await page.goto(pathToFileURL(join(path, "editor.html")).href);
+  await page.goto(pathToFileURL(join(path, "editor.html")).href + "#event=" + event);
   await page.waitForFunction(() => document.querySelectorAll("#lens option").length === 7);
-  await page.locator("#time").fill(String(event));
+  assert.equal(await page.locator("#source").inputValue(), String(event));
   assert.match(await page.innerText("#scene"), /実は斧がある/);
   await page.selectOption("#lens", "A");
   assert(!((await page.innerText("body")).includes("実は斧がある")));
