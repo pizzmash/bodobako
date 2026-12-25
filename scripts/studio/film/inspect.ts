@@ -6,6 +6,14 @@ import { chapters } from "./metadata.js";
 import { actor, fps, sourceText, type Clip } from "./script.js";
 import { rate, samplesPerFrame as spf, srt, waveform } from "./voice.js";
 
+// Paint.text は上下中央が基準。カードを回したり拡大したりした後の画面座標に戻す。
+export function labelBounds(m: Record<"a"|"b"|"c"|"d"|"e"|"f",number>, x: number, y: number, width: number, size: number) {
+  const cx=m.a*(x+width/2)+m.c*y+m.e, cy=m.b*(x+width/2)+m.d*y+m.f;
+  const dx=(Math.abs(m.a)*width+Math.abs(m.c)*size)/2, dy=(Math.abs(m.b)*width+Math.abs(m.d)*size)/2;
+  const px=size*Math.min(Math.hypot(m.a,m.b),Math.hypot(m.c,m.d));
+  return {left:cx-dx,right:cx+dx,top:cy-dy,bottom:cy+dy,px};
+}
+
 const block = rate / 100; // 10ms
 function envelope(input: Int16Array) {
   const out = new Float32Array(Math.ceil(input.length / block));

@@ -4,9 +4,9 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { buildReplay, readRecord } from "../replay.js";
 import { captureBoards } from "./board.js";
 import { Director } from "./director.js";
-import { checkTimeline } from "./inspect.js";
+import { checkTimeline, labelBounds } from "./inspect.js";
 import { loadAssets, type Paint, W, H } from "./paint.js";
-import { colorTable, type Clip } from "./script.js";
+import { colorTable, fps, type Clip } from "./script.js";
 
 // 静止画で文字の大きさと位置を点検。締め切りやフェードの影響を避け、発話中を選ぶ。
 class Proof extends Director {
@@ -16,10 +16,11 @@ class Proof extends Director {
     const px = super.text(...args);
     const width = this.g.measureText(String(value)).width;
     const left = x - (align === "right" ? width : align === "left" ? 0 : width / 2);
-    const caption = y >= 865 && (!colorTable(this.replay.ids) || x > 280);
-    if (String(value).trim() && (px < (caption ? 57 : font === "Digits" ? 24 : 26) ||
-        left < 8 || left + width > W - 8 || y - px / 2 < 0 || y + px / 2 >= H))
-      this.small.push(`${px}px ${value}`);
+    const box = labelBounds(this.g.getTransform(),left,y,width,px);
+    const caption = (box.top+box.bottom)/2 >= 865 && (!colorTable(this.replay.ids) || box.left > 280);
+    if (String(value).trim() && (box.px < (caption ? 57 : font === "Digits" ? 24 : 26) ||
+        box.left < 8 || box.right > W - 8 || box.top < 0 || box.bottom >= H))
+      this.small.push(`${Math.floor(box.px)}px ${value}`);
     return px;
   }
 }
@@ -54,6 +55,15 @@ async function main() {
   const review = [];
   for (const [i, shot] of shots.entries()) {
     if (i % page === 0) { g.fillStyle = "black"; g.fillRect(0, 0, sheet.width, sheet.height); }
+    // 一覧の代表画像に写らない札名も、解説の切り替えごとに検査する。
+    const times = shot.highlights?.map(mark=>mark.at+.05) ?? [];
+    if (shot.flipAt !== undefined) times.push(shot.flipAt-.24,shot.flipAt+.24);
+    for (const time of times) {
+      d.small=[];
+      const frame = Math.round(time*fps);
+      d.frame(shot,frame);
+      if (d.small.length) review.push({index:i, event:shot.event, scene:shot.scene, frame, labels:d.small});
+    }
     d.small = [];
     const frame = d.frame(shot, moments[i] - shot.start);
     if (d.small.length) review.push({ index: i, event: shot.event, scene: shot.scene, labels: d.small });

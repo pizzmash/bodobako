@@ -13,7 +13,7 @@ import { contestCover, proofs } from "./film/contest/cover.js";
 import { buildReplay } from "./replay.js";
 import { game, parseAction, runtime } from "./game.js";
 import { traces } from "./film/charts.js";
-import { alignment, checkChapters, checkTimeline } from "./film/inspect.js";
+import { alignment, checkChapters, checkTimeline, labelBounds } from "./film/inspect.js";
 import { effectTimes } from "./film/mix.js";
 import { drawing, playedCard } from "./film/props.js";
 import { visualKey } from "./film/render.js";
@@ -21,6 +21,17 @@ import { actor, captionLines, colorTable, display, fps, muzzleTime, pieces, sour
 import { Paint } from "./film/paint.js";
 import { piece } from "./film/piece.js";
 import { readingFor, recipe, srt, timeline, voices, waveform } from "./film/voice.js";
+
+test("札の中心を原点にして描く文字も、画面上の位置と大きさで検査する",()=>{
+  const g=new Paint().g;
+  g.translate(960,445);
+  g.scale(.5,1);
+  assert.deepEqual(labelBounds(g.getTransform(),-70,0,140,140),{
+    left:925,right:995,top:375,bottom:515,px:70,
+  });
+  g.translate(2000,0);
+  assert(labelBounds(g.getTransform(),-70,0,140,140).right>1920);
+});
 
 test("色駒は前作の原画なしで描画でき、5声とナレーションを区別する", () => {
   assert(colorTable([...pieces].reverse()));
