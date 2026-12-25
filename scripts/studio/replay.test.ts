@@ -1,4 +1,5 @@
 import { summarize } from "./stats.js";
+import { checkPackets } from "./coverage.js";
 import { strict as assert } from "node:assert";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -83,4 +84,15 @@ test("票を開票時に一度だけ集計し、操作ごとの共有在庫へ�
   assert.equal(result.totals.A.waterAdded, 3);
   assert.equal(result.totals.D.waterAdded, 6);
   assert.equal(result.trust[0].level, 70);
+});
+
+test("収録全員の回答直前の画面を復元し、開示時点と各席の再検査数を照合", () => {
+  const source = finishedFixture(true);
+  const audit = checkPackets(source);
+  assert.equal(audit.turnsChecked, source.rounds.flatMap(r => r.replies).length);
+  assert.equal(audit.firstRevealTurn, audit.interviewTurn + 1);
+  assert(Object.values(audit.counts).every(p => p.revealed === 1 && p.interview === 6 && p.voteViews > 0));
+  assert.equal(audit.counts.D.privateLines, 1);
+  assert.equal(audit.finalState, source.rounds.at(-1)!.digest);
+  assert(!JSON.stringify(audit).includes(source.draw.seed));
 });
