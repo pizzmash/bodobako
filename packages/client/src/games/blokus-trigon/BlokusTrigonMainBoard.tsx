@@ -116,7 +116,6 @@ export const BlokusTrigonMainBoard = React.memo(function BlokusTrigonMainBoard({
       viewBox={`0 0 ${BOARD_SVG_WIDTH} ${BOARD_SVG_HEIGHT}`}
       className="select-none"
       style={{
-        maxWidth: BOARD_SVG_WIDTH,
         cursor:
           isMyTurn && selectedPieceId !== null ? "pointer" : "default",
       }}

@@ -8,13 +8,11 @@
 
 import type { BlokusTrigonMove, BlokusTrigonState } from "@bodobako/shared";
 import {
-  GRID_COLS,
-  GRID_ROWS,
   TRIGON_PIECES,
   trigonGetCurrentPlayerId,
   trigonGetValidPlacements,
 } from "@bodobako/shared";
-import { useCallback, useMemo, useState } from "react";
+import { usePlacement } from "../../blokus/hooks/usePlacement";
 
 // ---------------------------------------------------------------------------
 // 二面体群 D6 の演算ユーティリティ
@@ -59,148 +57,20 @@ function d6Flip(ti: number): number {
 // ---------------------------------------------------------------------------
 
 interface Params {
-  state: BlokusTrigonState | null;
-  playerId: string | null;
+  state: BlokusTrigonState;
+  playerId: string;
+  compact: boolean;
   sendMove: (move: BlokusTrigonMove) => void;
 }
 
-export interface BlokusTrigonInteraction {
-  selectedPieceId: number | null;
-  variantIndex: number;
-  hoverCell: { row: number; col: number } | null;
-  isMyTurn: boolean;
-  validCenterSet: Set<string>;
-  ghostCells: Set<string>;
-  isGhostValid: boolean;
-  handleSelectPiece: (pieceId: number) => void;
-  handleRotate: () => void;
-  handleFlip: () => void;
-  handleBoardClick: (row: number, col: number) => void;
-  handleBoardLeave: () => void;
-  handleCellHover: (r: number, c: number) => void;
-}
-
-export function useBlokusTrigonInteraction({
-  state,
-  playerId,
-  sendMove,
-}: Params): BlokusTrigonInteraction {
-  const [selectedPieceId, setSelectedPieceId] = useState<number | null>(null);
-  const [transformIdx, setTransformIdx] = useState(0);
-  const [hoverCell, setHoverCell] = useState<{
-    row: number;
-    col: number;
-  } | null>(null);
-
-  // transformIndex → variantIndex
-  const variantIndex = useMemo(() => {
-    if (selectedPieceId === null) return 0;
-    return TRIGON_PIECES[selectedPieceId].transformToVariant[transformIdx];
-  }, [selectedPieceId, transformIdx]);
-
-  const isMyTurn = useMemo(() => {
-    if (!state || !playerId) return false;
-    return trigonGetCurrentPlayerId(state) === playerId;
-  }, [state, playerId]);
-
-  const validPlacements = useMemo(() => {
-    if (!isMyTurn || selectedPieceId === null || !state) return [];
-    return trigonGetValidPlacements(
-      state,
-      state.currentColorIndex,
-      selectedPieceId,
-    );
-  }, [state, isMyTurn, selectedPieceId]);
-
-  const validCenterSet = useMemo(() => {
-    const s = new Set<string>();
-    for (const p of validPlacements) {
-      if (p.variantIndex === variantIndex) {
-        s.add(`${p.row},${p.col}`);
-      }
-    }
-    return s;
-  }, [validPlacements, variantIndex]);
-
-  const ghostCells = useMemo(() => {
-    if (!hoverCell || selectedPieceId === null) return new Set<string>();
-    const variant = TRIGON_PIECES[selectedPieceId].variants[variantIndex];
-    // baseParity が一致しないセルではゴーストを表示しない
-    if (variant.baseParity !== (hoverCell.row + hoverCell.col) % 2)
-      return new Set<string>();
-    const s = new Set<string>();
-    for (const [dr, dc] of variant.cells) {
-      const r = hoverCell.row + dr;
-      const c = hoverCell.col + dc;
-      if (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS) {
-        s.add(`${r},${c}`);
-      }
-    }
-    return s;
-  }, [hoverCell, selectedPieceId, variantIndex]);
-
-  const isGhostValid =
-    hoverCell !== null &&
-    selectedPieceId !== null &&
-    validCenterSet.has(`${hoverCell.row},${hoverCell.col}`);
-
-  const handleSelectPiece = useCallback(
-    (pieceId: number) => {
-      if (pieceId === selectedPieceId) {
-        setSelectedPieceId(null);
-      } else {
-        setSelectedPieceId(pieceId);
-        setTransformIdx(0);
-      }
-    },
-    [selectedPieceId],
-  );
-
-  // 60° CW rotation via D6 group arithmetic
-  const handleRotate = useCallback(() => {
-    if (selectedPieceId === null) return;
-    setTransformIdx(d6Rotate);
-  }, [selectedPieceId]);
-
-  // Horizontal flip via D6 group arithmetic
-  const handleFlip = useCallback(() => {
-    if (selectedPieceId === null) return;
-    setTransformIdx(d6Flip);
-  }, [selectedPieceId]);
-
-  const handleBoardClick = useCallback(
-    (row: number, col: number) => {
-      if (!isMyTurn || selectedPieceId === null) return;
-      if (!validCenterSet.has(`${row},${col}`)) return;
-      sendMove({ pieceId: selectedPieceId, variantIndex, row, col });
-      setSelectedPieceId(null);
-      setHoverCell(null);
-      setTransformIdx(0);
-    },
-    [isMyTurn, selectedPieceId, variantIndex, validCenterSet, sendMove],
-  );
-
-  const handleBoardLeave = useCallback(() => {
-    setHoverCell(null);
-  }, []);
-
-  const handleCellHover = useCallback((r: number, c: number) => {
-    setHoverCell({ row: r, col: c });
-  }, []);
-
-  return {
-    selectedPieceId,
-    variantIndex,
-    hoverCell,
-    isMyTurn,
-    validCenterSet,
-    ghostCells,
-    isGhostValid,
-    handleSelectPiece,
-    handleRotate,
-    handleFlip,
-    handleBoardClick,
-    handleBoardLeave,
-    handleCellHover,
-  };
+export function useBlokusTrigonInteraction({ state, playerId, compact, sendMove }: Params) {
+  return usePlacement({
+    state, compact, sendMove,
+    isMyTurn: !state.finished && trigonGetCurrentPlayerId(state) === playerId,
+    pieces: TRIGON_PIECES,
+    getPlacements: trigonGetValidPlacements,
+    // 対称な形では同じ向きを表す変換のうち最初のものを使う。
+    rotate: ({ transformToVariant: map }, i) => map[d6Rotate(map.indexOf(i))],
+    flip: ({ transformToVariant: map }, i) => map[d6Flip(map.indexOf(i))],
+  });
 }

@@ -10,7 +10,7 @@
  *   y (▼) = BOARD_MARGIN + row * TRI_HEIGHT
  */
 
-import { isUpTriangle, isValidCell } from "@bodobako/shared";
+import { GRID_ROWS, isUpTriangle, isValidCell } from "@bodobako/shared";
 import { BOARD_MARGIN, TRI_HEIGHT, TRI_SIDE } from "./constants";
 
 /** 三角セルの中心 (cx, cy) を計算する */
@@ -72,35 +72,15 @@ export function miniTriPoints(dr: number, dc: number, triSide: number, baseParit
   }
 }
 
-/**
- * SVG座標 (svgX, svgY) から最も近い有効な盤面セル (row, col) を返す。
- * 見つからない場合は null を返す。
- */
+/** 半辺幅の列だけでは所属が決まらないため、斜辺の左右を見て三角形を決める。 */
 export function svgToCell(svgX: number, svgY: number): { row: number; col: number } | null {
-  // 大まかな row 推定
-  const rawRow = (svgY - BOARD_MARGIN) / TRI_HEIGHT;
-  const row = Math.floor(rawRow);
+  const y = (svgY - BOARD_MARGIN) / TRI_HEIGHT;
+  const row = Math.floor(y);
+  if (row < 0 || row >= GRID_ROWS) return null;
 
-  if (row < 0 || row >= 18) return null;
-
-  // col の推定（三角タイルは TRI_SIDE/2 ずつ）
-  const rawCol = (svgX - BOARD_MARGIN) / (TRI_SIDE / 2);
-  const col = Math.floor(rawCol);
-
-  if (col < 0 || col >= 35) return null;
-
-  // 有効セルか確認
-  if (!isValidCell(row, col)) {
-    // 近隣セルを試す
-    for (const [dr, dc] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-      const nr = row + dr;
-      const nc = col + dc;
-      if (isValidCell(nr, nc)) {
-        return { row: nr, col: nc };
-      }
-    }
-    return null;
-  }
-
-  return { row, col };
+  const x = (svgX - BOARD_MARGIN) / (TRI_SIDE / 2);
+  const column = Math.floor(x);
+  const diagonal = isUpTriangle(row, column) ? 1 - (y - row) : y - row;
+  const col = x - column < diagonal ? column - 1 : column;
+  return isValidCell(row, col) ? { row, col } : null;
 }

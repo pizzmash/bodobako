@@ -1,55 +1,21 @@
+import type { BlokusState, BlokusTrigonState, RoomInfo } from "@bodobako/shared";
+import { getCurrentPlayerId, trigonGetCurrentPlayerId } from "@bodobako/shared";
 import { useMemo } from "react";
-import type { BlokusState, RoomInfo } from "@bodobako/shared";
-import { getCurrentPlayerId } from "@bodobako/shared";
-import { BLOKUS_COLORS } from "../constants";
 
-interface UseBlokusDerivedStateOptions {
-  state: BlokusState;
+interface Options {
+  state: BlokusState | BlokusTrigonState;
   playerId: string;
   room: RoomInfo;
-  isMyTurn: boolean;
 }
 
-interface BlokusDerivedState {
-  myColorIndices: (0 | 1 | 2 | 3)[];
-  turnMessage: string | null;
-  turnColor: string;
-}
-
-/**
- * ブロックスのUIで必要な派生値をまとめて計算する。
- * myColorIndices / turnMessage / turnColor
- */
-export function useBlokusDerivedState({
-  state,
-  playerId,
-  room,
-  isMyTurn,
-}: UseBlokusDerivedStateOptions): BlokusDerivedState {
-  const myPlayerIndex = state.playerIds.indexOf(playerId);
-  const currentColorIndex = state.currentColorIndex;
-
+/** 3人戦の共用色は全員が確認できる。実際の担当者は shared の手番判定を参照。 */
+export function useBlokusDerivedState({ state, playerId, room }: Options) {
+  const myIndex = state.playerIds.indexOf(playerId);
   const myColorIndices = useMemo(
-    () =>
-      ([0, 1, 2, 3] as const).filter((c) => {
-        if (state.colorOwner[c] === myPlayerIndex) return true;
-        // 3人戦フリーカラー
-        if (state.colorOwner[c] === -1) return true;
-        return false;
-      }),
-    [state, myPlayerIndex],
+    () => state.colorOwner.flatMap((owner, index) => owner === myIndex || owner === -1 ? [index] : []),
+    [state.colorOwner, myIndex],
   );
-
-  const turnPlayerId = getCurrentPlayerId(state);
-  const turnPlayerName = room.players.find((p) => p.id === turnPlayerId)?.name ?? "相手";
-
-  const turnMessage = state.finished
-    ? null
-    : isMyTurn
-      ? `あなたの番です（${BLOKUS_COLORS[currentColorIndex].label}）`
-      : `${turnPlayerName} の番です`;
-
-  const turnColor = BLOKUS_COLORS[currentColorIndex].fill;
-
-  return { myColorIndices, turnMessage, turnColor };
+  const turnId = "numColors" in state ? trigonGetCurrentPlayerId(state) : getCurrentPlayerId(state);
+  const turnPlayerName = room.players.find(p => p.id === turnId)?.name ?? "相手";
+  return { myColorIndices, turnPlayerName };
 }

@@ -1,4 +1,6 @@
 /* @layer components とメディアクエリの適用順を維持する。 */
 @import './styles/global.css';
+@import './games/blokus/board.css';
+@import './games/blokus-trigon/board.css';
 @import './games/coyote/styles.css';
 @import './games/bluffit/styles.css';

@@ -8,7 +8,7 @@
 
 import type { BlokusMove, BlokusState, PieceDefinition } from "@bodobako/shared";
 import { PIECES, getCurrentPlayerId, getValidPlacements } from "@bodobako/shared";
-import { useCallback, useMemo, useState } from "react";
+import { usePlacement } from "./usePlacement";
 
 // ---------------------------------------------------------------------------
 // バリアント変換ユーティリティ
@@ -72,153 +72,19 @@ function findVariantByTransform(
 // ---------------------------------------------------------------------------
 
 interface UseBlokusInteractionParams {
-  state: BlokusState | null;
-  playerId: string | null;
+  state: BlokusState;
+  playerId: string;
+  compact: boolean;
   sendMove: (move: BlokusMove) => void;
 }
 
-export interface BlokusInteraction {
-  selectedPieceId: number | null;
-  variantIndex: number;
-  hoverCell: { row: number; col: number } | null;
-  setHoverCell: (cell: { row: number; col: number } | null) => void;
-  isMyTurn: boolean;
-  validPlacements: { variantIndex: number; row: number; col: number }[];
-  /** 現在バリアントでセンターを置ける "row,col" の Set */
-  validCenterSet: Set<string>;
-  /** ホバー中のゴーストセル "row,col" の Set */
-  ghostCells: Set<string>;
-  /** ゴースト配置が有効かどうか */
-  isGhostValid: boolean;
-  handleSelectPiece: (pieceId: number) => void;
-  handleRotate: () => void;
-  handleFlip: () => void;
-  handleBoardClick: (row: number, col: number) => void;
-  handleBoardLeave: () => void;
-  handleCellHover: (r: number, c: number) => void;
-}
-
-export function useBlokusInteraction({
-  state,
-  playerId,
-  sendMove,
-}: UseBlokusInteractionParams): BlokusInteraction {
-  const [selectedPieceId, setSelectedPieceId] = useState<number | null>(null);
-  const [variantIndex, setVariantIndex] = useState(0);
-  const [hoverCell, setHoverCell] = useState<{ row: number; col: number } | null>(null);
-
-  // 自分の手番かどうか
-  const isMyTurn = useMemo(() => {
-    if (!state || !playerId) return false;
-    return getCurrentPlayerId(state) === playerId;
-  }, [state, playerId]);
-
-  // 選択ピースの全有効配置（重い処理・state/selectedPieceId 変更時のみ再計算）
-  const validPlacements = useMemo(() => {
-    if (!isMyTurn || selectedPieceId === null || !state) return [];
-    return getValidPlacements(state, state.currentColorIndex, selectedPieceId);
-  }, [state, isMyTurn, selectedPieceId]);
-
-  // 現在バリアントのセンター配置可能セル Set
-  const validCenterSet = useMemo(() => {
-    const s = new Set<string>();
-    for (const p of validPlacements) {
-      if (p.variantIndex === variantIndex) {
-        s.add(`${p.row},${p.col}`);
-      }
-    }
-    return s;
-  }, [validPlacements, variantIndex]);
-
-  // ホバー中のゴーストセル
-  const ghostCells = useMemo(() => {
-    if (!hoverCell || selectedPieceId === null) return new Set<string>();
-    const variant = PIECES[selectedPieceId].variants[variantIndex];
-    const s = new Set<string>();
-    for (const [dr, dc] of variant.cells) {
-      const r = hoverCell.row + dr;
-      const c = hoverCell.col + dc;
-      if (r >= 0 && r < 20 && c >= 0 && c < 20) {
-        s.add(`${r},${c}`);
-      }
-    }
-    return s;
-  }, [hoverCell, selectedPieceId, variantIndex]);
-
-  const isGhostValid =
-    hoverCell !== null &&
-    selectedPieceId !== null &&
-    validCenterSet.has(`${hoverCell.row},${hoverCell.col}`);
-
-  // ピース選択トグル
-  const handleSelectPiece = useCallback(
-    (pieceId: number) => {
-      if (pieceId === selectedPieceId) {
-        setSelectedPieceId(null);
-      } else {
-        setSelectedPieceId(pieceId);
-        setVariantIndex(0);
-      }
-    },
-    [selectedPieceId],
-  );
-
-  // 90°時計回り回転: [dr, dc] → [dc, -dr]
-  const handleRotate = useCallback(() => {
-    if (selectedPieceId === null) return;
-    const piece = PIECES[selectedPieceId];
-    const newIdx = findVariantByTransform(piece, variantIndex, (cells) =>
-      cells.map(([dr, dc]) => [dc, -dr] as [number, number]),
-    );
-    setVariantIndex(newIdx);
-  }, [selectedPieceId, variantIndex]);
-
-  // 水平反転: [dr, dc] → [dr, -dc]
-  const handleFlip = useCallback(() => {
-    if (selectedPieceId === null) return;
-    const piece = PIECES[selectedPieceId];
-    const newIdx = findVariantByTransform(piece, variantIndex, (cells) =>
-      cells.map(([dr, dc]) => [dr, -dc] as [number, number]),
-    );
-    setVariantIndex(newIdx);
-  }, [selectedPieceId, variantIndex]);
-
-  // ボードセルクリック → 有効なら配置確定
-  const handleBoardClick = useCallback(
-    (row: number, col: number) => {
-      if (!isMyTurn || selectedPieceId === null) return;
-      if (!validCenterSet.has(`${row},${col}`)) return;
-      sendMove({ pieceId: selectedPieceId, variantIndex, row, col });
-      setSelectedPieceId(null);
-      setHoverCell(null);
-      setVariantIndex(0);
-    },
-    [isMyTurn, selectedPieceId, variantIndex, validCenterSet, sendMove],
-  );
-
-  const handleBoardLeave = useCallback(() => {
-    setHoverCell(null);
-  }, []);
-
-  const handleCellHover = useCallback((r: number, c: number) => {
-    setHoverCell({ row: r, col: c });
-  }, []);
-
-  return {
-    selectedPieceId,
-    variantIndex,
-    hoverCell,
-    setHoverCell,
-    isMyTurn,
-    validPlacements,
-    validCenterSet,
-    ghostCells,
-    isGhostValid,
-    handleSelectPiece,
-    handleRotate,
-    handleFlip,
-    handleBoardClick,
-    handleBoardLeave,
-    handleCellHover,
-  };
+export function useBlokusInteraction({ state, playerId, compact, sendMove }: UseBlokusInteractionParams) {
+  return usePlacement({
+    state, compact, sendMove,
+    isMyTurn: !state.finished && getCurrentPlayerId(state) === playerId,
+    pieces: PIECES,
+    getPlacements: getValidPlacements,
+    rotate: (piece, i) => findVariantByTransform(piece, i, cells => cells.map(([r, c]) => [c, -r])),
+    flip: (piece, i) => findVariantByTransform(piece, i, cells => cells.map(([r, c]) => [r, -c])),
+  });
 }
