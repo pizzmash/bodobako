@@ -420,3 +420,28 @@ test.describe("シティチェイス", () => {
     await contextB.close();
   });
 });
+
+test("4人卓の地図は警察に捜索済みの痕跡だけを示し、犯人には移動経路を示す", async ({ page }) => {
+  await page.goto("/__dev/games/citychase/pursuit?board=1");
+  const board = page.locator("[data-game-board]");
+  const map = board.getByRole("region", { name: "市街地の地図" });
+  await expect(map.getByRole("button", { name: /^交差点/ })).toHaveCount(4);
+  await expect(map.getByRole("button", { name: /^ビル/ })).toHaveCount(4);
+  await expect(map.getByText("T", { exact: true })).toHaveCount(0);
+  await expect(map.getByRole("img", { name: "ビル 1行4列" })).toHaveAccessibleDescription("痕跡 ラウンド1");
+  await expect(map.getByRole("button", { name: "ビル 2行4列" })).toHaveAccessibleDescription("捜索");
+  await map.getByRole("button", { name: "ビル 2行4列" }).click();
+  await expect(board.getByRole("status")).toContainText("痕跡発見");
+  await expect(map.getByRole("img", { name: "ビル 2行4列" })).toHaveAccessibleDescription("痕跡");
+  await expect(map.getByRole("button")).toHaveCount(0);
+
+  await page.goto("/__dev/games/citychase/escape?board=1");
+  await expect(map.getByRole("img", { name: "ビル 2行4列" })).toHaveAccessibleDescription("痕跡 ラウンド2");
+  await expect(map.getByRole("img", { name: "ビル 2行2列" })).toHaveAccessibleDescription("犯人の現在地");
+  await expect(map.getByRole("button", { name: /^ビル/ })).toHaveCount(3);
+  await expect(map.getByRole("button", { name: "ビル 2行3列" })).toHaveCount(0);
+  await board.getByRole("button", { name: "シティチェイスの遊び方" }).click();
+  await page.getByRole("button", { name: "地図に戻る" }).click();
+  await map.getByRole("button", { name: "ビル 3行2列" }).click();
+  await expect(board.getByText("ROUND 5 / 11")).toBeVisible();
+});

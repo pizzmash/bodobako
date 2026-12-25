@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" fill="none">
+  <defs>
+    <linearGradient id="roof" x2=".25" y2="1">
+      <stop stop-color="#476581"/><stop offset="1" stop-color="#293e5b"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="1" y2="1">
+      <stop stop-color="#4383a5"/><stop offset=".5" stop-color="#376883"/><stop offset="1" stop-color="#204466"/>
+    </linearGradient>
+    <linearGradient id="stone" x2=".6" y2="1">
+      <stop stop-color="#7a7786"/><stop offset="1" stop-color="#41465e"/>
+    </linearGradient>
+    <linearGradient id="lawn" x2="0" y2="1">
+      <stop stop-color="#2e7777"/><stop offset="1" stop-color="#173d4c"/>
+    </linearGradient>
+    <radialGradient id="lamp">
+      <stop stop-color="#ffe39b" stop-opacity=".8"/><stop offset="1" stop-color="#ffb149" stop-opacity="0"/>
+    </radialGradient>
+    <g id="tree">
+      <ellipse cx="2" cy="3" rx="4" ry="6" fill="#09172b"/>
+      <circle r="4" fill="#136269" stroke="#184454"/>
+      <path d="M-3 0q0-4 4-3" stroke="#4d9991" stroke-width="1.4"/>
+    </g>
+    <g id="lampPost">
+      <circle r="11" fill="url(#lamp)"/><circle r="1.7" fill="#ffeda2"/>
+    </g>
+    <pattern id="street" width="100" height="100" patternUnits="userSpaceOnUse">
+      <path d="M0 0h100v100H0Z" fill="#101f32"/>
+      <path d="M17 1h66m-66 98h66M1 17v66m98-66v66" stroke="#b4c9de" opacity=".48" stroke-dasharray="6 4"/>
+      <path d="M18 9h64m-64 82h64M9 18v64m82-64v64" stroke="#72abba" opacity=".3"/>
+      <rect x="13" y="13" width="74" height="74" rx="8" fill="#283e50" stroke="#536178" stroke-width="1.4"/>
+      <path d="M14 2v7m72-7v7M14 91v7m72-7v7M2 14h7m-7 72h7m82-72h7m-7 72h7" stroke="#86a1b1" stroke-width="4" stroke-dasharray="1.1 1.8" opacity=".6"/>
+      <rect x="17" y="17" width="66" height="65" rx="5" stroke="#364f62"/>
+      <use href="#tree" x="18" y="37"/><use href="#tree" x="18" y="46"/><use href="#tree" x="82" y="66"/>
+      <use href="#lampPost" x="30" y="87"/><use href="#lampPost" x="70" y="13"/>
+    </pattern>
+    <g id="shadow">
+      <rect x="25" y="25" width="56" height="56" rx="2" fill="#071427" fill-opacity=".8"/>
+      <rect x="22" y="20" width="55" height="57" rx="2" fill="#102138" stroke="#091329" stroke-width="2"/>
+      <path d="M24 72h50m-50 3h50M75 27v42" stroke="#94def9" stroke-width="1.6" stroke-dasharray="3 2.5 2 1 3 8"/>
+      <path d="M28 72h4m19 3h2m8-3h7m7-27v8" stroke="#ffd47e" stroke-width="1.6"/>
+    </g>
+    <g id="fan">
+      <rect width="12" height="12" x="1" y="2" fill="#182a44"/>
+      <rect width="12" height="12" fill="#667d91" stroke="#9baabb" stroke-width=".8"/>
+      <circle cx="6" cy="6" r="4" fill="#20354a"/>
+      <path d="m3 4 6 4M8 3 4 9" stroke="#8a96a9" stroke-width="1.8"/>
+    </g>
+    <g id="vent">
+      <rect width="22" height="13" fill="#17334e" stroke="#a4b6ba"/>
+      <path d="M3 2v9m4-9v9m4-9v9m4-9v9m4-9v9" stroke="#527d94" stroke-width="2"/>
+    </g>
+    <g id="office">
+      <use href="#shadow"/>
+      <rect x="21" y="17" width="53" height="53" rx="2" fill="url(#roof)" stroke="#8da1b7" stroke-width="1.3"/>
+      <path d="M25 21h45v45H25Z" stroke="#213c5c" stroke-width="2"/>
+      <path d="M27 39h39m-14 3v21m3-40v14" stroke="#7792a8" stroke-width="1.6"/>
+      <use href="#fan" x="28" y="23"/><use href="#fan" x="41" y="23"/>
+      <use href="#vent" x="30" y="48"/>
+      <path d="M61 63v-8h6" stroke="#c6ecff" stroke-width="1.8"/>
+    </g>
+    <g id="atrium">
+      <use href="#shadow"/>
+      <path fill="url(#glass)" stroke="#71b5ce" stroke-width="1.5" d="M22 20h50v50H22Z"/>
+      <path d="M25 24h43v42H25Z" fill="#184763" stroke="#4784a7" stroke-width="2"/>
+      <path d="m25 25 21 1-20 20Zm1 32 30-31h11L28 65h-2Z" fill="#426d8a"/>
+      <path d="M35 24v42m12-42v42m11-42v42M25 34h43M25 45h43M25 56h43" stroke="#7eabbc" stroke-width="1.2"/>
+      <path d="M21 23v40M24 19h41" stroke="#93e4fb" stroke-width="2"/>
+    </g>
+    <g id="court">
+      <use href="#shadow"/>
+      <path d="M22 18h51v52H22Z" fill="url(#stone)" stroke="#9992a2" stroke-width="1.6"/>
+      <path fill="#182b3d" stroke="#222b4a" stroke-width="2" d="M31 27h34v34H31Z"/>
+      <path d="M31 30h33v6M31 34h24" stroke="#ffd483" stroke-width="1.7" stroke-dasharray="3 3"/>
+      <path fill="url(#lawn)" d="M36 38h28v22H36Z"/>
+      <path d="M39 49h22m-10-9v17" stroke="#91aca5" stroke-width="2"/>
+      <use href="#tree" x="42" y="43"/><use href="#tree" x="58" y="55"/>
+      <path d="M26 23h36m-31 42h37" stroke="#c5abb1" stroke-dasharray="3 5" stroke-width="2"/>
+    </g>
+    <g id="twin">
+      <use href="#shadow"/>
+      <path d="M22 21h52v49H22Z" fill="#294963" stroke="#6b879a"/>
+      <path d="M22 20h22v50H22Zm30 0h22v50H52Z" fill="url(#roof)" stroke="#869db1" stroke-width="1.5"/>
+      <path d="M22 69h22m8 0h22" stroke="#19223a" stroke-width="4"/>
+      <path stroke="#97acb8" stroke-width="2" d="M28 25v21m5-21v21m5-21v21m19-9v23m5-23v23m5-23v23"/>
+      <use href="#fan" x="27" y="51"/><use href="#fan" x="57" y="23"/>
+    </g>
+    <g id="highrise">
+      <use href="#shadow"/>
+      <path d="M24 17h42l8 8v36l-9 8H22V24Z" fill="url(#glass)" stroke="#74aac7" stroke-width="1.4"/>
+      <path d="M28 24h36l3 4v31l-4 3H28Z" fill="#143957" stroke="#60869f" stroke-width="2"/>
+      <path d="M32 27h30v30H32Z" fill="url(#roof)" stroke="#9ba7b8"/>
+      <path d="M37 37h20M37 42h20M37 47h20" stroke="#b9dff4" stroke-width="2.5" opacity=".55"/>
+      <circle cx="29" cy="20" r="2" fill="#ff8886"/><circle cx="65" cy="65" r="2" fill="#ff8886"/>
+    </g>
+    <g id="annex">
+      <use href="#shadow"/>
+      <path d="M22 19h51v25H48v26H22Z" fill="url(#stone)" stroke="#aaa1aa" stroke-width="1.3"/>
+      <path d="M48 45h25m-23 2h23" stroke="#0f1b37" stroke-width="1.8"/>
+      <path d="M50 46h20" stroke="#ffd686" stroke-width="1.6" stroke-dasharray="3 3"/>
+      <use href="#vent" x="45" y="25"/>
+      <use href="#fan" x="29" y="36"/><use href="#fan" x="29" y="51"/>
+      <path d="M56 54h17v16H56Z" fill="#3c6171" stroke="#668695"/>
+      <use href="#tree" x="62" y="61"/><use href="#tree" x="70" y="66"/>
+    </g>
+    <g id="car">
+      <rect x="-3" y="-5" width="6" height="12" fill="#020b1e" rx="2"/>
+      <rect x="-2.6" y="-6" width="5.2" height="11" fill="currentColor" rx="2"/>
+      <path d="M-2-3h4M-2 2h4" stroke="#24304b" stroke-width="1.5"/>
+      <path d="M-2-6h1m2 0h1" stroke="#fff6c1" stroke-width="1.4"/>
+      <path d="M-2 5h1m2 0h1" stroke="#ff5c4c" stroke-width="1.4"/>
+    </g>
+  </defs>
+  <path d="M0 0h500v500H0Z" fill="url(#street)"/>
+  <use href="#twin"/><use href="#court" x="100"/><use href="#office" x="200"/><use href="#highrise" x="300"/><use href="#annex" x="400"/>
+  <g transform="translate(0 100)">
+    <use href="#office"/><use href="#atrium" x="100"/><use href="#annex" x="200"/><use href="#twin" x="300"/><use href="#court" x="400"/>
+  </g>
+  <g transform="translate(0 200)">
+    <use href="#highrise"/><use href="#annex" x="100"/><use href="#court" x="200"/><use href="#office" x="300"/><use href="#atrium" x="400"/>
+  </g>
+  <g transform="translate(0 300)">
+    <use href="#court"/><use href="#office" x="100"/><use href="#twin" x="200"/><use href="#highrise" x="300"/><use href="#office" x="400"/>
+  </g>
+  <g transform="translate(0 400)">
+    <use href="#annex"/><use href="#highrise" x="100"/><use href="#atrium" x="200"/><use href="#office" x="300"/><use href="#twin" x="400"/>
+  </g>
+  <g color="#77bec7">
+    <use href="#car" x="105" y="35"/><use href="#car" x="305" y="251"/><use href="#car" x="405" y="362"/>
+    <use href="#car" transform="translate(351 105) rotate(90)"/><use href="#car" transform="translate(174 405) rotate(90)"/>
+  </g>
+  <g color="#ffb461">
+    <use href="#car" x="205" y="164"/><use href="#car" transform="translate(95 371) rotate(180)"/>
+    <use href="#car" transform="translate(55 195) rotate(-90)"/><use href="#car" transform="translate(272 305) rotate(90)"/>
+  </g>
+</svg>

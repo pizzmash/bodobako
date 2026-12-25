@@ -1,78 +1,42 @@
-import type { CitychaseMove } from "@bodobako/shared";
-import { getGameDefinition } from "@bodobako/shared";
-import { useCallback } from "react";
+import { citychaseDefinition, type CitychaseMove } from "@bodobako/shared";
+import { GameResultCard } from "../../components/GameResultCard";
+import { GameResultOverlay } from "../../components/GameResultOverlay";
 import { useRoom } from "../../context/RoomContext";
-import { Z } from "../../styles/tokens";
 import { GameBoard } from "./GameBoard";
 import { RoleSelect } from "./RoleSelect";
-import { SetupPhase } from "./SetupPhase";
-
-function CityChaseTitle() {
-  return (
-    <div className="flex items-center gap-4 mb-6 relative">
-      <div
-        className="text-3xl"
-        style={{ filter: "drop-shadow(0 0 12px #258cf4)" }}
-      >
-        ⚡
-      </div>
-      <h2 className="cc-text-title text-3xl font-extrabold m-0">CITY CHASE</h2>
-      <div
-        className="absolute right-0 bottom-[-0.5rem] text-[0.7rem] text-[#258cf4]/60 tracking-[0.15em] uppercase font-semibold"
-      >
-        Tactical Command
-      </div>
-    </div>
-  );
-}
+import "./board.css";
 
 export function CitychaseBoard() {
-  const { gameState, playerId, sendMove, gameResult, room, startGame, leaveRoom, resultPlayers, rematchRequests, requestRematch } =
-    useRoom();
+  const { gameState, playerId, sendMove, gameResult, room, startGame, leaveRoom, resultPlayers, rematchRequests, requestRematch } = useRoom();
+  if (gameState?.gameId !== "citychase" || !playerId || !room) return null;
+  if (gameResult && (gameResult.forfeitedBy || !gameState.state.finished)) return <GameResultOverlay />;
 
-  const sendTypedMove = useCallback(
-    (move: CitychaseMove) => sendMove(move),
-    [sendMove]
+  const { state } = gameState;
+  const move = (action: CitychaseMove) => sendMove(action);
+  const players = resultPlayers ?? room.players;
+  const policeWin = state.winningSide === "police";
+  const result = gameResult && (
+    <GameResultCard
+      result={policeWin !== state.isCriminal ? "win" : "lose"}
+      winnerName={policeWin ? "警察陣営" : players.find(p => p.id === state.criminalId)?.name}
+      playerId={playerId}
+      resultPlayers={players}
+      isHost={room.hostId === playerId}
+      minPlayers={citychaseDefinition.minPlayers}
+      onRematch={startGame}
+      onLeave={leaveRoom}
+      rematchRequests={rematchRequests}
+      onRematchRequest={requestRematch}
+    />
   );
 
-  if (gameState !== null && gameState.gameId !== "citychase") return null;
-  const state = gameState?.state ?? null;
-
-  if (!state || !playerId || !room) return null;
-
   return (
-    <div
-      className="relative flex flex-col items-center p-4 min-h-screen text-white"
-      style={{ background: "radial-gradient(circle at center, #0f1419 0%, #0a0b10 100%)" }}
-    >
-      {/* スキャンラインオーバーレイ */}
-      <div className="cc-scanlines fixed inset-0 pointer-events-none" style={{ zIndex: Z.scanlines }} />
-
-      <CityChaseTitle />
-
-      {state.phase === "role-select" && (
-        <RoleSelect state={state} playerId={playerId} room={room} sendMove={sendTypedMove} />
+    <div className="cc-night">
+      {state.phase === "role-select" ? (
+        <RoleSelect state={state} playerId={playerId} players={players} onAssign={targetId => move({ type: "assign-criminal", targetId })} />
+      ) : (
+        <GameBoard state={state} playerId={playerId} players={players} onMove={move} result={result} />
       )}
-      {(state.phase === "police-setup" || state.phase === "criminal-setup") && (
-        <SetupPhase state={state} playerId={playerId} room={room} sendMove={sendTypedMove} />
-      )}
-      {state.phase !== "role-select" &&
-        state.phase !== "police-setup" &&
-        state.phase !== "criminal-setup" && (
-          <GameBoard
-            state={state}
-            playerId={playerId}
-            room={room}
-            sendMove={sendTypedMove}
-            gameResult={gameResult}
-            startGame={startGame}
-            leaveRoom={leaveRoom}
-            resultPlayers={resultPlayers}
-            rematchRequests={rematchRequests}
-            minPlayers={getGameDefinition(room.gameId)?.minPlayers ?? 2}
-            onRematchRequest={requestRematch}
-          />
-        )}
     </div>
   );
 }

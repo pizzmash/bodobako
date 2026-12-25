@@ -1,305 +1,156 @@
-import type {
-    BuildingPos,
-    CitychaseMove,
-    CitychasePlayerView,
-    CitychaseState,
-    GameResult,
-    IntersectionPos,
-    Player,
-    RoomInfo,
-} from "@bodobako/shared";
-import {
-    getAdjacentIntersections,
-    getSurroundingBuildings,
-    getValidCriminalMoves,
-    isSamePos,
-} from "@bodobako/shared";
+import { citychaseDefinition, MAX_ROUNDS, type CitychasePlayerView, type Player } from "@bodobako/shared";
+import { CircleHelp, Crosshair, Footprints, Plus, Radio, Search, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { GameDialog } from "../../components/ui/GameDialog";
+import { useMediaQuery } from "../../hooks/useBreakpoint";
+import { useCompactGame } from "../../hooks/useCompactGame";
+import { BoardGrid, coordinates, type MapMove } from "./BoardGrid";
+import { PlayerPanel } from "./PlayerPanel";
+import { CityTitle } from "./RoleSelect";
 
-import { clsx } from "clsx";
-import { useCallback, useMemo } from "react";
-import { GameResultCard } from "../../components/GameResultCard";
-import { BoardGrid } from "./BoardGrid";
-
-interface Props {
+interface GameBoardProps {
   state: CitychasePlayerView;
   playerId: string;
-  room: RoomInfo;
-  sendMove: (move: CitychaseMove) => void;
-  gameResult: GameResult | null;
-  startGame: () => void;
-  leaveRoom: () => void;
-  resultPlayers?: Player[] | null;
-  rematchRequests?: string[];
-  minPlayers?: number;
-  onRematchRequest?: () => void;
+  players: Player[];
+  onMove: (move: MapMove) => void;
+  result: ReactNode;
 }
 
-export function GameBoard({
-  state,
-  playerId,
-  room,
-  sendMove,
-  gameResult,
-  startGame,
-  leaveRoom,
-  resultPlayers,
-  rematchRequests,
-  minPlayers,
-  onRematchRequest,
-}: Props) {
-  const isCriminal = state.isCriminal;
-  const isFinished = !!gameResult;
-  const isPolicePhase = state.phase === "police-turn";
-  const isCriminalPhase = state.phase === "criminal-turn";
-  const currentPoliceId = state.policeIds[state.currentPoliceIndex];
-  const isMyPoliceTurn = !isFinished && isPolicePhase && currentPoliceId === playerId;
-  const isMyCriminalTurn = !isFinished && isCriminalPhase && isCriminal;
-
-  const currentHeli = state.helicopters[state.currentHelicopterIndex];
-
-  // 移動可能な交差点（警察）
-  const moveTargets = useMemo<IntersectionPos[]>(
-    () =>
-      isMyPoliceTurn && currentHeli
-        ? getAdjacentIntersections(currentHeli).filter(
-            (p) =>
-              !state.helicopters.some(
-                (h, i) =>
-                  h &&
-                  i !== state.currentHelicopterIndex &&
-                  isSamePos(h, p)
-              )
-          )
-        : [],
-    [isMyPoliceTurn, currentHeli, state.helicopters, state.currentHelicopterIndex]
+function Guide() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="cc-help" aria-label="シティチェイスの遊び方" onClick={() => setOpen(true)}><CircleHelp size={21} /></button>
+      {open && (
+        <GameDialog title="シティチェイスの遊び方" onClose={() => setOpen(false)}>
+          <div className="space-y-3 text-sm leading-relaxed text-slate-700">
+            <p><b className="block text-sky-800">警察 · ヘリを3機配置</b>
+              毎ラウンド、各機は隣の交差点へ移動するか、周りのビル4棟のうち1棟を捜索します。犯人のいるビルを捜索すれば勝利です。</p>
+            <p><b className="block text-rose-700">犯人 · ビルに潜伏</b>
+              警察が動いたら、上下左右の未訪問のビルへ移動します。途中で動けなくなると負け。最後の第{MAX_ROUNDS}ラウンドの捜索を逃れれば勝ちです。</p>
+            <p><b className="block">痕跡と経路</b>
+              足跡は通ったビル、×はこのラウンドに捜索して空だったビルです。警察にわかるのは捜索した場所だけ。足跡の番号は1と6だけ公開されます。</p>
+          </div>
+          <button className="mt-4 min-h-11 rounded-lg bg-slate-800 font-bold text-white" onClick={() => setOpen(false)}>地図に戻る</button>
+        </GameDialog>
+      )}
+    </>
   );
+}
 
-  // 捜索可能なビル（警察）
-  const searchTargets = useMemo<BuildingPos[]>(
-    () => (isMyPoliceTurn && currentHeli ? getSurroundingBuildings(currentHeli) : []),
-    [isMyPoliceTurn, currentHeli]
+function order(state: CitychasePlayerView, confirm: boolean) {
+  const heli = "H" + (state.currentHelicopterIndex + 1);
+  switch (state.phase) {
+    case "police-setup": return heli + "を配置する交差点を" + (confirm ? "タップ" : "クリック");
+    case "criminal-setup": return confirm ? "潜伏するビルをタップ" : "潜伏するビルをクリックしてください";
+    case "police-turn": return confirm ? heli + "の移動先か捜索先をタップ" : (
+      <><span><Plus size={17} />交差点をクリックで移動</span><span><Search size={16} />ビルをクリックで捜索</span></>
+    );
+    case "criminal-turn": return "移動先のビルを選択してください";
+  }
+}
+
+function action(move: MapMove, heli: string) {
+  switch (move.type) {
+    case "place-helicopter": return heli + "をここに配置";
+    case "move-helicopter": return heli + "をここに移動";
+    case "place-criminal": return "ここに潜伏";
+    case "move-criminal": return "ここに移動";
+    case "search-building": return "このビルを捜索";
+  }
+}
+
+function Dispatch({ state, selected }: { state: CitychasePlayerView; selected: MapMove | null }) {
+  const search = state.lastSearchResult;
+  if (selected) {
+    const road = selected.type === "place-helicopter" || selected.type === "move-helicopter";
+    return <><Crosshair size={16} />選択中　{road ? "交差点" : "ビル"} {coordinates(selected.pos)}</>;
+  }
+  if (state.finished) {
+    if (state.winningSide === "criminal") return <>{MAX_ROUNDS}ラウンド逃走成功</>;
+    return search?.found ? <>ビル {coordinates(search.pos)} で確保</> : <>逃げ道を封鎖</>;
+  }
+  if (!search) return <><Radio size={16} />{{
+    "role-select": "",
+    "police-setup": "ヘリを配置　" + state.helicopters.filter(Boolean).length + " / " + state.helicopters.length,
+    "criminal-setup": "潜伏先は犯人だけに表示",
+    "police-turn": "H" + (state.currentHelicopterIndex + 1) + " が行動中",
+    "criminal-turn": "犯人が移動中",
+  }[state.phase]}</>;
+  return (
+    <>
+      {search.traceFound ? <Footprints size={16} /> : <X size={16} />}
+      <span>ビル {coordinates(search.pos)}</span>
+      <b>{search.traceFound ? "痕跡発見" + (search.traceRound ? " R" + search.traceRound : "") : "痕跡なし"}</b>
+    </>
   );
+}
 
-  // 犯人の移動先候補
-  const criminalMoveTargets = useMemo<BuildingPos[]>(
-    () =>
-      isMyCriminalTurn
-        ? getValidCriminalMoves(state as CitychaseState)
-        : [],
-    [isMyCriminalTurn, state]
-  );
-
-  const currentPlayer = room.players.find(
-    (p) => p.id === (isPolicePhase ? currentPoliceId : state.criminalId)
-  );
-
-  const searchResult = state.lastSearchResult;
-
-  const handleIntersectionClick = useCallback((pos: IntersectionPos) => {
-    if (isMyPoliceTurn) {
-      sendMove({
-        type: "move-helicopter",
-        helicopterIndex: state.currentHelicopterIndex,
-        pos,
-      });
-    }
-  }, [isMyPoliceTurn, sendMove, state.currentHelicopterIndex]);
-
-  const handleBuildingClick = useCallback((pos: BuildingPos) => {
-    if (isMyPoliceTurn) {
-      sendMove({
-        type: "search-building",
-        helicopterIndex: state.currentHelicopterIndex,
-        pos,
-      });
-    }
-    if (isMyCriminalTurn) {
-      sendMove({ type: "move-criminal", pos });
-    }
-  }, [isMyPoliceTurn, isMyCriminalTurn, sendMove, state.currentHelicopterIndex]);
-
-  // ゲーム結果のresult計算
-  const getResultType = (): "win" | "lose" => {
-    if (isCriminal) {
-      return state.winningSide === "criminal" ? "win" : "lose";
-    }
-    return state.winningSide === "police" ? "win" : "lose";
-  };
-
-  const getWinnerName = (): string => {
-    if (state.winningSide === "police") {
-      return "警察陣営";
-    }
-    const criminal = (resultPlayers ?? room.players).find((p) => p.id === state.criminalId);
-    return criminal?.name ?? "犯人";
-  };
+export function GameBoard({ state, playerId, players, onMove, result }: GameBoardProps) {
+  const compact = useCompactGame(740);
+  const touch = useMediaQuery("(pointer: coarse)");
+  const [selected, setSelected] = useState<MapMove | null>(null);
+  const { phase, currentHelicopterIndex, isCriminal, round } = state;
+  const setup = phase === "police-setup" || phase === "criminal-setup";
+  const police = phase === "police-setup" || phase === "police-turn";
+  const activeId = result ? null : citychaseDefinition.getCurrentPlayerId(state);
+  const activePlayer = players.find(p => p.id === activeId);
+  const mine = activeId === playerId;
+  const heli = "H" + (currentHelicopterIndex + 1);
+  // 選択中に端末の向きや入力機器が変わっても確定・取消を維持する。
+  const confirm = compact || touch || !!selected;
 
   return (
-    <div className="text-center p-2 w-full max-w-[900px]">
-      {/* ステータスバー */}
-      <div className="flex justify-center gap-3 mb-3 flex-wrap">
-        <div className="cc-status-badge flex items-center gap-2">
-          <span className="cc-dot-primary w-1.5 h-1.5"></span>
-          ROUND {state.round} / 11
+    <div className="cc-game" data-result={!!result} data-side={isCriminal ? "criminal" : "police"}>
+      <header className="cc-mast">
+        <CityTitle />
+        <strong>{result ? "対戦終了" : setup ? "初期配置" : "ROUND " + round + " / " + MAX_ROUNDS}</strong>
+        {!result && <Guide />}
+        <div className="cc-track" aria-hidden>
+          {Array.from({ length: MAX_ROUNDS }, (_, index) => <i key={index} data-played={!setup && index < round} />)}
         </div>
-        <div
-          className={clsx("cc-status-badge", isPolicePhase ? "cc-status-badge-primary" : "cc-status-badge-danger")}>
-          {isPolicePhase ? "[P] POLICE PHASE" : "[T] FUGITIVE PHASE"}
-        </div>
+      </header>
+      <div className="cc-identity">
+        <b>YOU</b> {isCriminal ? "FUGITIVE" : "POLICE"}
+        {!result && !setup && <span>{police ? "[P] POLICE PHASE" : "[T] FUGITIVE PHASE"}</span>}
       </div>
+      <PlayerPanel state={state} playerId={playerId} players={players} activeId={activeId} />
+      <BoardGrid state={state} playerId={playerId} selected={selected} onSelect={confirm ? setSelected : onMove} />
 
-      {/* 捜索結果バナー */}
-      {searchResult && !searchResult.found && (
-        <div
-          className="cc-glass-panel px-4 py-2 rounded-[10px] mb-3 text-[0.85rem] font-semibold border flex items-center justify-center gap-[0.3rem]"
-          style={{
-            borderColor: searchResult.traceFound ? "#d97706" : "rgba(37, 140, 244, 0.3)",
-            color: searchResult.traceFound ? "#fbbf24" : "#64c3ff",
-            boxShadow: searchResult.traceFound
-              ? "0 0 20px rgba(217, 119, 6, 0.3), 0 2px 8px rgba(0,0,0,.3)"
-              : "0 2px 8px rgba(0,0,0,.3)",
-          }}
-        >
-          {searchResult.traceFound ? (
-            <>
-              <span style={{ fontSize: "1.1rem", fontWeight: 900, fontFamily: "'Orbitron', monospace" }}>!</span>
-              {searchResult.traceRound !== null
-                ? ` 痕跡発見！ ラウンド ${searchResult.traceRound} の痕跡`
-                : " 痕跡発見！（ラウンド不明）"}
-            </>
-          ) : (
-            <>
-              <span style={{ fontSize: "1rem", fontWeight: 900 }}>✓</span> 痕跡なし
-            </>
-          )}
-        </div>
-      )}
-
-      {/* ターン案内（ゲーム終了時は非表示） */}
-      {!isFinished && (
-        <div
-          className={clsx("cc-glass-panel px-[1.2rem] py-[0.6rem] rounded-[10px] text-[0.85rem] font-semibold mb-3 border", { "cc-pulse": isMyPoliceTurn || isMyCriminalTurn })}
-          style={{
-            borderColor: isMyPoliceTurn || isMyCriminalTurn
-              ? isCriminal
-                ? "rgba(220, 38, 38, 0.5)"
-                : "rgba(37, 140, 244, 0.5)"
-              : "rgba(100, 116, 139, 0.3)",
-            color: isMyPoliceTurn || isMyCriminalTurn ? "#ffffff" : "#94a3b8",
-            boxShadow: isMyPoliceTurn || isMyCriminalTurn
-              ? isCriminal
-                ? "0 0 20px rgba(220, 38, 38, 0.3)"
-                : "0 0 20px rgba(37, 140, 244, 0.3)"
-              : "none",
-          }}
-        >
-          {isMyPoliceTurn ? (
-            <span className="cc-text-tactical" style={{ fontSize: "0.75rem" }}>
-              [H{state.currentHelicopterIndex + 1}] ヘリ #{state.currentHelicopterIndex + 1} —{" "}
-              <strong>交差点をクリックで移動</strong>、
-              <strong>ビルをクリックで捕索</strong>
-            </span>
-          ) : isMyCriminalTurn ? (
-            <span className="cc-text-tactical" style={{ fontSize: "0.75rem" }}>
-              [TARGET] 移動先のビルを選択してください
-            </span>
-          ) : (
-            <span style={{ fontSize: "0.85rem" }}>
-              {currentPlayer?.name ?? "他のプレイヤー"}の番です
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* ボード */}
-      <div className="mt-4">
-        <BoardGrid
-          state={state}
-          playerId={playerId}
-          onBuildingClick={
-            isMyPoliceTurn || isMyCriminalTurn
-              ? handleBuildingClick
-              : undefined
-          }
-          onIntersectionClick={
-            isMyPoliceTurn ? handleIntersectionClick : undefined
-          }
-          highlightBuildings={criminalMoveTargets}
-          highlightIntersections={moveTargets}
-          searchableBuildings={searchTargets}
-          activeHelicopterIndex={
-            isMyPoliceTurn ? state.currentHelicopterIndex : undefined
-          }
-        />
+      <div className="cc-dispatch" role="status" data-trace={!selected && !!state.lastSearchResult?.traceFound}>
+        <Dispatch state={state} selected={selected} />
       </div>
-
-      {/* 凡例 */}
-      <div className="flex justify-center gap-4 mt-4 flex-wrap">
-        {isMyPoliceTurn && (
-          <>
-            <LegendItem color="#00e676" label="移動先" glow />
-            <LegendItem color="#ff9800" label="捜索可能" glow />
-          </>
-        )}
-        {isMyCriminalTurn && <LegendItem color="#00e676" label="移動先" glow />}
-        <LegendItem color="#d97706" icon="!" label="痕跡あり" />
-        <LegendItem color="#00e676" icon="✓" label="捕索済み" badge />
-        {isCriminal && (
-          <LegendItem color="#dc2626" icon="···" label="通過済み" />
-        )}
-      </div>
-
-      {/* ゲーム結果 */}
-      {gameResult && (
-        <GameResultCard
-          result={getResultType()}
-          winnerName={getWinnerName()}
-          isHost={playerId === room.hostId}
-          onRematch={startGame}
-          onLeave={leaveRoom}
-          playerId={playerId}
-          rematchRequests={rematchRequests}
-          resultPlayers={resultPlayers ?? room.players}
-          minPlayers={minPlayers}
-          onRematchRequest={onRematchRequest}
-        />
+      {result ? (
+        <div className="cc-result">
+          <h3>{state.winningSide === "police" ? "警察の勝利" : "犯人の勝利"}</h3>
+          {result}
+        </div>
+      ) : (
+        <>
+          <div className="cc-actions">
+            {mine && selected ? (
+              <>
+                <button onClick={() => setSelected(null)}>取消</button>
+                <button className="cc-execute" onClick={() => { onMove(selected); setSelected(null); }}>{action(selected, heli)}</button>
+              </>
+            ) : (
+              <p className="cc-orders" data-mine={mine} aria-live="polite">
+                {mine ? order(state, confirm) : (
+                  phase === "criminal-setup" ? "犯人が潜伏先を選んでいます" :
+                    <><b className="truncate">{activePlayer?.name}</b>{phase === "police-setup" ? compact ? "が" + heli + "を配置中" : "がヘリコプターを配置中" : "の番です"}</>
+                )}
+              </p>
+            )}
+          </div>
+          <div className="cc-legend">
+            {isCriminal ? <span className="cc-fugitive-key"><Crosshair />現在地</span> : (
+              <><span><Plus />交差点</span><span><Search />捜索先</span></>
+            )}
+            <span><Footprints />痕跡</span>
+            <span><X />空振り</span>
+          </div>
+        </>
       )}
     </div>
   );
 }
-
-function LegendItem({
-  color,
-  icon,
-  label,
-  glow,
-  badge,
-}: {
-  color: string;
-  icon?: string;
-  label: string;
-  glow?: boolean;
-  badge?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-1">
-      <span
-        className="inline-flex items-center justify-center w-4 h-4 rounded-sm"
-        style={{
-          background: badge ? "rgba(16, 25, 34, 0.8)" : glow ? "rgba(100, 116, 139, 0.3)" : color,
-          fontSize: icon === "···" ? "0.7rem" : badge ? "0.55rem" : "0.65rem",
-          fontWeight: badge ? 900 : icon === "!" ? 900 : 700,
-          color: badge ? color : "#fff",
-          border: badge ? `1px solid ${color}` : "none",
-          boxShadow: glow ? `0 0 0 2px ${color}, 0 0 6px 1px ${color}88` : undefined,
-          fontFamily: icon === "!" || icon === "···" ? "'Orbitron', monospace" : "inherit",
-          letterSpacing: icon === "···" ? "0.1em" : "normal",
-        }}
-      >
-        {icon ?? ""}
-      </span>
-      <span className="text-[0.7rem] text-slate-400 font-medium">{label}</span>
-    </div>
-  );
-}
-
