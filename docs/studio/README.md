@@ -1,0 +1,130 @@
+# ボド箱の AI 対戦と動画制作
+
+[設計と完了条件](design.md) ・ [実施記録](progress.md) ・ [素材と利用条件](credits.md) ・ [進行役の Skill](../../.agents/skills/bodobako-play/SKILL.md)
+
+## どこから始めるか
+
+| 目的 | 必要なもの | 手順 |
+| --- | --- | --- |
+| 完成映像を見る | MP4 | 通常の動画プレイヤーで開く。日本語字幕は映像内にも表示済み |
+| 対戦を見直す | HTML 1枚 | `replay/editor.html` を最近の Chromium で直接開く。ローカルサーバー不要 |
+| 記録の検算・再生データの更新 | Node、`record.json` | `npm run studio:replay -- 収録名` |
+| 同じ対戦の声や演出を変える | 編集用の素材一式、FFmpeg、必要に応じて VOICEVOX | [編集と書き出し](#編集と書き出し) |
+| 新規対戦の収録 | Node、同時に稼働する独立した参加者 | [新しい対戦](#新しい対戦) |
+
+生成物はすべてリポジトリ直下の `.studio/` に置く。Git の対象外なので、別のチェックアウトへは編集用のバックアップをこのディレクトリ構成ごと移す。対戦中の `table.bin`、復旧鍵や接続情報は配布しない。編集者用のデータは全員の秘密を含む。観戦者には `spectator.html`、特定の席にはその ID の HTML だけを渡せる。
+
+## ローカルの準備
+
+Linux x64 での確認環境は Node 24.20.0、npm 11.19.0。最初にリポジトリ直下で以下を実行する。既にセットアップした作業ツリーなら `npm run setup` は省略できる。
+
+```sh
+export NODENV_VERSION=$(cat .node-version)
+npm run setup
+npm run doctor
+npm run studio:test
+npm run test:game -- hellapagos
+```
+
+映像には FFmpeg と ffprobe が必要。H.264（libx264）・AAC・EBU R128・silencedetect・blackdetect・freezedetect が使える構成を使う。フォントは [fonts.ts](../../scripts/studio/film/fonts.ts) が初回にハッシュを検査して取得する。`.studio/fonts/` が揃っていればダウンロードは発生しない。実盤の撮影は専用の Game Lab をループバックで一時起動し、ローカルの Chromium に保存済みの1視点を渡す。Firebase、既存のルーム、Worker や外部フォントには接続しない。
+
+### 新しいセリフを合成するとき
+
+[VOICEVOX Nemo Engine 0.26.0](https://github.com/VOICEVOX/voicevox_nemo_engine/releases/tag/0.26.0) の CPU 版を使用。既存の音声キャッシュで足りる再編集時はエンジン不要。導入する前に [利用条件](credits.md) を確認する。Linux x64 の新しい環境では以下の手順で導入できる。
+
+```sh
+mkdir -p .studio/engine
+chmod 700 .studio
+cd .studio/engine
+curl -fL --retry 3 -o nemo.vvpp https://github.com/VOICEVOX/voicevox_nemo_engine/releases/download/0.26.0/voicevox_engine-linux-cpu-x64-0.26.0.vvpp
+echo 'c28722fe4af0f52907111317c8fc33471f3bf301209e365dc50ec417dd130d56  nemo.vvpp' | sha256sum -c - &&
+  python3 -m zipfile -e nemo.vvpp nemo &&
+  chmod +x nemo/run
+```
+
+リポジトリ直下から別の端末で起動し、合成が済んだら Ctrl+C で停止する。ローカルログには合成文が含まれ得る。ポートを変える場合は制作する端末で `VOICEVOX_URL=http://127.0.0.1:別ポート` を設定する。
+
+```sh
+cd .studio/engine/nemo
+./run --host 127.0.0.1 --port 50127 --cpu_num_threads 4 --disable_mutable_api
+```
+
+## 新しい対戦
+
+Codex では、プロジェクトを開き `$bodobako-play` にゲーム・参加人数・人格・モデル・推論設定・会話・保存対象を指定する。例は「ヘルパゴス、5人、GPT-6.3-Astra medium、指定の5人格、会話あり、対戦記録とリプレイを保存」。既存の収録を使う場合は新しい卓を作らない。
+
+1. 全席と進行役が同時に維持できることを確認する。進行役の専用の対話端末で `stty -echo; exec node --import tsx scripts/studio/room.ts new island02 0` を起動。Linux の使い捨て TTY を想定している。通常のシェルで使う場合は別端末を開き、終了後に必要に応じて `stty echo` で戻す。
+2. 標準入力に `{"model":"gpt-6.3-astra","effort":"medium","cast":{"A":{"name":"アオ","profile":"穏やか"},"B":{"name":"ベニ","profile":"慎重"},"C":{"name":"チャ","profile":"好奇心旺盛"}}}` の形式で全員分を1行で送る。例は3人用。再戦時は既存の `record.json` の model、effort、cast の3項目だけを使い、前の手札や判断を渡さない。席 ID は大文字の英字で始まる英大文字・数字・下線、20文字以内。新しい収録名が必要。
+3. 進行役だけが初回の port、pid、recovery、seats を受け取る。recovery は復旧と終了後の書き出しに必須。進行役だけが読める別の保管先に控え、コマンドラインや共有ディレクトリ、Git、配布物には残さない。seats は1席1回だけ使える番号。各プレイヤーに渡すのは本人分だけ。
+4. [Skill の席への指示](../../.agents/skills/bodobako-play/SKILL.md#席に渡す指示) に従い、各席を独立した新規スレッドで起動。親の文脈は継承させない。各自の端末が `stty -echo; exec node scripts/studio/seat.mjs ポート番号` で起動したら本人分の番号を標準入力に送る。1手ごとに当人が判断し、全員の個別取材が完了するまで他席の秘密は開示されない。進行役は停止や接続だけを扱う。
+5. `kill -USR1 卓のPID` で受付状況を表示できる。接続が途切れた席は同じスレッドで再接続する。`kill -USR2 卓のPID` は**未使用の全番号**を更新する。接続済みの席はそのまま。卓が停止したら古いプロセスの停止を確認し、同じ版・収録名・ポートで `resume` を指定し復旧鍵を標準入力に送る。受理済みの入力が残り、未入力の本人だけに聞き直す。代役も抽選のやり直しも不要。スレッドが失われ、本人として戻れない場合は中断として扱う。
+6. 同じ5席での感想戦が完了し、全員の完了表示を確認して卓を Ctrl+C で停止する。別の専用 TTY で `stty -echo; exec node --import tsx scripts/studio/room.ts export island02` を起動し、復旧鍵を送る。未完了の書き出しや既存ファイルの上書きは拒否される。
+7. `npm run studio:replay -- island02` が全員の回答・確定手と各時点の状態を再計算し、shared の `replayGame` でも照合する。検証後、HTML と JSON が生成される。対戦だけでよければここで終了。
+
+席の分離はローカルのアプリケーション層で行う。共有する OS の権限は別途必要に応じて分離する。ループバック以外へ公開せず、手動の上書きや複数の進行役による同じ卓の同時起動は避ける。カードの説明、交渉、割り込み、投票の入力形式は [packet.ts](../../scripts/studio/packet.ts)、合法性の正本は [shared](../../packages/shared/src/games/hellapagos/definition.ts) にある。
+
+## 記録から場面を探す
+
+- `record.json` は収録バージョン、配役、シード、回答・保留・確定手、状態照合用の値を持つ。現在のルールと照合できない古い対戦は、記録の version と一致する Git コミットの別チェックアウトで再生する。秘密を含む原本は編集しない。
+- `replay/replay.json` の timeline は0始まり。発言や感情は送信時の局面、操作は実行後の局面を参照する。position は positions の添字。各要素に state（完全な状態）と views（空文字キーは観戦者、他は席 ID）がある。turn は一斉回答の通し番号で、同じ turn の発言は互いを読んでからの応答とは限らない。
+- `replay/stats.json` は行動、在庫の追加、譲渡、救済、票、脱落、信頼度の自己申告を集計。木材から完成したいかだは完成させた席の欄に入る。個人での直接確保は水や食料の共有への追加とは区別する。信頼度は単発の主観的な自己申告として扱う。
+- `replay/editor.html` で視点、日付、編集用イベント番号を選べる。矢印、スライダー、再生ボタンで前後を確認する。編集者版の視点変更は表示だけの切り替え。公開範囲を小さくする場合は書き出し済みの別ファイルを使う。
+- `review.html` は動画と同じ親ディレクトリに置く。字幕・発言全文・話者から検索し、カットを選ぶと `film/movie.mp4` の時刻を移動できる。「記録」を開くと同じイベントの編集者リプレイに飛ぶ。書き出し前の原稿を確認している間は、前の MP4 と時刻が異なることがある。
+
+## 編集と書き出し
+
+`production-private.zip` を使う場合はプロジェクト直下で内容を復元する。ZIP 内の `.studio/` が隠しフォルダー扱いになる環境がある。新規の作業ツリーに復元すれば、前の編集データを上書きせずに比較できる。ユーザーが用意したボド箱のゲーム本体・既存の画像と、このブランチのコードが必要。Python 3 標準の zipfile で展開できる。
+
+### 素材
+
+| 場所 | 内容 |
+| --- | --- |
+| `.studio/art/` | 5人の透過 PNG と生成指示。各3列×2行。通常、喜び、怒り、不安、驚き、発話の順。組み込みの imagegen でベガを最初に作成し、他4人では統一感のためベガの原画を参照 |
+| `.studio/sound/` | Sound で作ったステレオ WAV。通常島内の island、相談の huddle、懸念の tide、緊張の tension、回想の sunset。効果音は splash・wood・card・vote・bell・thud・wind・surf。再編集用 ZIP は使用した音源を収録 |
+| `.studio/fonts/` | 指定4書体と OFL。文字をゲームの画像素材に焼き込まず毎フレーム描く |
+| `.studio/voice/` | テキスト、合成条件、エンジン識別名をキーにした読み上げ WAV と読みの記録。発話内容を含むため非公開 |
+| `packages/client/public/hellapagos/` | ボド箱で使っている島、気象、難破船の札、行動、いかだの既存素材 |
+
+### 編集用 JSON
+
+`.studio/収録名/edit.json` に [Shot 型](../../scripts/studio/film/script.ts) の配列を置く。イベント番号は編集用 HTML または replay.json の timeline で確認する。下の例は本番とは別の `npm run studio:sample` 用ダミー記録に対応する。
+
+```json
+[
+  {"event":0,"scene":"title","chapter":"導入","text":"試写用映像です。","music":"island"},
+  {"event":2,"scene":"table","source":"publicSpeech","text":"今日は雨だね。"},
+  {"event":2,"scene":"aside","source":"privateComment","text":"実は斧がある。","reading":"じつは、おのがある。","effect":"card"}
+]
+```
+
+- `source` のない行はナレーション。引用は該当イベントのセリフの連続した一部分に限る。長いものは同じイベントで文節ごとに分ける。本人の公開発言は publicSpeech、本音は privateComment と aside の組、取材は review と interview と0始まりの reviewIndex。引用中の ID の日本語表記と音声入力用の reading は字幕の原文から分離して管理する。
+- `table` は5席の全景、`duet` は話者と partner、`aside` は本人の手札と信頼度。aside に `"echo":{"event":2,"text":"今日は雨だね。"}` を渡せば、同じ人物のそれまでの発言と本音を並べられる。過去の発言を後日の同意として扱わない。
+- `day` は天候を公開したイベント、`board` は実画面の共有欄。label に「水」「食料」「木材」「いかだ」のどれかを入れると該当欄を指せる。`action` は行動、`roll` は釣りか追加伐採の抽選結果、`card` は使用済みの札の記録を入力。各場面の event には発言と同じ turn であっても操作そのものの番号を指定する。
+- `vote` は開票前後に応じて表示が変わる。開票後に label を「一斉開票」とすると順に見せる。決選の裁定や追加の一票とは分ける。指名直後は救済できる可能性があり、脱落が確定した局面のみに `exit` を使う。
+- `ledger` は終局後の共有への追加量。label が「行動回数」なら行動別と使用札の回数。`history` は focus で指定した本人が申告した信頼度の変化。`stats` の items は時計回りの席順に対応する。数値を入力する場合は stats.json と照合する。
+- `chapter` は MP4 の章と概要欄用の時刻。`music` は次に指定するまで引き継ぎ、none で無音楽。`effect` はそのカットの冒頭で1回。`pause` は声の後の秒数、`hold` はカット全体の最短秒数。`transition` は章替わりのワイプ。章の時刻は [YouTube の条件](https://support.google.com/youtube/answer/9884579?hl=ja) に合わせて確認する。
+
+### コマンド
+
+```sh
+npm run studio:replay -- island01
+npm run studio:film -- island01 prepare
+npm run studio:storyboard -- island01
+npm run studio:film -- island01 render
+npm run studio:storyboard -- island01 movie
+npm run studio:audit -- island01
+npm run studio:thumbnail -- island01
+```
+
+1. prepare で実測した音声長からカット位置を決め、`film/timeline.json`、`film/subtitles.srt`、`film/readings.tsv`、`film/mix.wav`、`film/mix.mp3`、`credits.txt`、`chapters.txt`、`review.html` を作る。読みを変更する場合は edit.json の reading を調整し再度 prepare。字幕は維持される。タイムラインは自動生成するため直接編集しない。
+2. storyboard は発話中の代表フレームを12カット単位で並べる。`qc/draft/` と `qc/labels.json` で視認性を確認する。render は音声の準備も兼ね、カットごとのキャッシュを使って映像を再生成する。異なる edit ファイルは `npm run studio:film -- island01 render 別案.json` と指定できる。出力先は常に同じなので比較する版を先に保管する。
+3. `film/movie.mp4` は H.264、1920×1080、30 fps、BT.709、AAC ステレオ48 kHz。movie モードの storyboard は実ファイルを復号して `qc/movie/` に一覧を作る。audit は時間、字幕、録音との対応、黒画面、フリーズ、長い無音、ラウドネスとトゥルーピークを確認する。音声のずれは波形の強弱を10ミリ秒刻みで比較した推定値。誤読や発言のニュアンスは `readings.tsv`、再生、元の記録で別途確認する。
+4. 音声設定は [voice.ts](../../scripts/studio/film/voice.ts) の voices を変更。Engine を替える場合は SpeechEngine を実装し、版名を変更して48 kHz・16 bit・モノラル PCM WAV を返す。利用条件とクレジットも更新する。音量や BGM 素材だけを同じ時刻のまま変えるなら `npm run studio:film -- island01 mix` が使える。映像キャッシュがない場合は render を使う。
+5. thumbnail は cover.json がなければ3案を `covers/` に出力する。選んだ JSON を同じ収録の cover.json として保存して再実行すると `thumbnail.jpg` ができる。
+6. 自作の `titles.txt`、`description.txt`、`production.json`（収録の方式と検証の記録）を収録フォルダーに置く。Python 3 で `npm run studio:pack -- island01` を実行し、`.studio/delivery/island01/` に公開候補だけの ZIP と非公開の制作資料 ZIP を分けて作る。どちらもチェックサムを含む。投稿や公開の操作はしない。
+
+### 再利用の範囲
+
+- 同じメンバーでも新しい5スレッド・新しい収録名で再抽選する。人格を変えるときは新しい cast の profile を変更する。人数はゲーム側で3〜12人、実行環境では同時に維持できる独立席数まで。今回の Codex では親と5席の合計6枠。5人以外の映像にはレイアウト、人物、声、集計表示、サムネイルを変更する。
+- 別のゲームは [game.ts](../../scripts/studio/game.ts) で GameDefinition・手の表現と列挙・乱数を接続し、match の参加者・相談・割り込みと packet のルール説明・公開範囲を適合させる。リプレイの View、集計、画像も専用のものが必要。卓の認証、保存、録音のタイミングと映像の結合は再利用できる。
+- 収録不要の確認には `npm run studio:preview` で画面一覧、`npm run studio:sample` でテスト用の短い動画を生成できる。sample の初回には音声エンジンと対応する音源が必要。テストの手順や固定配札を実際のプレイヤーに渡さない。
