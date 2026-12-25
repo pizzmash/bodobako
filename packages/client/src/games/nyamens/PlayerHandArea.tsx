@@ -1,178 +1,62 @@
-import type { NyaMensPlayerView } from "@bodobako/shared";
-import { PawPrint } from "lucide-react";
-import { PlayingCard } from "../../components/PlayingCard";
-import { NYAMENS_ACCENT as ACCENT } from "../../styles/tokens";
-import { cardColor } from "./nyaUtils";
+import { Check } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CardRow, Die } from "./CardButton";
+import { type TableProps } from "./nyaUtils";
+import { EventBadge } from "./WorkshopArt";
 
-const PLAYER_COLORS = [
-  "#0EA5E9", "#10B981", "#F59E0B", "#A855F7", "#EC4899",
-];
+export function PlayerHandArea({ state, myId, onMove }: TableProps) {
+  const { myHand, mySelectedCards, otherSelectedCounts, playerOrder, okamiActive } = state;
+  const duty = playerOrder[state.repairDutyIndex] === myId;
+  const totalHand = myHand.length + Object.values(state.otherHandCounts).reduce((a,b) => a + b, 0);
+  const required = okamiActive ? playerOrder.length : Math.min(state.diceResult ?? 0, totalHand);
 
-interface PlayerHandAreaProps {
-  state: NyaMensPlayerView;
-  myId: string;
-  playerNames: Record<string, string>;
-  onSelectCards?: (cards: number[]) => void;
-  onConfirm?: () => void;
-}
-
-export function PlayerHandArea({ state, myId, playerNames, onSelectCards, onConfirm }: PlayerHandAreaProps) {
-  const {
-    phase,
-    myHand,
-    mySelectedCards,
-    totalSelectedCount,
-    otherSelectedCounts,
-    diceResult,
-    okamiActive,
-    playerOrder,
-    repairDutyIndex,
-    otherHandCounts,
-  } = state;
-  const isDuty = playerOrder[repairDutyIndex] === myId;
-
-  if (phase !== "card-selection") return null;
-
-  // 全手札合計がサイコロ結果より少ない場合は全手札が実効的な必要枚数
-  const totalHandCards = myHand.length + Object.values(otherHandCounts).reduce((s, n) => s + n, 0);
-  const required = okamiActive ? null : Math.min(diceResult ?? 0, totalHandCards);
-  const myCount = mySelectedCards.length;
-
-  const toggle = (card: number) => {
-    if (!onSelectCards) return;
-    const already = mySelectedCards.includes(card);
-    if (already) {
-      onSelectCards(mySelectedCards.filter((c: number) => c !== card));
-    } else {
-      onSelectCards([...mySelectedCards, card]);
+  // 返信を待たずに2枚目を選んでも、直前に送った集合に対して追加・解除する。
+  const [pending, setPending] = useState<number[] | null>(null);
+  const selected = pending ?? mySelectedCards;
+  const count = state.totalSelectedCount - mySelectedCards.length + selected.length;
+  const confirmed = pending === null || (pending.length === mySelectedCards.length && pending.every(c => mySelectedCards.includes(c)));
+  useEffect(() => {
+    if (!pending) return;
+    if (confirmed) {
+      setPending(null);
+      return;
     }
-  };
+    // 通信が切れた場合は受信済みの表示に戻す。
+    const timeout = setTimeout(() => setPending(null), 3000);
+    return () => clearTimeout(timeout);
+  }, [pending, confirmed]);
 
-  const confirmReady = isDuty
-    ? okamiActive
-      ? mySelectedCards.length === 1 && totalSelectedCount === playerOrder.length
-      : totalSelectedCount === required
-    : false;
+  function toggle(card: number) {
+    const cards = selected.includes(card) ? selected.filter(c => c !== card) : okamiActive ? [card] : [...selected, card];
+    setPending(cards);
+    onMove({ type: "select-cards", cards });
+  }
+
+  const ready = confirmed && count === required &&
+    (!okamiActive || (selected.length === 1 && Object.values(otherSelectedCounts).every(n => n === 1)));
 
   return (
-    <div
-      style={{
-        background: "rgba(255,255,255,0.04)",
-        borderRadius: 14,
-        padding: "14px 12px",
-        display: "flex",
-        flexDirection: "column",
-        gap: 12,
-      }}
-    >
-      {/* ヘッダー */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        {okamiActive && (
-          <span
-            className="nya-event-banner"
-            style={{
-              background: "#854D0E",
-              color: "#FEF08A",
-              borderRadius: 8,
-              padding: "3px 10px",
-              fontWeight: 700,
-              fontSize: "0.75rem",
-            }}
-          >
-            <PawPrint size={12} className="inline mr-1" /> オオカミ！全員必ず1枚
-          </span>
-        )}
-        <span style={{ color: "#94a3b8", fontSize: "0.78rem", marginLeft: "auto" }}>
-          {okamiActive
-            ? `選択中: ${myCount}枚（全体: ${totalSelectedCount}枚）`
-            : `必要: ${required}枚 / 全体選択: ${totalSelectedCount}枚`}
-        </span>
+    <>
+      <div className="nya-task" role="status">
+        {okamiActive ? <EventBadge event="okami" /> : <Die value={state.diceResult} />}
+        <div>
+          <h3>{okamiActive ? "オオカミ　1人1枚" : "みんなで" + required + "枚選ぼう"}</h3>
+          <p>必要: {required}枚 / 全体選択: {count}枚</p>
+        </div>
       </div>
-
-      {/* 手札 */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {myHand.map((card: number) => {
-          const selected = mySelectedCards.includes(card);
-          return (
-            <PlayingCard
-              key={card}
-              label={card}
-              width={44}
-              height={54}
-              faceBackground={cardColor(card)}
-              textColor="#1a1a2e"
-              borderColor="#fff"
-              clickable
-              highlighted={selected}
-              onClick={() => toggle(card)}
-              style={{ fontSize: "1rem" }}
-            />
-          );
-        })}
-        {myHand.length === 0 && (
-          <span style={{ color: "#475569", fontSize: "0.8rem" }}>手札なし</span>
+      <CardRow cards={myHand} selected={selected} onPick={toggle} />
+      <div className="nya-controls">
+        <p data-warning={count > required}>
+          {count > required ? "全体で" + (count - required) + "枚多く選んでいます" :
+            count < required ? "あと" + (required - count) + "枚" :
+            !confirmed ? "送信中…" : duty ? "枚数がそろいました" : "当番が確定するまで変更できます"}
+        </p>
+        {duty && (
+          <button className="nya-primary" disabled={!ready} onClick={() => onMove({ type: "confirm-submission" })}>
+            <Check size={19} />修理を確定する
+          </button>
         )}
       </div>
-
-      {/* 当番の確定ボタン */}
-      {isDuty && (
-        <button
-          disabled={!confirmReady}
-          onClick={onConfirm}
-          style={{
-            padding: "10px 24px",
-            borderRadius: 10,
-            border: "none",
-            background: confirmReady ? ACCENT : "#374151",
-            color: confirmReady ? "#fff" : "#6b7280",
-            fontWeight: 700,
-            fontSize: "0.9rem",
-            cursor: confirmReady ? "pointer" : "not-allowed",
-            transition: "all 0.2s",
-            boxShadow: confirmReady ? `0 0 12px ${ACCENT}80` : "none",
-            alignSelf: "flex-end",
-          }}
-        >
-          修理を確定する →
-        </button>
-      )}
-
-      {/* 他プレイヤー提出状況（リアルタイム同期） */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {playerOrder
-          .filter((pid: string) => pid !== myId)
-          .map((pid: string) => {
-            const globalIdx = playerOrder.indexOf(pid);
-            const color = PLAYER_COLORS[globalIdx % PLAYER_COLORS.length]!;
-            const selectedCount = otherSelectedCounts[pid] ?? 0;
-            const handCount = otherHandCounts[pid] ?? 0;
-            const name = playerNames[pid] ?? pid.slice(0, 10);
-            const hasSelected = selectedCount > 0;
-            return (
-              <div
-                key={pid}
-                style={{
-                  background: hasSelected ? `${color}18` : "rgba(255,255,255,0.06)",
-                  border: `1px solid ${hasSelected ? color + "50" : "transparent"}`,
-                  borderRadius: 8,
-                  padding: "5px 10px",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  fontSize: "0.72rem",
-                  color: hasSelected ? color : "#94a3b8",
-                  transition: "all 0.2s",
-                }}
-              >
-                <span style={{ fontWeight: hasSelected ? 700 : 400 }}>{name}</span>
-                <span style={{ color: hasSelected ? color : "#475569" }}>
-                  {hasSelected ? `${selectedCount}枚選択中` : `手札${handCount}枚`}
-                </span>
-                {hasSelected && <span style={{ fontSize: "0.8rem" }}>✓</span>}
-              </div>
-            );
-          })}
-      </div>
-    </div>
+    </>
   );
 }

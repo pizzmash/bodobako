@@ -1,131 +1,62 @@
-import type { NyaMensPlayerView } from "@bodobako/shared";
-import { AlertTriangle, HelpCircle } from "lucide-react";
+import { Ban, Check, ScanEye } from "lucide-react";
+import { useState } from "react";
+import { useParticipantProfiles } from "../../components/AppHeader/hooks/useParticipantProfiles";
 import { Avatar } from "../../components/ui/Avatar";
-import { NYAMENS_ACCENT as ACCENT } from "../../styles/tokens";
-import { DANGER } from "./nyaUtils";
+import { eventInfo, nameOf, type TableProps } from "./nyaUtils";
+import { EventBadge } from "./WorkshopArt";
 
-interface VoteViewProps {
-  state: NyaMensPlayerView;
-  myId: string;
-  playerNames: Record<string, string>;
-  photoURLs?: Record<string, string>;
-  onVote?: (target: string | "none") => void;
-}
-
-export function VoteView({ state, myId, playerNames, photoURLs = {}, onVote }: VoteViewProps) {
-  const { playerOrder, votes } = state;
-  const myVote = votes?.[myId];
-  const votedCount = Object.keys(votes ?? {}).length;
+/** シロクマと投票は、候補を選んでから本人の名前を再確認して送信する。 */
+export function VoteView({ state, myId, players, onMove }: TableProps) {
+  const [profiles] = useParticipantProfiles(players);
+  const [candidate, setCandidate] = useState<string | null>(null);
+  const vote = state.phase === "vote";
+  const voted = state.votes?.[myId];
+  const selected = voted ?? candidate;
+  const hasVote = voted !== undefined;
+  const empty = selected && (selected === myId ? state.myHand.length : state.otherHandCounts[selected]) === 0;
+  const choose = (id: string) => setCandidate(candidate === id ? null : id);
+  function submit() {
+    if (hasVote || !candidate) return;
+    onMove(vote ? { type: "vote", target: candidate } : { type: "shirokuma-target", playerId: candidate });
+  }
 
   return (
-    <div
-      style={{
-        background: "rgba(220, 38, 38, 0.08)",
-        border: "2px solid rgba(220, 38, 38, 0.3)",
-        borderRadius: 16,
-        padding: 20,
-        display: "flex",
-        flexDirection: "column",
-        gap: 16,
-      }}
-    >
-      <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: "1.3rem", fontWeight: 800, color: "#fca5a5", marginBottom: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-          <AlertTriangle size={20} className="inline mr-2" /> 修理失敗！
-        </div>
-        <div style={{ color: "#94a3b8", fontSize: "0.85rem" }}>
-          アサシンは誰ですか？投票してください。
-        </div>
-        <div style={{ color: "#94a3b8", fontSize: "0.75rem", marginTop: 4 }}>
-          {votedCount} / {playerOrder.length} 人 投票済み
+    <div className="nya-choose">
+      <div className="nya-task">
+        {vote ? <ScanEye size={34} /> : <EventBadge event="shirokuma" />}
+        <div>
+          <h3>{vote ? "アサシンは誰ですか？" : "シロクマ　1人を指名"}</h3>
+          <p>{vote ? Object.keys(state.votes ?? {}).length + " / " + state.playerOrder.length + " 人 投票済み" : eventInfo.shirokuma.text}</p>
         </div>
       </div>
-
-      {/* プレイヤー一覧 */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))",
-          gap: 10,
-        }}
-      >
-        {playerOrder.map((pid: string) => {
-          const isMe = pid === myId;
-          const isSelected = myVote === pid;
-          const hasVoted = myVote !== undefined;
-          const name = playerNames[pid] ?? pid.slice(0, 12);
-          const photoURL = photoURLs[pid];
-
+      <div className="nya-names" role="group" aria-label={vote ? "投票先" : "指名候補"}>
+        {state.playerOrder.map(id => {
+          const player = players.find(p => p.id === id);
+          const name = player?.name ?? "相手";
           return (
-            <button
-              key={pid}
-              disabled={hasVoted}
-              onClick={() => !hasVoted && onVote?.(pid)}
-              style={{
-                padding: "12px 8px",
-                borderRadius: 12,
-                border: isSelected ? `2px solid ${DANGER}` : "2px solid rgba(255,255,255,0.08)",
-                background: isSelected ? `${DANGER}20` : "rgba(255,255,255,0.05)",
-                color: isSelected ? "#dc2626" : "#1e293b",
-                fontWeight: isSelected ? 700 : 500,
-                fontSize: "0.82rem",
-                cursor: hasVoted ? "default" : "pointer",
-                transition: "all 0.15s",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 6,
-                boxShadow: isSelected ? `0 0 10px ${DANGER}50` : "none",
-              }}
-            >
-              {/* アバター */}
-              <Avatar photoURL={photoURL} displayName={name} size={36} />
-              <span
-                style={{
-                  maxWidth: "100%",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  display: "block",
-                }}
-              >
-                {name}
-              </span>
-              {isMe && (
-                <span style={{ color: ACCENT, fontSize: "0.65rem" }}>（自分）</span>
-              )}
-              {votes?.[pid] !== undefined && (
-                <span style={{ color: "#94a3b8", fontSize: "0.65rem" }}>✓ 投票済</span>
-              )}
+            <button key={id} disabled={hasVote} aria-pressed={id === selected} title={name} onClick={() => choose(id)}>
+              <Avatar photoURL={player?.userId ? profiles[player.userId]?.photoURL : undefined} displayName={name} size={24} />
+              <b className="truncate">{name}</b>
+              {id === myId && <small>自分</small>}
+              {vote ? (state.votes?.[id] && <Check size={16} aria-label="投票済" />)
+                : <small>{id === myId ? state.myHand.length : state.otherHandCounts[id]}枚</small>}
             </button>
           );
         })}
+        {vote && (
+          <button disabled={hasVote} aria-label="無投票（アサシンはいないと思う）"
+            aria-pressed={selected === "none"} onClick={() => choose("none")}>
+            <Ban size={18} />無投票
+          </button>
+        )}
       </div>
-
-      {/* 無投票ボタン */}
-      <button
-        disabled={myVote !== undefined}
-        onClick={() => myVote === undefined && onVote?.("none")}
-        style={{
-          padding: "10px 20px",
-          borderRadius: 10,
-          border: myVote === "none" ? `2px solid ${ACCENT}` : "2px solid rgba(255,255,255,0.1)",
-          background: myVote === "none" ? `${ACCENT}20` : "rgba(255,255,255,0.05)",
-          color: myVote === "none" ? ACCENT : "#64748b",
-          fontWeight: 600,
-          fontSize: "0.85rem",
-          cursor: myVote !== undefined ? "default" : "pointer",
-          transition: "all 0.15s",
-          alignSelf: "center",
-        }}
-      >
-        <HelpCircle size={14} className="inline mr-1" /> 無投票（アサシンはいないと思う）
-      </button>
-
-      {myVote !== undefined && (
-        <div style={{ textAlign: "center", color: "#94a3b8", fontSize: "0.8rem" }}>
-          投票済み。他のプレイヤーを待っています...
-        </div>
+      {!vote && empty && <p role="alert">手札が0枚の人を指名すると修理に失敗します。</p>}
+      {hasVote ? <p role="status">投票済み。他のプレイヤーを待っています…</p> : (
+        <button className="nya-primary" disabled={!candidate} onClick={submit}>
+          {candidate === "none" ? "無投票で確定" : candidate
+            ? <><span className="truncate">{nameOf(players, candidate)}</span>{vote ? "に投票" : "を指名"}</>
+            : vote ? "投票先を選んでください" : "指名する人を選んでください"}
+        </button>
       )}
     </div>
   );

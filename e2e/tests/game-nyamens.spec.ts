@@ -56,6 +56,20 @@ test.describe("ニャーメンズゲーム", () => {
   });
 });
 
+labTest("ニャーメンズの5人卓で修理台と手札を見ながら当番がサイコロを振れる", async ({ page }) => {
+  await page.goto("/__dev/games/nyamens/roll?board=1");
+  const shop = page.locator(".nya-shop");
+  for (const [width, height] of [[1536, 864], [490, 780], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await expect(shop.getByRole("region", { name: "修理台" })).toBeInViewport({ ratio: .99 });
+    await expect(shop.getByRole("group", { name: "自分の手札" })).toBeInViewport({ ratio: .99 });
+    await expect(roll(page)).toBeInViewport({ ratio: .99 });
+    await expect.poll(() => shop.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  }
+  await roll(page).click();
+  await expect(shop.getByRole("status")).toContainText("必要: 5枚");
+});
+
 // ランダムな出目を引き直さずに、提出人数、確定権限、公開の境界を毎回検査する。
 labTest("ニャーメンズで各席が1枚ずつ提出し、当番が確定するまで相手の数字を隠す", async ({ page }) => {
   await page.goto("/__dev/games/nyamens/selection?size=390x844");
@@ -77,7 +91,80 @@ labTest("ニャーメンズで各席が1枚ずつ提出し、当番が確定す�
   await expect(confirm).toBeEnabled();
   await expect(theirs).toHaveCount(0);
   await confirm.click();
-  await expect(board.getByText(/公開カード（配置先を選んでください/)).toBeVisible();
+  await expect(board.getByRole("heading", { name: "公開カード" })).toBeVisible();
   await expect(mine).toBeVisible();
   await expect(theirs).toBeVisible();
+});
+
+labTest("ニャーメンズのオオカミでは選んだ1枚を差し替え、当番は全員が揃うまで確定できない", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/__dev/games/nyamens/wolf?board=1");
+  const board = page.locator("[data-game-board]");
+  const hand = board.getByRole("group", { name: "自分の手札" });
+  const confirm = board.getByRole("button", { name: "修理を確定する" });
+  await expect(board.getByRole("heading", { name: /オオカミ/ })).toBeVisible();
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  const cards = hand.getByRole("button");
+  await cards.first().click();
+  await cards.last().click();
+  await expect(cards.first()).toHaveAttribute("aria-pressed", "false");
+  await expect(cards.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(board.getByRole("status")).toContainText("全体選択: 1枚");
+  await expect(confirm).toBeDisabled();
+});
+
+labTest("ニャーメンズの修理履歴を確認し、交換できる手札でチューニングしてシロクマを指名する", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/__dev/games/nyamens/tuning?board=1");
+  const board = page.locator("[data-game-board]");
+  const swap = board.getByRole("button", { name: "交換する", exact: true });
+  await board.getByRole("button", { name: /修理の内訳/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("1 → 6 → 10 → 14");
+  await page.keyboard.press("Escape");
+  await expect(swap).toBeDisabled();
+  const up = board.getByRole("button", { name: "アップと交換（14）" });
+  await up.click();
+  const hand = board.getByRole("group", { name: "自分の手札" });
+  await expect(hand.getByRole("button", { name: "3" })).toBeDisabled();
+  await hand.getByRole("button", { name: "16" }).click();
+  await expect(swap).toBeEnabled();
+  await up.click();
+  await expect(swap).toBeDisabled();
+  await up.click();
+  await hand.getByRole("button", { name: "16" }).click();
+  await swap.click();
+  await expect(board.getByRole("button", { name: "アップ（16）" })).toBeDisabled();
+  const targets = board.getByRole("group", { name: "指名候補" });
+  await expect(targets.getByRole("button")).toHaveCount(5);
+  await targets.getByRole("button", { name: /自分/ }).click();
+  await expect(board.getByRole("button", { name: /かえで.*を指名/ })).toBeEnabled();
+  await targets.getByRole("button", { name: /あおい/ }).click();
+  await board.getByRole("button", { name: /あおい.*を指名/ }).click();
+  await expect(targets).toHaveCount(0);
+  await expect(board.getByRole("group", { name: "公開カード" })).toBeVisible();
+});
+
+labTest("ニャーメンズの投票先は確定前に変更でき、全員の投票後に役職と票を開示する", async ({ page }) => {
+  await page.goto("/__dev/games/nyamens/vote?size=390x844");
+  const board = page.frameLocator("iframe").locator("[data-game-board]");
+  const targets = board.getByRole("group", { name: "投票先" });
+  const none = targets.getByRole("button", { name: /無投票/ });
+  await targets.getByRole("button", { name: /あおい/ }).click();
+  await expect(board.getByRole("button", { name: /あおい.*に投票/ })).toBeEnabled();
+  await none.click();
+  await expect(targets.getByRole("button", { name: /あおい/ })).toHaveAttribute("aria-pressed", "false");
+  await board.getByRole("button", { name: "無投票で確定" }).click();
+  await expect(none).toBeDisabled();
+  for (const [index, id] of ["b", "c", "d", "e"].entries()) {
+    await page.getByLabel("視点").selectOption(id);
+    await expect(board.getByText(`${index + 1} / 5 人 投票済み`)).toBeVisible();
+    await expect(board.getByText("投票結果 / 役職")).toHaveCount(0);
+    await targets.getByRole("button", { name: /あおい/ }).click();
+    await board.getByRole("button", { name: /あおい.*に投票/ }).click();
+  }
+  await expect(board.getByText("アサシンを逮捕しました")).toBeVisible();
+  await expect(board.getByText("→ 無投票")).toHaveCount(1);
+  await expect(board.getByText("→ あおい")).toHaveCount(4);
+  await expect(board.getByText("アサシン", { exact: true })).toHaveCount(2);
+  await expect(board.getByRole("button", { name: "ロビーに戻る" })).toBeVisible();
 });
