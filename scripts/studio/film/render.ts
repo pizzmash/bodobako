@@ -5,6 +5,7 @@ import { basename, resolve } from "node:path";
 import { clearAllCache, loadImage } from "@napi-rs/canvas";
 import { captureBoards } from "./board.js";
 import { writeDesk } from "./review.js";
+import { metadata, mp3 } from "./metadata.js";
 import { digest } from "../match.js";
 import { type Replay } from "../replay.js";
 import { Director } from "./director.js";
@@ -52,9 +53,11 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   save("subtitles.srt", srt(clips));
   save("readings.tsv", readings(clips));
   writeDesk(replay, clips, resolve(folder, ".."));
+  metadata(folder, clips);
   console.log(clips.length + "カット・" + frames + "フレーム・" + (frames / fps).toFixed(3) + "秒");
   const wav = resolve(folder, "mix.wav");
   mix(clips, wav);
+  mp3(folder);
   if (mode === "prepare") return;
   await loadAssets();
   const boards = await captureBoards(replay, edit, folder);
@@ -84,7 +87,8 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   save("segments/list.txt", segments.join("\n"));
   const temp = folder + "/assembling.mp4";
   execFileSync("ffmpeg", ["-v","error","-y","-f","concat","-safe","1","-i",cache + "/list.txt",
-    "-i",wav,"-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac","-b:a","224k","-ar","48000",
+    "-i",wav,"-f","ffmetadata","-i",folder + "/chapters.ffmeta","-map_chapters","2",
+    "-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac","-b:a","224k","-ar","48000",
     "-movflags","+faststart","-metadata:s:a:0","language=jpn",temp]);
   const info = JSON.parse(execFileSync("ffprobe", ["-v","error","-show_streams","-of","json",temp], { encoding: "utf8" }));
   const [video, audio] = info.streams;

@@ -32,6 +32,7 @@
     "studio:audit": "tsx scripts/studio/film/audit.ts",
     "studio:storyboard": "tsx scripts/studio/film/storyboard.ts",
     "studio:thumbnail": "tsx scripts/studio/film/thumbnail.ts",
+    "studio:pack": "python3 scripts/studio/pack.py",
     "studio:preview": "tsx scripts/studio/film/preview.ts",
     "studio:sample": "tsx scripts/studio/film/sample.ts"
   },
