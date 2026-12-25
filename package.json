@@ -30,6 +30,7 @@
     "studio:replay": "tsx scripts/studio/export.ts",
     "studio:film": "tsx scripts/studio/film/export.ts",
     "studio:audit": "tsx scripts/studio/film/audit.ts",
+    "studio:storyboard": "tsx scripts/studio/film/storyboard.ts",
     "studio:preview": "tsx scripts/studio/film/preview.ts",
     "studio:sample": "tsx scripts/studio/film/sample.ts"
   },
