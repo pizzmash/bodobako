@@ -1,0 +1,128 @@
+import { living } from "../../../../packages/shared/src/games/hellapagos/common.js";
+import type { HellapagosAction, HellapagosBoard } from "../../../../packages/shared/src/games/hellapagos/types.js";
+import { phaseLabel, weather } from "../../decisions.js";
+import type { Director } from "../director.js";
+import { W, H, ease, type Paint } from "../paint.js";
+import { isPiece, palette, captionLines, type Mood } from "../script.js";
+import { piece, suit } from "../piece.js";
+
+export const navy = "#09182b", paper = "#fff5d8", white = "#fffdf5", sun = "#ffda38",
+  citrus = "#ffaf32", red = "#ff5858", aqua = "#75f4d8", pale = "#c9deec", panel = "#0c2236", edge = "#0b1525";
+export const supply = [
+  { key: "water", icon: "bottle", name: "水", color: "#65d8ff" },
+  { key: "food", icon: "sandwich", name: "食料", color: "#ffb85e" },
+  { key: "wood", icon: "wood", name: "木材", color: "#f4c17b" },
+  { key: "rafts", icon: "rafts", name: "いかだ", color: aqua },
+] as const;
+export const top = 116, floor = 842;
+export const middle = (top + floor) / 2;
+
+export function player(id: string) {
+  if (!isPiece(id)) throw Error("色駒の席を指定してください " + id);
+  return id;
+}
+
+export function pawn(d: Director, id: string, x: number, y: number, size: number, face = 0,
+  options: { out?: boolean; mood?: Mood; tilt?: number; signal?: boolean; mute?: boolean } = {}) {
+  const on = !options.mute && (id === d.c.speaker || id === d.c.second?.speaker);
+  piece(d, player(id), x, y, size, {
+    time: d.clock, level: on ? d.level : 0, face, tilt: options.tilt, signal: options.signal,
+    mood: options.out ? "out" : options.mood ?? (on && d.c.mood ? d.c.mood : d.expressions[d.c.event][id]),
+  });
+}
+
+export function label(d: Paint, id: string, x: number, y: number, w: number, h: number, text = "", out = false) {
+  const role = player(id), color = out ? "#9aaabd" : palette[role].color;
+  d.rect(x, y - h/2 + 3, w, h, edge, h * .25, edge, 6);
+  d.rect(x, y - h/2, w, h, color, h * .25, edge, 4);
+  suit(d, role, x + h * .49, y, h * .41, edge);
+  d.text(palette[role].ja + text, x + (w + .55*h) / 2, y - 1, h * .66, edge, "center", "Display", w - h);
+}
+
+export function tab(d: Paint, x: number, y: number, w: number, h: number, text: string, color = sun, font = .66) {
+  d.rect(x, y-h/2, w, h, color, Math.min(16,h*.2));
+  return d.text(text, x + w/2, y, h * font, edge, "center", "Heavy", w - 18);
+}
+
+export function plate(d: Paint, x: number, y: number, w: number, h: number, color = paper, radius = 18) {
+  d.rect(x, y+5, w, h, "#030d1a90", radius);
+  d.rect(x, y, w, h, color, radius, edge, 4);
+}
+
+export function lanyard(d: Paint, x: number, y: number, color: string, size = 1) {
+  d.group(() => {
+    d.g.translate(x, y);
+    d.g.scale(size, size);
+    d.rect(-10,-17,20,26,"#00000000",10,color,5);
+    d.rect(-17,-3,34,25,color,4);
+    d.circle(0,7,4,navy);
+    d.rect(-2,8,4,8,navy);
+  });
+}
+
+export function actionPicture(d: Paint, action: HellapagosAction, x: number, y: number, w: number, h: number) {
+  const index = { fish: 0, water: 1, chop: 2, search: 3 }[action];
+  d.image("actions", x, y, w, h, index % 2, Math.floor(index / 2), 2, 2, action === "chop" ? .43 : .5);
+}
+
+// 比較時は判定前を表示し、結果が出てから在庫の数字を更新する。
+export function header(d: Director, b: HellapagosBoard, title = phaseLabel(b), prev?: HellapagosBoard) {
+  const { name, rain, sky } = weather(b);
+  const danger = sky === "storm" || !!b.need || b.interrupt;
+  const accent = danger ? "#ff7464" : sun;
+  d.rect(0,0,W,top,navy);
+  d.rect(0,top-5,W,5,"#395169");
+  d.shape([0,0,245,0,209,top,0,top],accent);
+  d.text(b.day,75,54,89,navy,"center","Digits",90);
+  d.text("日目",157,61,39,navy);
+  d.text(title,273,55,49,white,"left","Display",255);
+  d.text(name + (rain === undefined ? "" : "　雨量 " + rain),583,32,34,sky === "storm" ? red : aqua,"left","Heavy",254);
+  d.text("生存 " + living(b).length + " 人",583,77,33,white,"left","Heavy",250);
+  for (const [i, item] of supply.entries()) {
+    const x = 861 + 257*i;
+    const value = b[item.key];
+    const changed = prev && value !== prev[item.key];
+    const color = !value && item.key !== "wood" && item.key !== "rafts" ? red : item.color;
+    d.rect(x,18,2,77,"#42576d");
+    if (changed) d.rect(x+8,9,241,94,color + "29",13);
+    d.item(item.icon, x+56,55,68);
+    d.text(item.name,x+102,54,33,white,"left","Heavy",item.key === "rafts" ? 87 : 73);
+    d.text(value,x+239,55,64,changed ? sun : color,"right","Digits",item.key === "rafts" ? 47 : 58);
+  }
+}
+
+export function lineBand(d: Director, note = "", tag = "判定") {
+  const { c, e } = d;
+  const voice = isPiece(c.speaker) ? c.speaker : undefined;
+  const secret = c.source === "privateComment";
+  const color = voice ? palette[voice].color : sun;
+  const scope = secret ? "非公開" : c.source === "review" ? "個別取材" : e.stage === "salon" && voice ? "感想戦" :
+    voice ? "公開発言" : c.text ? "解説" : tag;
+  d.rect(0,floor,W,H-floor,secret ? "#1c1032" : "#071326");
+  d.rect(0,floor,W,6,color);
+  if (!c.text && !note) return;
+  if (voice) {
+    label(d,voice,60,919,190,77,c.second ? "＆" + palette[c.second.speaker].ja : "");
+    d.text(scope,155,1003,42,secret ? "#ffce76" : white,"center","Heavy",215);
+  } else {
+    d.rect(63,905,183,96,"#ffffff0c",17,color,4);
+    d.text(scope,154,951,47,sun,"center","Display",157);
+  }
+  const lines = c.text ? captionLines(c) : [note];
+  const slide = 8 * (1 - ease(d.t/.16));
+  const x = 1062;
+  lines.forEach((value, i) => {
+    const size = d.text(value,x, (lines.length === 1 ? 952 : 908 + i*88) + slide,
+      lines.length === 1 ? 75 : 69,secret ? "#fff0ce" : white,"center","Heavy",1564);
+    if (c.text) d.minCaption = Math.min(d.minCaption,size);
+  });
+  d.rect(67,1051,1786,3,"#ffffff13");
+  d.rect(67,1051,1786*d.p,3,color + "a6");
+}
+
+export function wipe(d: Director) {
+  if (!d.c.transition || d.t >= .34) return;
+  const x = -288 + 2570 * ease(d.t / .34);
+  d.shape([x-2800,0,x+231,0,x-158,H,x-3200,H],sun);
+  d.shape([x-2800,0,x+169,0,x-220,H,x-3200,H],navy);
+}

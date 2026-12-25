@@ -27,6 +27,7 @@ export function readingFor(text: string) {
     .replaceAll("伐採", "ばっさい").replaceAll("水汲み", "みずくみ").replaceAll("船あさり", "ふねあさり")
     .replaceAll("黒玉", "くろだま").replaceAll("白玉", "しろだま").replaceAll("毒ヘビ", "どくへび")
     .replaceAll("Anti-venom", "解毒剤").replaceAll("手札", "てふだ").replaceAll("山札", "やまふだ")
+    .replace(/黄(?![色金昏緑土])/g, "きいろ").replaceAll("切り札", "きりふだ").replaceAll("札", "ふだ")
     .replaceAll("トタン板", "トタンいた").replaceAll("食料", "しょくりょう")
     .replaceAll("明後日", "あさって").replaceAll("丁か半か", "ちょうか、はんか")
     .replaceAll("一足遅", "ひとあしおそ").replaceAll("気が合", "きがあ").replaceAll("大食い", "おおぐい")

@@ -5,6 +5,8 @@ import type { HellapagosBoard } from "../../../packages/shared/src/games/hellapa
 import type { Moment, Replay } from "../replay.js";
 import { summarize } from "../stats.js";
 import { ledger, polls, trustHistory } from "./charts.js";
+import { contestFrame } from "./contest/frame.js";
+import { colorTable } from "./script.js";
 import { drawBag, drawCard, drawing, landed } from "./props.js";
 import { Paint, W, H, cream, dark, gold, ink, mint, ease, pop } from "./paint.js";
 import { actor, actors, ja, display, fps, palette, subtitleLines, captionLines, votesPerSecond, type Clip, type Mood } from "./script.js";
@@ -58,6 +60,10 @@ export class Director extends Paint {
     this.level = c.amplitude[frame - c.lead] ?? 0;
     this.g.reset();
     this.g.imageSmoothingQuality = "medium";
+    if (colorTable(this.replay.ids)) {
+      contestFrame(this);
+      return this.canvas;
+    }
     if (c.scene !== "harbor" && c.scene !== "memento") this.backdrop();
     const headed = ["table", "aside", "duet", "vote", "action", "exit", "card", "roll"].includes(c.scene);
     if (c.scene === "hook" || (headed && this.e.stage === "salon")) {

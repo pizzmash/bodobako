@@ -1,6 +1,6 @@
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { clearAllCache, loadImage } from "@napi-rs/canvas";
 import { captureBoards } from "./board.js";
@@ -41,6 +41,11 @@ function videoVersion(edit: Shot[], contest: boolean) {
     .concat(contest ? ["scripts/studio/film/piece.ts"] : actors.map(id => ".studio/art/" + id + ".png"),
       ["items", "shore", "actions", "weather", "voyage"].map(k => "packages/client/public/hellapagos/" + k + ".webp"));
   if (edit.some(c => c.scene === "harbor")) files.push(".studio/art/HARBOR.png");
+  if (contest) {
+    const dir = "scripts/studio/film/contest/";
+    files.push("scripts/studio/decisions.ts", ...readdirSync(dir).filter(f => f.endsWith(".ts")).sort().map(f => dir+f),
+      ...["cards","common","options","validation"].map(f => "packages/shared/src/games/hellapagos/"+f+".ts"));
+  }
   for (const id of illustrations) if (edit.some(c => c.image === id)) files.push(".studio/art/" + id + ".png");
   return digest(files.map(f => digest(readFileSync(f).toString("base64"))));
 }
@@ -82,6 +87,7 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
     const moment = replay.timeline[c.event];
     const file = digest([version, visualKey(c), c.scene === "board" ? boards.get(c.event) : null,
       ["ledger", "history", "polls"].includes(c.scene) || c.echo ? logVersion : null, moment, replay.ids, replay.positions[moment.position],
+      contest && moment.position ? replay.positions[moment.position - 1].state : null,
       dir.expressions[c.event],
       moment.position ? replay.positions[moment.position - 1].state.hands : []]) + ".mp4";
     const path = cache + "/" + file;

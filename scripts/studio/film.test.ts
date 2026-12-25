@@ -3,7 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { finishedFixture } from "./fixture.js";
+import { colorFixture, finishedFixture } from "./fixture.js";
+import { atSeat } from "./decisions.js";
+import { groups } from "./film/contest/deck.js";
 import { buildReplay } from "./replay.js";
 import { traces } from "./film/charts.js";
 import { alignment, checkChapters, checkTimeline } from "./film/inspect.js";
@@ -30,6 +32,19 @@ test("色駒は前作の原画なしで描画でき、5声とナレーション�
   }
 });
 
+test("色駒の表示で同じ札をまとめても枚数を保ち、選択表示の後の着地音だけを鳴らす", () => {
+  const r = buildReplay(colorFixture());
+  for (const [i, p] of r.positions.entries()) for (const id of r.ids) {
+    const seat = atSeat(r,i,id);
+    const all = groups(seat).flatMap(c => Array<string>(c.count).fill(c.kind));
+    assert.deepEqual(all.sort(),p.views[id].hand.map(c => c.kind).sort());
+    assert.deepEqual(seat.gear,p.views[id].equipment[seat.me]);
+  }
+  assert.equal(sourceText(r, { event: 2, scene: "aside", text: "実は斧がある。", source: "privateComment" }),"GREEN");
+  const drops = effectTimes(r,{ scene:"roll", event:4, text:"", effect:"wood" });
+  assert.deepEqual(drops.map(n=>Math.round(n*1000)),[832,982,1132,1282,1432]);
+});
+
 test("公開・非公開の取り違えと、実際にない引用を検出", () => {
   const r = buildReplay(finishedFixture());
   const speech: Shot = { event: 2, scene: "table", text: "今日は雨だね。", source: "publicSpeech" };
@@ -52,6 +67,7 @@ test("収録時の誤読を避け、任意の改行指定でも字幕原文を�
   assert.equal(captionLines({ text, breakAfter: "信頼度は、" }).join(""), text);
   assert.throws(() => captionLines({ text, breakAfter: "信頼は" }));
   assert.equal(readingFor("７日目に得た分と、水２。"), "なのかめに得たぶんと、水2。");
+  assert.equal(readingFor("黄の札、手札と切り札。"), "きいろのふだ、てふだときりふだ。");
   assert.equal(readingFor("明後日の山札からトタン板。丁か半か。"), "あさってのやまふだからトタンいた。ちょうか、はんか。");
 });
 

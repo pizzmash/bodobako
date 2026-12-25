@@ -77,3 +77,17 @@ export function finishedFixture(props = false) {
   send(m);
   return m.record;
 }
+
+// 色駒の試写にもテスト卓の提出内容をそのまま使い、新しいIDでゲーム側に再度適用する。
+export function colorFixture() {
+  const source = finishedFixture(true);
+  const map = { A: "RED", B: "BLUE", C: "YELLOW", D: "GREEN", E: "PURPLE" } as Record<string,string>;
+  const cast = Object.fromEntries(Object.values(map).map(id => [id, { name: id, profile: "試験用" }]));
+  const m = new Match({ ...source, cast, draw: { ...source.draw, entrants: Object.values(map) }, rounds: [] });
+  for (const round of source.rounds) for (const { id, at, ...d } of round.replies) {
+    if (d.action) d.action = d.action.split(" ").map(x => map[x] ?? x).join(" ");
+    if (d.trust) d.trust = Object.fromEntries(Object.entries(d.trust).map(([k,v])=>[map[k],v]));
+    m.submit(map[id],m.turn,d,at);
+  }
+  return m.record;
+}

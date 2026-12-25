@@ -16,7 +16,7 @@ class Proof extends Director {
     const px = super.text(...args);
     const width = this.g.measureText(String(value)).width;
     const left = x - (align === "right" ? width : align === "left" ? 0 : width / 2);
-    const caption = y >= 865;
+    const caption = y >= 865 && (!colorTable(this.replay.ids) || x > 280);
     if (String(value).trim() && (px < (caption ? 57 : font === "Digits" ? 24 : 26) ||
         left < 8 || left + width > W - 8 || y - px / 2 < 0 || y + px / 2 >= H))
       this.small.push(`${px}px ${value}`);
