@@ -60,6 +60,8 @@ width:100%;margin:5px 0;padding:8px 6px;line-height:1.35;color:var(--pale);font-
 #condition{font-size:14px;color:var(--pale);margin-top:9px}
 #cards{display:grid;gap:8px;margin-top:9px}#cards details,#gear details{margin:0;padding:0;background:#13273b;border:0;border-radius:9px;overflow:hidden}
 #cards details[open],#gear details[open]{box-shadow:0 0 0 2px #3a6b84}
+#cards details[aria-current="true"]{box-shadow:0 0 0 2px var(--gold);background:#28303a}
+#cards details[aria-current="true"] strong{color:var(--gold)}
 #cards summary,#gear summary{display:flex;align-items:center;color:inherit;gap:10px;padding:9px 13px 9px 10px}
 #cards summary span{flex:1;min-width:0}#cards summary strong{display:block;font-size:16px}#cards summary small{font-size:14px;font-weight:550;display:block}
 summary::-webkit-details-marker{display:none}
@@ -123,7 +125,7 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 <li><b>配給</b>　生存者全員に水と食料が１つずつ必要。足りないとカードで補うか、誰を外すかの投票です。同票ならリーダーが決めます。指名後も救済が可能。配給開始時にその資源が０なら個別に確保します。</li>
 <li><b>出航</b>　配給した後に、もう一度、全員分の水、食料、いかだが必要です。７〜12日目のどこかで嵐が来た日は、出航に足りない分も救済や投票で調整。翌日はありません。</li>
 </ul></details>
-<details><summary>このページの見方</summary><p>映像に合わせて発言者や手番の人に切り替わります。４択の場面は、その人が選ぶ直前で止めて表示します。日付と色を選び、「手番へ」で映像の該当箇所を開けます。特定の色を選んだ後は、その人を追い続けます。「自動」で話者の追跡に戻ります。</p><p>局面のつまみを動かすと動画を一時停止し、映像に使わなかった操作も１手ずつ見られます。「映像に同期」を押すと再生位置に戻ります。</p></details>
+<details><summary>このページの見方</summary><p>映像に合わせて発言者や手番の人に切り替わります。手札一覧では解説中の札を黄色い枠で示します。４択の場面は、その人が選ぶ直前で止めて表示します。日付と色を選び、「手番へ」で映像の該当箇所を開けます。特定の色を選んだ後は、その人を追い続けます。「自動」で映像の人物に戻ります。</p><p>局面のつまみを動かすと動画を一時停止し、映像に使わなかった操作も１手ずつ見られます。「映像に同期」を押すと再生位置に戻ります。</p></details>
 </section>
 <aside id="roster">
 <div class="spread"><h2>誰の手を見る？</h2><button id="auto" aria-pressed="true">自動</button></div>
@@ -166,13 +168,14 @@ function command(text,r){
 function cardInfo(kind,c){
   const card=dictionary[kind];
   const root=element("details"),summary=element("summary"),box=element("span");
-  box.append(element("strong",card.name));
+  box.append(element("strong",card.short));
   if(c){
     root.dataset.key=c.key;
     box.append(element("small",(c.drawn?"引いた札　":"")+card.hint,c.drawn?"fresh":""));
   }
   summary.append(pic(card.i),box);
   if(c)summary.append(element("em",c.flag,c.modes.includes("shoot")?"ready":c.usable?"ok":""));
+  if(card.short!==card.name)box.append(element("small","正式名　"+card.name,"sub"));
   root.append(summary,element("p",card.effect));
   if(c){
     const how=c.uses.map(([mode,...args])=>[modes[mode],...args.map(a=>actions[a]||name(a))].filter(Boolean).join(" "));
@@ -232,7 +235,9 @@ function render(){
   const covered=sync&&cue.flip!==undefined&&video.currentTime<cue.flip;
   if(sync)p=cue.p-(covered?1:0);
   const r=rows[p],day=days.find(d=>d.day===r.day);
-  selected=fixed||(sync&&cue.who)||r.pending||r.lead;
+  const mark=sync&&cue.highlights?.findLast(m=>m.time<=video.currentTime);
+  selected=fixed||mark?.id||(sync&&cue.who)||r.pending||r.lead;
+  const activeCard=mark?.id===selected?mark.kind:"";
   const i=ids.indexOf(selected),seat=r.seats[i],turns=day.turns[i],n=name(selected);
   $("follow").setAttribute("aria-pressed",String(sync));
   $("follow").textContent=sync?"映像に同期中":"映像に同期";
@@ -243,7 +248,7 @@ function render(){
   $("range").value=p;
   $("total").textContent=(p+1)+" / "+rows.length;
   $("prev").disabled=!p;$("forward").disabled=p===rows.length-1;
-  const key=[p,selected,fixed,sync].join("-");
+  const key=[p,selected,fixed,sync,activeCard].join("-");
   if(key===last)return;
   const same=last.split("-")[1]===selected;
   const expanded=same?[...$("cards").querySelectorAll("details[open]")].map(d=>d.dataset.key):[];
@@ -301,7 +306,12 @@ function render(){
   $("handtitle").textContent=n+"の手札　"+seat.cards.length+"枚";
   $("cards").replaceChildren();
   if(!seat.cards.length)$("cards").append(element("small","手札はありません"));
-  for(const c of seat.cards){const el=cardInfo(c.kind,c);el.open=expanded.includes(String(c.key));$("cards").append(el)}
+  for(const c of seat.cards){
+    const el=cardInfo(c.kind,c);
+    el.open=expanded.includes(String(c.key));
+    if(c.kind===activeCard)el.setAttribute("aria-current","true");
+    $("cards").append(el);
+  }
 }
 for(const day of days){
   const b=element("button",day.day+"日目");b.addEventListener("click",()=>jump(day.cue,day.p));$("days").append(b);

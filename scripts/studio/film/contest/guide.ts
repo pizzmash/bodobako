@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import { hellapagosCards, hellapagosKinds } from "../../../../packages/shared/src/games/hellapagos/cards.js";
 import { actionNames, living, supplyNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
-import { actionsSoFar, atSeat, dailyTurns, decisionAt, modeNames, phaseLabel, weather } from "../../decisions.js";
+import { actionsSoFar, atSeat, cardName, dailyTurns, decisionAt, modeNames, phaseLabel, weather } from "../../decisions.js";
 import type { Replay } from "../../replay.js";
 import { Paint } from "../paint.js";
 import { piece } from "../piece.js";
@@ -43,6 +43,7 @@ export function guideData(replay: Replay, clips: Clip[]) {
     return { time:c.start/fps, still:Math.min(c.frames/2,c.transition ? 13 : 6)/fps,
       p:e.position-(before?1:0), event:c.event, who:isPiece(who??"") ? who : undefined,
       flip:c.flipAt===undefined?undefined:c.start/fps+c.flipAt,
+      highlights:c.highlights?.map(({id,kind,at})=>({id,kind,time:c.start/fps+at})),
       chapter:c.chapter, before };
   });
   const days = dailyTurns(replay).map(day => ({
@@ -55,7 +56,7 @@ export function guideData(replay: Replay, clips: Clip[]) {
       p:timeline[event].position-1, event, cue:cues.findIndex(c=>c.event===event && c.before),
     }))),
   }));
-  const dictionary = Object.fromEntries(hellapagosKinds.map((k,i)=>[k,{...hellapagosCards[k],i}]));
+  const dictionary = Object.fromEntries(hellapagosKinds.map((k,i)=>[k,{...hellapagosCards[k],short:cardName(k),i}]));
   return { ids, rows, cues, days, dictionary, modes:modeNames, actions:actionNames };
 }
 

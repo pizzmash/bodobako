@@ -137,7 +137,10 @@ test("手札ガイドで日にち・色・札の効果・手番・手動の局�
   const folder=mkdtempSync(join(tmpdir(),"bodo-guide-"));
   t.after(()=>rmSync(folder,{recursive:true,force:true}));
   const {replay,clips}=await table(folder);
-  writeGuide(replay,clips,folder);
+  const opening={...clips[0],scene:"inventory" as const,highlights:[
+    {at:.1,id:"GREEN",kind:"axe" as const},{at:1,id:"YELLOW",kind:"shell" as const},
+  ]};
+  writeGuide(replay,[opening,...clips.map(c=>({...c,start:c.start+opening.frames}))],folder);
   const browser=await chromium.launch();
   t.after(()=>browser.close());
   const page=await browser.newPage();
@@ -145,8 +148,27 @@ test("手札ガイドで日にち・色・札の効果・手番・手動の局�
   page.setDefaultTimeout(3500);
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto(pathToFileURL(join(folder,"guide.html")).href);
+  const current=page.locator('#cards details[aria-current="true"] strong');
+  const showAt=async(time:number)=>page.locator("video").evaluate((el,t)=>{
+    if(!(el instanceof HTMLVideoElement))throw Error("動画がありません");
+    el.currentTime=t;
+    el.dispatchEvent(new Event("timeupdate"));
+  },time);
+  await showAt(.5);
+  assert.equal(await current.textContent(),"斧");
+  await showAt(1.1);
+  assert.equal(await current.textContent(),"ほら貝");
+  await page.locator("#person button").nth(1).click();
+  assert.match(await page.innerText("#handtitle"),/緑の手札/);
+  assert.equal(await current.count(),0);
+  await page.click("#auto");
+  assert.equal(await current.textContent(),"ほら貝");
   assert.equal(await page.locator("#person button").count(),5);
   await page.locator("#days button").first().click();
+  assert.equal(await current.count(),0);
+  await page.locator("#person button").last().click();
+  assert.match(await page.innerText("#cards"),/車の鍵[\s\S]*正式名　高級車の鍵/);
+  await page.click("#auto");
   await page.click("#compareTitle");
   assert.equal(await page.locator("#list button").count(),5);
   assert.equal(await page.locator("#list .chosen").count(),5);
