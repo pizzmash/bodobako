@@ -3,12 +3,28 @@ import { ledger, polls, trustHistory } from "../charts.js";
 import { focusHand, inventory } from "./deck.js";
 import { lineBand, wipe } from "./skin.js";
 import { day, supplyCheck, turn } from "./turn.js";
+import { cast, finalBoard, finish, opening, rules } from "./intro.js";
+import { duet, interview, table, cardPlay } from "./talk.js";
+import { exit, exchange, shot, vote } from "./conflict.js";
 
 export function contestFrame(d: Director) {
   const { c, replay, t, stats } = d;
   d.backdrop();
   let note = "";
   switch (c.scene) {
+    case "title": opening(d); break;
+    case "cast": cast(d); break;
+    case "rule": rules(d); break;
+    case "table": table(d); break;
+    case "hook": case "duet": duet(d); break;
+    case "interview": interview(d); break;
+    case "card": note = cardPlay(d); break;
+    case "vote": note = vote(d); break;
+    case "shoot": note = shot(d); break;
+    case "exit": note = exit(d); break;
+    case "exchange": note = exchange(d); break;
+    case "result": finalBoard(d); break;
+    case "credits": case "ending": finish(d); break;
     case "profile": case "aside": focusHand(d); break;
     case "inventory": inventory(d); break;
     case "day": note = day(d); break;

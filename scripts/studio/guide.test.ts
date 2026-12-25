@@ -9,6 +9,8 @@ import { colorFixture } from "./fixture.js";
 import { buildReplay } from "./replay.js";
 import { dailyTurns } from "./decisions.js";
 import { guideData, writeGuide } from "./film/contest/guide.js";
+import { revealedVotes } from "./film/contest/conflict.js";
+import { contestCoverage } from "./film/contest/coverage.js";
 import { timeline } from "./film/voice.js";
 import type { Shot } from "./film/script.js";
 
@@ -39,6 +41,32 @@ test("手札ガイドは選択前を基準にし、全手番を収録時刻と�
   const payload=JSON.stringify(rows);
   for(const word of ['"seed"', '"serial"', '"votes"', '"privateComment"', '"draw"', '"peeks"', '実は斧がある'])
     assert(!payload.includes(word));
+});
+
+test("未開票の投票先を出さず、天候・全員の手札・各手番・得票・脱落の掲載漏れを検出", async t=>{
+  const folder=mkdtempSync(join(tmpdir(),"bodo-cuts-"));
+  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  const {replay,clips}=await table(folder);
+  const board=(event:number)=>replay.positions[replay.timeline[event].position].state.board;
+  assert.deepEqual(revealedVotes(board(34)),[]);
+  assert.equal(revealedVotes(board(35)).length,5);
+  assert.equal(revealedVotes(board(40)).length,4);
+  const trial=contestCoverage(replay,clips).summary;
+  assert.deepEqual(trial.missingDays,[1,2,3]);
+  assert.equal(trial.missingVotes.length,9);
+  assert.deepEqual(trial.omittedExits,[36,41,54]);
+  const extra:Shot[]=[
+    ...[1,16,43].map(event=>({scene:"inventory" as const,event,text:""})),
+    ...[35,40].map(event=>({scene:"vote" as const,event,text:""})),
+    ...[36,41,54].map(event=>({scene:"exit" as const,event,text:""})),
+  ];
+  const all=[...clips,...extra.map(c=>({...clips[0],...c}))];
+  const final=contestCoverage(replay,all).summary;
+  assert.equal(final.actions,13);
+  assert.equal(final.shown,13);
+  assert.deepEqual([...final.missingDays,...final.missingActions,...final.missingVotes,...final.omittedExits],[]);
+  assert.deepEqual(contestCoverage(replay,all.filter(c=>c.event!==4)).summary.missingActions,[4]);
+  assert.throws(()=>contestCoverage(replay,[{...clips[0],scene:"exit",event:1}]));
 });
 
 test("手札ガイドで日にち・色・札の効果・手番・手動の局面に移動しモバイル幅でも表示できる", async t=>{

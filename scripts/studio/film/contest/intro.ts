@@ -1,0 +1,197 @@
+import { actionNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
+import { actionOrder } from "../../decisions.js";
+import type { Director } from "../director.js";
+import { ease, H, pop, W } from "../paint.js";
+import { ja, palette } from "../script.js";
+import { actionPicture, aqua, edge, floor, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, white } from "./skin.js";
+
+function fan(d: Director, x: number, y: number, radius: number, tint: string) {
+  d.group(()=>{
+    d.g.translate(x,y);
+    d.g.rotate(d.t*.027);
+    for (let i=0;i<26;i++) {
+      d.shape([0,0,radius,-.05*radius,radius,.06*radius],tint);
+      d.g.rotate(Math.PI/13);
+    }
+  });
+}
+
+export function opening(d: Director) {
+  const { c, replay } = d;
+  const enter = ease(d.t/.5);
+  d.shade(0,0,W,H,["#021327fa","#09162ac5","#0313250b"],true);
+  fan(d,1459,441,1143,"#fff7ba19");
+  d.ribbon(-92,103,856,101,sun);
+  d.text(c.label ?? "ボド箱　ヘルパゴス",77,152,53,edge,"left","Display",606);
+  const x = 75 - (1-enter)*144;
+  d.text(c.title ?? "全員、",x,351,141,white,"left","Display",1040,18,edge);
+  d.text(c.detail ?? "自分が勝つ。",x,538,145,sun,"left","Display",1077,22,edge);
+  d.text(c.items?.[0] ?? "同じAIが５人で対戦",x+10,715,52,aqua,"left","Heavy",1040,10,edge);
+  const offsets = [[1271,432,286],[1640,453,327],[1231,753,321],[1713,778,297],[1478,700,403]];
+  replay.ids.forEach((id,i) => {
+    const [x,bottom,height] = offsets[i];
+    const jump = (1-pop((d.t-.048*i)/.45))*73;
+    pawn(d,id,x,bottom+jump,height,(1480-x)/280,{ tilt:(i%2 ? .057 : -.064)*enter, signal:i===4, mute:true });
+  });
+}
+
+export function cast(d: Director) {
+  const { c } = d;
+  d.shade(0,0,W,floor,["#061530ca","#05152683","#03132553","#0a1329f7"]);
+  tab(d,75,104,351,81,c.label ?? "今回の条件",sun);
+  d.text(c.title ?? "５人とも、同じ目標。",475,103,69,white,"left","Display",1319,10,edge);
+  for (const [i,id] of d.replay.ids.entries()) {
+    const x = 242+i*359;
+    const delta = 75*(1-pop((d.t-.049*i)/.43));
+    const color = palette[player(id)].color;
+    d.circle(x,398+delta,165,color+"37",color,4);
+    pawn(d,id,x,545+delta,313,(2-i)*.28,{mute:true});
+    label(d,id,x-102,602+delta,204,89);
+  }
+  d.text(c.detail ?? "自分が脱出できれば勝ち。ほかの勝者の人数は問わない。",W/2,740,52,sun,"center","Heavy",1764,10,edge);
+}
+
+// 手番と投票、日々の配給と出航を別の図にする。
+export function rules(d: Director) {
+  const { c } = d;
+  const { rule } = c;
+  d.rect(0,0,W,floor,"#08162cdb");
+  d.ribbon(-68,63,531,102,sun);
+  d.text(c.label ?? "ルール",193,112,57,navy,"center","Display",402);
+  d.text(c.title ?? "どうすれば勝ち？",508,114,75,white,"left","Display",1337);
+  const slide = 46*(1-ease(d.t/.44));
+  let bottom = "";
+  if (rule === "action") {
+    const details = ["雨量ぶんの水","食料１〜３","木１本＋追加","自分に札１枚"];
+    actionOrder.forEach((a,i) => {
+      const x = 64+i*452, y = 242+60*(1-pop((d.t-.055*i)/.47));
+      plate(d,x,y,432,386,paper,22);
+      d.group(()=>{
+        d.rect(x+9,y+9,414,179,edge,14);
+        d.g.clip();
+        actionPicture(d,a,x+9,y+9,414,179);
+      });
+      d.text(actionNames[a],x+216,y+246,62,navy,"center","Display",402);
+      d.text(details[i],x+216,y+328,43,panel,"center","Heavy",399);
+    });
+    bottom = "１日に１人１回。カードの使用は別枠";
+  } else if (rule === "goal" || rule === "ration") {
+    const launch = rule === "goal";
+    const word = launch ? ["水","食料","いかだ"] : ["水","食料"];
+    const w = launch ? 388 : 519;
+    d.text("１人分",240,307,51,sun,"center","Display");
+    pawn(d,d.replay.ids[0],246,638,295,.7,{mute:true});
+    d.text("＝",470,479,104,white);
+    word.forEach((name,i)=>{
+      const x = 599+w*i;
+      const y = 261+(1-pop((d.t-.08*i)/.47))*59;
+      plate(d,x,y,w-64,361,paper);
+      d.item((["bottle","sandwich","rafts"] as const)[i],x+w/2-32,y+134,224);
+      d.text(name+" １",x+w/2-32,y+287,58,edge,"center","Display",w-90);
+      if (i!==word.length-1) d.text("＋",x+w-34,y+171,54,white);
+    });
+    bottom=launch ? "配給を終えたあと、残った全員分がそろえば出航" : "全員の行動が済んだら、水、食料の順に配る";
+  } else if (rule === "wood") {
+    d.text("白が５個　黒が１個",527,270,50,white);
+    [1,1,1,2,2,3].forEach((v,i)=>{
+      const x = 153+149*i, y = 443 + 67*(1-pop((d.t-.047*i)/.51));
+      d.circle(x,y,66,v===3?edge:paper,v===3?red:white,6);
+      d.circle(x-23,y-38,10,"#c4dcfa77");
+      d.text(v,x,y,72,v===3?white:edge,"center","Digits");
+    });
+    d.text("追加で引いた数だけ木が増える",533,597,44,aqua);
+    d.rect(1024,232,3,402,"#b4f1ff52");
+    d.item("wood",1245,399+slide,210);
+    d.text("６本",1246,566,60,paper,"center","Display");
+    d.text("→",1438,411,67,sun);
+    d.item("rafts",1650,399+slide,210);
+    d.text("１人分",1646,566,60,paper,"center","Display");
+    bottom = "伐採で黒玉を引くと追加はゼロ。毒ヘビでマヒ";
+  } else if (rule === "gun") {
+    const names=["銃","弾丸","トタン板"];
+    (["gun","bullet","shield"] as const).forEach((k,i)=>{
+      const x=[285,770,1616][i];
+      const y=405+slide;
+      plate(d,x-175,y-168,350,365,paper);
+      d.item(k,x,y-30,221);
+      d.text(names[i],x,y+128,49,navy,"center","Display");
+    });
+    d.text("＋",534,417,78,sun);
+    d.text("射撃",1191,344,66,red,"center","Display");
+    const dx = 193*ease((d.t-.36)/.52);
+    d.rect(1033,439,dx+93,18,red,6);
+    d.shape([1114+dx,409,1176+dx,448,1114+dx,487],red);
+    d.text("１発防ぐ",1620,670,41,aqua);
+    bottom = "手番外も撃てる。防げなければ脱落し、手札は射手へ";
+  } else if (rule === "storm") {
+    d.text("嵐が来るのは",958,266,53,white);
+    for(let i=0;i<12;i++){
+      const x=65+i*151;
+      const warn=i>=6;
+      plate(d,x,358+slide,126,165,warn?red:pale,15);
+      d.text(i+1,x+63,436+slide,83,edge,"center","Digits");
+    }
+    d.text("１〜６日目",501,607,54,pale,"center","Display");
+    d.text("７〜12日目のどこか",1407,607,54,"#ff9078","center","Display",843);
+    bottom = "嵐の日が最後のチャンス。島に残ると敗北";
+  } else if (rule === "ballot" || rule === "personal") {
+    const steps = rule === "ballot" ?
+      [["秘密投票","外す人を選ぶ"],["最多票","同票はリーダーが裁定"],["救済か脱落","カードで助かる余地"]] :
+      [["在庫ゼロ","その資源で投票なし"],["個別に確保","自分や他人の札"],["最終確認","足りない人が脱落"]];
+    steps.forEach(([title,detail],i)=>{
+      const x=68+613*i, y=263+slide;
+      plate(d,x,y,549,338,paper,20);
+      d.circle(x+274,y+73,43,edge);
+      d.text(i+1,x+274,y+72,51,sun,"center","Digits");
+      d.text(title,x+274,y+175,61,edge,"center","Display",498);
+      d.text(detail,x+274,y+263,40,navy,"center","Heavy",502);
+      if (i<2) d.text("→",x+582,y+165,54,sun);
+    });
+    bottom = rule === "ballot" ? "秘密投票で自分は選べない。救済がなければ指名された人が脱落" : "配給を始める時点で、共有の水か食料がゼロの場合";
+  } else {
+    const lines = c.items ?? [];
+    for (const [i,line] of lines.entries()) {
+      const y = 321+132*i+slide;
+      d.circle(174,y,41,sun);
+      d.text(i+1,174,y,56,navy,"center","Digits");
+      d.text(line,269,y,56,white,"left","Heavy",1510);
+    }
+  }
+  d.text(c.detail ?? bottom,W/2,753,54,sun,"center","Heavy",1761);
+}
+
+export function finalBoard(d: Director) {
+  const { b, c, replay } = d;
+  if(!b.outcome)throw Error("結果は終局後です");
+  const reason=b.outcome.reason;
+  d.shade(0,0,W,floor,["#040e1de7","#061c32ab","#051529bb"]);
+  tab(d,75,108,330,89,"対戦結果");
+  d.text(c.title ?? reason,461,106,81,white,"left","Display",1324);
+  for(const [i,id] of replay.ids.entries()) {
+    const x=245+357*i, p=b.seats[i], escape=b.outcome.escaped.includes(i);
+    const dy=(1-pop((d.t-.08*i)/.52))*46;
+    const color = palette[player(id)].color;
+    pawn(d,id,x,477+dy,253,(2-i)*.2,{out:!!p.death,mute:true,signal:escape});
+    label(d,id,x-85,526,169,70);
+    d.text(escape ? "勝利" : "敗北",x,624,62,escape ? sun : white,"center","Display",315,9,edge);
+    const str=p.death ? p.death.day+"日目・"+p.death.reason : escape?"島を脱出":"島に残る";
+    d.text(str,x,714,37,color,"center","Heavy",337,7,edge);
+  }
+}
+
+export function finish(d: Director) {
+  const { c,replay }=d;
+  d.shade(0,0,W,H,["#031427fa","#081629cf","#04152d33"],true);
+  d.text(c.label ?? "ボド箱　ヘルパゴス",94,128,44,aqua,"left","Heavy",1519);
+  d.text(c.title ?? "５人の対局を終えて",84,300,97,white,"left","Display",1687,14,edge);
+  if(c.detail)d.text(c.detail,95,456,59,sun,"left","Heavy",1730,8,edge);
+  (c.items??[]).forEach((text,i)=>d.text(text,99,560+75*i,43,white,"left","Heavy",1667,6,edge));
+  if(!c.text) {
+    for(const [i,id] of replay.ids.entries()){
+      pawn(d,id,411+275*i,993,195,(2-i)*.28,{mute:true});
+      d.text(ja(id),411+275*i,1027,35,palette[player(id)].color,"center","Heavy",209,5,edge);
+    }
+    const remain=(1-d.p)*c.frames/30;
+    if(remain<.95)d.rect(0,0,W,H,"rgba(6,15,27,"+(1-remain/.95)+")");
+  }
+}

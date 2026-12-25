@@ -26,7 +26,7 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
 };
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
-  "ledger", "history", "roll", "card", "harbor", "polls", "memento", "inventory", "supply"] as const;
+  "ledger", "history", "roll", "card", "harbor", "polls", "memento", "inventory", "supply", "shoot", "exchange"] as const;
 export const illustrations = ["RIBBON", "KEY", "LEAVES"] as const;
 export type Scene = typeof scenes[number];
 export type Music = "island" | "huddle" | "duel" | "tide" | "tension" | "sunset" | "surf" | "none";
@@ -60,7 +60,7 @@ export interface Shot {
   pause?: number;
   transition?: boolean;
   // 実際の記録から抽出するルール解説の主題。
-  rule?: "goal" | "action" | "ration" | "storm" | "wood" | "ballot" | "personal" | "custom";
+  rule?: "goal" | "action" | "ration" | "storm" | "wood" | "ballot" | "personal" | "gun" | "custom";
 }
 
 export interface Clip extends Shot {

@@ -135,16 +135,19 @@ export function supplyCheck(d: Director) {
     const held = r === "rafts" || !voyage ? 0 : reserved[r];
     const need = players - secured;
     const diff = have+held-need;
+    const paid = !voyage && b.need === "food" && r === "water";
     const x = 75 + i*width, mid = x+(width-22)/2;
     const item = r === "water" ? "bottle" : r === "food" ? "sandwich" : "rafts";
     const title = r === "water" ? "水" : r === "food" ? "食料" : "いかだ";
     plate(d,x,288,width-22,386,panel,25);
     d.item(item,mid-79,368,104);
     d.text(title,mid+9,366,54,white,"left","Display",210);
-    d.text(have+(held?"＋"+held+"予約":"")+" / "+need,mid,484,91,white,"center","Heavy",width-80);
-    tab(d,x+31,595,width-84,93,diff<0 ? Math.abs(diff)+"人分　不足" : diff===0 ? "ぴったり" : diff+"　余る",diff<0?red:aqua);
+    d.text(paid ? "残り "+have : have+(held?"＋"+held+"予約":"")+" / "+need,mid,484,91,white,"center","Heavy",width-80);
+    tab(d,x+31,595,width-84,93,paid ? "配給済み" : diff<0 ? Math.abs(diff)+"人分　不足" :
+      diff===0 ? "ぴったり" : diff+"　余る",diff<0 && !paid ? red : aqua);
   });
-  d.text(c.detail ?? (voyage ? "配給とは別に、３種類を１人分ずつ用意" : "左が共有の在庫、右がこれから必要な人数"),
+  d.text(c.detail ?? (voyage ? "配給とは別に、３種類を１人分ずつ用意" :
+    b.need === "food" ? "水の配給は完了。次は食料を１人に１つずつ" : "左が共有の在庫、右がこれから必要な人数"),
     W/2,753,46,sun,"center","Heavy",1740);
   return "在庫と必要数";
 }
