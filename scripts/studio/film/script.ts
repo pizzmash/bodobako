@@ -1,3 +1,4 @@
+import type { HellapagosKind } from "../../../packages/shared/src/games/hellapagos/cards.js";
 import type { Decision } from "../match.js";
 import type { Replay } from "../replay.js";
 
@@ -66,6 +67,7 @@ export interface Shot {
   hold?: number;
   chooseAt?: number;
   flipAt?: number;
+  highlights?: { id: string; kind: HellapagosKind; at: number }[];
   pause?: number;
   transition?: boolean;
   // 実際の記録から抽出するルール解説の主題。
@@ -134,6 +136,17 @@ export function sourceText(replay: Replay, shot: Shot) {
   if (shot.flipAt !== undefined && (!colorTable(replay.ids) || shot.scene !== "exchange" ||
       e.move?.type !== "give" || e.move.keys.length !== 1 || !Number.isFinite(shot.flipAt) || shot.flipAt < .3))
     throw Error("１枚の譲渡で札を開く時刻を確認してください " + shot.event);
+  if (shot.highlights) {
+    let last=-1;
+    for (const {id,kind,at} of shot.highlights) {
+      const hand=replay.positions[e.position].state.hands[replay.ids.indexOf(id)];
+      if (shot.scene!=="inventory" || !colorTable(replay.ids) || !hand?.some(c=>c.kind===kind) ||
+          !Number.isFinite(at) || at<0 || at<=last) throw Error("強調する手札と順序を確認してください " + shot.event);
+      last=at;
+    }
+  }
+  if (shot.scene==="trust" && shot.partner && (!shot.focus || e.trust[shot.focus]?.[shot.partner]===undefined))
+    throw Error("強調する２人の信頼度の申告がありません " + shot.event);
   if ((shot.scene === "compare") !== !!shot.statement) throw Error("発言を対比する画面を指定してください " + shot.event);
   if (shot.change) trustChange(replay, shot);
   if (shot.scene === "memento") {

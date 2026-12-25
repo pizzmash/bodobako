@@ -151,6 +151,8 @@ export async function timeline(replay: Replay, edit: Shot[], engine: SpeechEngin
     const frames = Math.max(Math.round((shot.hold ?? 0) * fps), lead + amplitude.length + Math.round(pause * fps));
     if (shot.flipAt !== undefined && frames / fps < shot.flipAt + .8)
       throw Error("譲渡後の札の表示時間が足りません " + i);
+    if (shot.highlights?.length && frames / fps < shot.highlights.at(-1)!.at + .5)
+      throw Error("強調する手札の表示時間が足りません " + i);
     if (shot.chooseAt !== undefined) {
       const result = replay.positions[replay.timeline[shot.event].position].state.board.actionResult;
       const finish = shot.chooseAt + revealAfter(result?.balls.length ?? 0);

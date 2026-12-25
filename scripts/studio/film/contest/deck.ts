@@ -115,7 +115,7 @@ export function deck(d: Director, seat: SeatInfo, x: number, y: number, w: numbe
 }
 
 // 幅に余裕があれば道具の絵も添える。最大枚数の行は二段にし、全員同じ並び順に保つ。
-export function strip(d: Director, seat: SeatInfo, x: number, y: number, w: number, h: number, draw = false) {
+export function strip(d: Director, seat: SeatInfo, x: number, y: number, w: number, h: number, draw = false, highlight?: Kind) {
   const rows = cardRows(seat,w,Math.max(1,Math.min(6,Math.floor(w/220))));
   if (!rows.length) return void d.text("手札なし",x+10,y,36,pale,"left");
   const height = Math.min(h/rows.length,84);
@@ -123,7 +123,9 @@ export function strip(d: Director, seat: SeatInfo, x: number, y: number, w: numb
     const left = x+dx;
     const mid = y + (i-(rows.length-1)/2)*height;
     const icon = Math.max(0,Math.min(height-14,space*.35,66,Math.max(39,space-28-text.length*32)));
-    const strong = (draw && card.drawn) || card.modes.includes("shoot");
+    const active=highlight===card.kind;
+    const strong = active || (!d.c.highlights?.length && ((draw && card.drawn) || card.modes.includes("shoot")));
+    if(active)d.rect(left-3,mid-height/2,space-4,height,navy,14,white,6);
     d.rect(left,mid-height/2+3,space-10,height-6,strong ? sun : paper,12);
     d.item(card.kind,left+icon/2+6,mid,icon);
     d.text(text,left+icon+11,mid,Math.min(38,height*.76),edge,"left","Heavy",space-icon-28);
@@ -135,10 +137,17 @@ export function inventory(d: Director) {
   d.rect(0,top,W,floor-top,"#07192ce9");
   const lead = 107;
   const row = 121;
-  const focus = d.c.focus;
+  const mark=d.c.highlights?.filter(v=>d.t>=v.at).at(-1);
+  const focus=mark?.id??d.c.focus;
   d.text(d.c.title ?? "全員の手札",60,164,50,white,"left","Display",530);
-  lanyard(d,644,165,sun);
-  d.text("手札は原則、本人だけの秘密",687,164,36,sun,"left","Heavy",716);
+  if(mark){
+    label(d,mark.id,603,165,156,62);
+    d.item(mark.kind,829,165,83);
+    d.text(cardName(mark.kind),898,165,53,white,"left","Display",529);
+  }else{
+    lanyard(d,644,165,sun);
+    d.text("手札は原則、本人だけの秘密",687,164,36,sun,"left","Heavy",716);
+  }
   d.text("公開装備",1693,164,37,aqua);
   for (const [i,id] of d.replay.ids.entries()) {
     const seat = atSeat(d.replay,d.e.position,id);
@@ -150,7 +159,7 @@ export function inventory(d: Director) {
     pawn(d,id,x+64,y+45,97,.24,{out:dead});
     d.text(ja(id),x+129,y,48,dead ? pale : color,"left","Display");
     d.text(dead ? "脱落" : d.b.seats[i].recoverDay ? "マヒ" : seat.cards.length+"枚",x+238,y,36,white);
-    if (!dead) strip(d,seat,x+306,y,1163,105,true);
+    if (!dead) strip(d,seat,x+306,y,1163,105,true,mark?.id===id ? mark.kind : undefined);
     else d.text(d.b.seats[i].death!.day+"日目　"+d.b.seats[i].death!.reason,x+339,y,37,pale,"left");
     d.rect(x+1490,y-42,2,84,"#41566c");
     const items = [...new Set(seat.gear)];

@@ -80,6 +80,18 @@ test("４択を読む時間を変えると効果音も移動し、結果の前�
   assert.equal(Math.round((effectTimes(r,roll)[0]+.038)*1000),1680);
 });
 
+test("解説中に強調する札はその局面で所持しているものに限定する", async ()=>{
+  const r=buildReplay(colorFixture());
+  const cue={id:"YELLOW",kind:"shell" as const,at:1.1};
+  const shot: Shot={scene:"inventory",event:1,text:"",hold:3,highlights:[cue]};
+  const engine={version:"no-voice",synthesize(){throw Error("音声不要")}};
+  assert.equal((await timeline(r,[shot],engine))[0].highlights?.length,1);
+  assert.throws(()=>sourceText(r,{...shot,highlights:[{...cue,id:"RED"}]}),/強調/);
+  assert.throws(()=>sourceText(r,{...shot,highlights:[cue,{...cue,at:.5}]}),/強調/);
+  assert.throws(()=>sourceText(r,{...shot,scene:"table"}),/強調/);
+  await assert.rejects(timeline(r,[{...shot,hold:1.2}],engine),/強調/);
+});
+
 test("２人分の手札を並べる場合も、長い札に広い幅を割き、重複と折り返しで順番を保つ", () => {
   const seat = atSeat(buildReplay(colorFixture()),0,"GREEN");
   const [c] = seat.cards;

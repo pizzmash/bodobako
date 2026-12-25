@@ -123,9 +123,11 @@ export function trustMatrix(d: Director) {
       const value=e.trust[id]?.[other];
       if(value!==undefined){
         const hue=value>66?aqua:value<33?red:sun;
-        d.rect(x(j)-98,y-33,196,66,hue+"23",11);
-        d.rect(x(j)-86,y+28,value*1.72*ease((d.t-i*.07)/.64),5,hue,2);
-        d.text(value,x(j),y-4,52,white,"center","Digits");
+        const marked=c.focus===id && c.partner===other && d.t>=2;
+        d.rect(x(j)-98,y-33,196,66,marked?sun:hue+"23",11,marked?white:"",4);
+        d.rect(x(j)-86,y+28,value*1.72*ease((d.t-i*.07)/.64),5,marked?edge:hue,2);
+        d.text(value,x(j),y-4,52,marked?edge:white,"center","Digits");
+        if(marked)d.text(ja(id)+" → "+ja(other)+"　"+value,1815,803,50,sun,"right","Display",584);
       }else d.text(j===i?"×":"未申告",x(j),y,32,pale);
     }
   }
