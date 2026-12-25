@@ -106,7 +106,7 @@ Codex では、プロジェクトを開き `$bodobako-play` にゲーム・参�
 - `vote` は開票前後に応じて表示が変わる。開票後に label を「一斉開票」とすると順に見せる。決選の裁定や追加の一票とは分ける。指名直後は救済できる可能性があり、脱落が確定した局面のみに `exit` を使う。
 - `ledger` は終局後の共有への追加量。label が「行動回数」なら行動別と使用札の回数。`history` は focus で指定した本人が申告した信頼度の変化。`stats` の items は時計回りの席順に対応する。数値を入力する場合は stats.json と照合する。
 - `polls` は終局後に開票履歴を5回分ずつ並べる。6回目以降を表示するには次のカットで `"page":1` と指定する。items に投票者の ID を並べると、その行を強調できる。
-- `chapter` は MP4 の章と概要欄用の時刻。`music` は次に指定するまで引き継ぎ、none で無音楽。`effect` はそのカットの冒頭で1回。`pause` は声の後の秒数、`hold` はカット全体の最短秒数。`transition` は章替わりのワイプ。章の時刻は [YouTube の条件](https://support.google.com/youtube/answer/9884579?hl=ja) に合わせて確認する。
+- `chapter` は MP4 の章と概要欄用の時刻。`music` は次に指定するまで引き継ぎ、surf で波音、none で背景音なし。`effect` は通常カットの冒頭で1回。「一斉開票」の vote は1票ごとに、roll の wood と splash は玉の着地ごとに鳴る。別の効果音に差し替える場合は [mix.ts](../../scripts/studio/film/mix.ts) で素材ごとの音の立ち上がりも調整する。`pause` は声の後の秒数、`hold` はカット全体の最短秒数。`transition` は章替わりのワイプ。章の時刻は [YouTube の条件](https://support.google.com/youtube/answer/9884579?hl=ja) に合わせて確認する。
 
 ### コマンド
 

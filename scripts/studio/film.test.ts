@@ -7,6 +7,7 @@ import { finishedFixture } from "./fixture.js";
 import { buildReplay } from "./replay.js";
 import { traces } from "./film/charts.js";
 import { alignment, checkTimeline } from "./film/inspect.js";
+import { effectTimes } from "./film/mix.js";
 import { drawing, playedCard } from "./film/props.js";
 import { visualKey } from "./film/render.js";
 import { captionLines, sourceText, subtitleLines, type Shot } from "./film/script.js";
@@ -46,6 +47,20 @@ test("札の使用前の手札と、伐採後の玉の記録からだけ演出�
   assert.equal(drawing(replay, chop).gain, 6);
   assert.throws(() => playedCard(replay, chop));
   assert.throws(() => drawing(replay, card));
+});
+
+test("実際の票数と玉の数だけ効果音を置き、非公開の票は音にも出さない", () => {
+  const replay = buildReplay(finishedFixture(true));
+  const event = replay.timeline.findIndex(e => e.move?.type === "vote");
+  const shot: Shot = { event, scene: "vote", text: "", label: "一斉開票", effect: "vote" };
+  assert.throws(() => effectTimes(replay, shot), /開票前/);
+  assert.deepEqual(effectTimes(replay, { ...shot, label: "" }), [0]);
+  const full = effectTimes(replay, { ...shot, event: event + 4 });
+  assert.deepEqual(full.map(t => Math.round((t + .15) * 30)), [0, 14, 27, 40, 53]);
+  const chop = replay.timeline.findIndex(e => e.move?.type === "act" && e.move.action === "chop");
+  const drop = effectTimes(replay, { event: chop, scene: "roll", text: "", effect: "wood" });
+  assert.deepEqual(drop.map(t => Math.round((t + .038) * 1000)), [380, 530, 680, 830, 980]);
+  assert.deepEqual(effectTimes(replay, { ...shot, effect: "none" }), []);
 });
 
 test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声の間隔", async t => {

@@ -2,7 +2,7 @@ import { hellapagosCards } from "../../../packages/shared/src/games/hellapagos/c
 import type { HellapagosBoard } from "../../../packages/shared/src/games/hellapagos/types.js";
 import type { Replay } from "../replay.js";
 import { cream, dark, ease, gold, ink, mint, pop, type Paint } from "./paint.js";
-import { actor, ja, palette, type Shot } from "./script.js";
+import { actor, ballDelay, fallTime, ja, palette, type Shot } from "./script.js";
 
 type Result = NonNullable<HellapagosBoard["actionResult"]>;
 
@@ -14,11 +14,11 @@ export function drawing(replay: Replay, event: number) {
     throw Error("引いた玉の記録がありません " + event);
   return r;
 }
-export const landed = (r: Result) => .63 + (r.balls.length - 1) * .15;
+export const landed = (r: Result) => fallTime + .25 + (r.balls.length - 1) * ballDelay;
 
 // 自由落下後に2回だけ小さく弾ませる。色、数字、個数は行動結果から取る。
 function drop(t: number) {
-  const until = .38, distance = 295, g = 2 * distance / until ** 2;
+  const until = fallTime, distance = 295, g = 2 * distance / until ** 2;
   if (t <= until) return distance - g * Math.max(0, t) ** 2 / 2;
   let v = g * until * .35;
   t -= until;
@@ -41,7 +41,7 @@ export function drawBag(d: Paint, id: string, r: Result, t: number) {
   d.group(() => {
     d.g.beginPath(); d.g.rect(655, 322, 1148, 297); d.g.clip();
     for (const [i, value] of r.balls.entries()) {
-      const local = t - .15 * i;
+      const local = t - ballDelay * i;
       if (local < 0) continue;
       const h = drop(local), cx = x + (i - (n - 1) / 2) * step;
       const cy = 478 - h, color = value === 3 ? "#121628" : "#fff2d9";

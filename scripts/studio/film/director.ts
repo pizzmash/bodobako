@@ -7,7 +7,7 @@ import { summarize } from "../stats.js";
 import { ledger, polls, trustHistory } from "./charts.js";
 import { drawBag, drawCard, drawing, landed } from "./props.js";
 import { Paint, W, H, cream, dark, gold, ink, mint, ease, pop } from "./paint.js";
-import { actor, actors, ja, display, fps, palette, subtitleLines, captionLines, type Clip, type Mood } from "./script.js";
+import { actor, actors, ja, display, fps, palette, subtitleLines, captionLines, votesPerSecond, type Clip, type Mood } from "./script.js";
 
 function phaseName(b: HellapagosBoard) {
   if (b.interrupt) return b.interrupt.type === "shot" ? "射撃" : "毒ヘビ出現";
@@ -422,9 +422,9 @@ export class Director extends Paint {
     this.text(this.c.detail ?? "第" + b.round + "回", 422, 490, 56, cream, "center", "Heavy", 731);
 
     const scores = ids.map(() => 0);
-    const show = this.c.label === "一斉開票" ? Math.min(entries.length, Math.floor(this.t * 2.3) + 1) : entries.length;
+    const show = this.c.label === "一斉開票" ? Math.min(entries.length, Math.floor(this.t * votesPerSecond) + 1) : entries.length;
     if (b.nominee !== null && show === entries.length)
-      this.text(ja(ids[b.nominee]) + " が指名", 418, 624, 57, "#ff9b85", "center", "Heavy", 717);
+      this.text("指名先　" + ja(ids[b.nominee]), 418, 624, 57, "#ff9b85", "center", "Heavy", 717);
     entries.slice(0, show).forEach(([from, to]) => { scores[to] += +from === ballot?.double ? 2 : 1; });
     const voters = entries.length ? entries.map(([i]) => +i) : ballot?.voters ?? living(b);
     for (const [i, seat] of voters.entries()) {

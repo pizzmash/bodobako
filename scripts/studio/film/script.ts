@@ -2,6 +2,9 @@ import type { Decision } from "../match.js";
 import type { Replay } from "../replay.js";
 
 export const fps = 30;
+export const votesPerSecond = 2.3;
+export const ballDelay = .15;
+export const fallTime = .38;
 export const actors = ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"] as const;
 export type Actor = typeof actors[number];
 export const palette: Record<Actor, { ja: string; color: string; dark: string }> = {
@@ -16,7 +19,7 @@ export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet
   "ledger", "history", "roll", "card", "harbor", "polls", "memento"] as const;
 export const illustrations = ["RIBBON", "KEY", "LEAVES"] as const;
 export type Scene = typeof scenes[number];
-export type Music = "island" | "huddle" | "tide" | "tension" | "sunset" | "none";
+export type Music = "island" | "huddle" | "tide" | "tension" | "sunset" | "surf" | "none";
 export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "surf" | "toast" | "none";
 export type Mood = NonNullable<Decision["emotion"]>;
 

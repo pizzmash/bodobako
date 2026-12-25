@@ -64,7 +64,7 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   metadata(folder, clips);
   console.log(clips.length + "カット・" + frames + "フレーム・" + (frames / fps).toFixed(3) + "秒");
   const wav = resolve(folder, "mix.wav");
-  mix(clips, wav);
+  mix(replay, clips, wav);
   mp3(folder);
   if (mode === "prepare") return;
   await loadAssets();

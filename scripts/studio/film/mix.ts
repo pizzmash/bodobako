@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import type { Replay } from "../replay.js";
 import { clamp } from "./paint.js";
-import type { Clip } from "./script.js";
+import { drawing } from "./props.js";
+import { ballDelay, fallTime, fps, votesPerSecond, type Clip, type Shot } from "./script.js";
 import { rate, samplesPerFrame as spf, waveform } from "./voice.js";
 
 function source(name: string) {
@@ -14,7 +16,24 @@ function source(name: string) {
   return { data, rms: Math.sqrt(sum / data.length), peak };
 }
 
-export function mix(clips: Clip[], output: string) {
+// 素材の先頭の静けさを差し引き、札が開く瞬間と玉が着地する瞬間に音を合わせる。
+// 秒数はカットの先頭基準。負のときは素材側の冒頭を切り詰める。
+export function effectTimes(replay: Replay, c: Shot) {
+  if (!c.effect || c.effect === "none") return [];
+  if (c.scene === "vote" && c.effect === "vote" && c.label === "一斉開票") {
+    const board = replay.positions[replay.timeline[c.event].position].state.board;
+    const votes = Object.keys(board.ballot?.revealed ?? {});
+    if (!votes.length) throw Error("開票前のイベントです " + c.event);
+    return votes.map((_, i) => Math.ceil(i * fps / votesPerSecond) / fps - .15);
+  }
+  if (c.scene === "roll" && (c.effect === "wood" || c.effect === "splash")) {
+    const onset = c.effect === "wood" ? .038 : .061;
+    return drawing(replay, c.event).balls.map((_, i) => fallTime + i * ballDelay - onset);
+  }
+  return [0];
+}
+
+export function mix(replay: Replay, clips: Clip[], output: string) {
   const end = clips.at(-1)!;
   const n = (end.start + end.frames) * spf;
   const master = new Float32Array(n * 2);
@@ -33,7 +52,7 @@ export function mix(clips: Clip[], output: string) {
     if (music !== "none") {
       const { data, rms, peak } = sound(music);
       const overlap = rate * 2, duration = data.length / 2 - overlap;
-      const gain = Math.min(.0195 / rms, .16 / peak);
+      const gain = music === "surf" ? Math.min(.008 / rms, .09 / peak) : Math.min(.0195 / rms, .16 / peak);
       const fade = Math.min(rate * .86, (stop - trackStart) / 3);
       const tail = stop === n ? 0 : Math.floor(fade * .58);
       for (let j = trackStart; j < Math.min(n, stop + tail); j++) {
@@ -54,8 +73,15 @@ export function mix(clips: Clip[], output: string) {
     if (c.effect && c.effect !== "none") {
       const { data, peak, rms } = sound(c.effect);
       const gain = Math.min(.24 / peak, .045 / rms) * (c.effect === "wind" ? .36 : c.effect === "surf" ? .32 : 1);
-      for (let i = 0, start = c.start * spf * 2; i < data.length && start + i < master.length; i++)
-        master[start + i] += data[i] * gain * clamp((data.length - i) / 2400);
+      const times = effectTimes(replay, c);
+      for (const time of times) {
+        const offset = 2 * Math.round(rate * time);
+        const start = c.start * spf * 2 + offset;
+        const trim = Math.max(0, -offset);
+        const scale = times.length === 1 ? gain : gain * .79;
+        for (let i = trim; i < data.length && start + i < master.length; i++)
+          master[start + i] += data[i] * scale * clamp((data.length - i) / 2400) * clamp((i - trim) / 240);
+      }
     }
     if (c.audio) speak(c, c.audio, c.second ? .94 : 1, c.second ? .34 : 1);
     if (c.second) speak(c, c.second.audio, .34, .94);
