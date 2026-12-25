@@ -97,8 +97,8 @@ python3 -m zipfile -e "$archive" "$temp" &&
 
 | 場所 | 内容 |
 | --- | --- |
-| `.studio/art/` | 5人の透過 PNG と生成指示。各3列×2行。通常、喜び、怒り、不安、驚き、発話の順。組み込みの imagegen でベガを最初に作成し、他4人では統一感のためベガの原画を参照 |
-| `.studio/sound/` | Sound で作ったステレオ WAV。通常島内の island、相談の huddle、駆け引きの duel、懸念の tide、緊張の tension、終盤の reckoning、回想の sunset。効果音は splash・wood・card・vote・bell・thud・wind・surf。再編集用 ZIP は使用した音源を収録 |
+| `.studio/art/` | 前作の5人の透過 PNG と生成指示。色駒の場合は原画不要。[piece.ts](../../scripts/studio/film/piece.ts) で表情まで描画し、収録フォルダーの `faces/` にガイド用の絵を出力 |
+| `.studio/sound/` | Sound で作ったステレオ WAV。通常島内の island、相談の huddle、駆け引きの duel、懸念の tide、緊張の tension、終盤の reckoning、回想の sunset。効果音は splash・wood・card・vote・bell・thud・wind・surf・report・toast。再編集用 ZIP は使用した音源を収録 |
 | `.studio/fonts/` | 指定4書体と OFL。文字をゲームの画像素材に焼き込まず毎フレーム描く |
 | `.studio/voice/` | テキスト、合成条件、エンジン識別名をキーにした読み上げ WAV と読みの記録。発話内容を含むため非公開 |
 | `packages/client/public/hellapagos/` | ボド箱で使っている島、気象、難破船の札、行動、いかだの既存素材 |
@@ -165,6 +165,8 @@ npm run studio:thumbnail -- island01
 | --- | --- |
 | `youtube.zip` | 本編、サムネイル、字幕、タイトル、概要欄、クレジット、章の7ファイル |
 | `production-private.zip` | 上記と、収録ログ、個別取材、リプレイ全視点、編集台本、音声・絵・フォント、手順と検証資料。秘密の手札・非公開コメントも含む |
+
+色駒の回の制作資料には手札ガイド、全手番と札の掲載記録、ヘルパゴスのルールとカード解説、進行用の `bodobako-play` Skill も収録する。ゲーム本体とソースコードへのリンクは同じ版のリポジトリで開く。
 
 どちらにも `SHA256SUMS.txt` が入る。制作資料に含む合成済みセリフは本編に使用した部分のみ。エンジン、復旧鍵、暗号化された卓、他の対戦、音源プロジェクトの内部データは含めない。`python3 -B scripts/studio/pack_test.py` で対象の切り分け・ハッシュ・HTMLのエスケープ・古い検査結果の検出を確認できる。
 

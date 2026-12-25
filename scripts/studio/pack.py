@@ -55,8 +55,13 @@ def library(root, timeline, cast, reports):
         seats.append(f'<a class="row seatlink" href="replay/{seat}.html"><b class="seat">'
                      f'<i class="face" style="{style}"></i>{html.escape(info["name"])}</b><span>本人の視点</span></a>')
     links = [f'<a class="row" href="{path}">{label}<span>MD</span></a>' for path, label in reports.items()]
+    if contest:
+        links.insert(0, '<a class="row" href="qc/coverage.json">全手番とカードの掲載記録<span>JSON</span></a>')
     guide = '<a class="row" href="guide.html">手札と選択肢を見ながら再生<span>全５席 ↗</span></a>' if contest else ""
+    if contest:
+        guide += '<a class="row" href="../../docs/games/hellapagos.md">ルールとカード一覧<span>MD</span></a>'
     values = {"TITLE": html.escape(title), "TIME": clock(timeline[-1]["start"] + timeline[-1]["frames"]), "GUIDE": guide,
+              "PROGRESS": "island02" if contest else "progress",
               "CHAPTERS": "".join(chapters), "SEATS": "".join(seats), "REPORTS": "".join(links)}
     template = Path(__file__).with_name("collection.html").read_text()
     page = re.sub(r"__([A-Z]+)__", lambda m: values[m[1]], template)
@@ -111,8 +116,10 @@ def main(name):
     if contest:
         for f in ["guide.html", "qc/coverage.json", *("faces/" + k + ".png" for k in PIECES)]:
             entries[root / f] = root / f
-        plan = Path("docs/studio/island02.md")
-        entries[plan] = plan
+        for source in ["docs/studio/island02.md", "docs/games/hellapagos.md", ".agents/skills/bodobako-play/SKILL.md",
+                       ".agents/skills/bodobako-play/agents/openai.yaml",
+                       *(f"docs/games/hellapagos/{topic}.md" for topic in ["art", "cards", "survival", "examples", "online"])]:
+            entries[Path(source)] = Path(source)
     for player in record["cast"]:
         if not re.fullmatch("[A-Z][A-Z0-9_]{0,19}", player):
             raise ValueError("プレイヤー ID を確認してください")
