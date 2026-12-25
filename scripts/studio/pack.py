@@ -83,6 +83,9 @@ def main(name):
     art = ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"]
     if any(cue["scene"] == "harbor" for cue in timeline):
         art.append("HARBOR")
+    for insert in ["RIBBON", "KEY", "LEAVES"]:
+        if any(cue.get("image") == insert for cue in timeline):
+            art.append(insert)
     for role in art:
         for ext in [".png", ".txt"]:
             source = Path(".studio/art") / (role + ext)

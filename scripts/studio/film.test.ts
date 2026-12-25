@@ -8,6 +8,7 @@ import { buildReplay } from "./replay.js";
 import { traces } from "./film/charts.js";
 import { alignment, checkTimeline } from "./film/inspect.js";
 import { drawing, playedCard } from "./film/props.js";
+import { visualKey } from "./film/render.js";
 import { captionLines, sourceText, subtitleLines, type Shot } from "./film/script.js";
 import { readingFor, recipe, srt, timeline, voices, waveform } from "./film/voice.js";
 
@@ -63,6 +64,9 @@ test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声�
   const clips = await timeline(buildReplay(finishedFixture()), [shot, shot, { ...shot, reading: "みずをあつめる。" }], engine, temp);
   assert.equal(calls, 2);
   assert.equal(clips[0].voiceFrames, 30);
+  assert.deepEqual(visualKey(clips[0]), visualKey({ ...clips[0], start: 30, chapter: "変更", music: "tide" }));
+  assert.notDeepEqual(visualKey(clips[0]), visualKey({ ...clips[0], frames: 31 }));
+  assert.notDeepEqual(visualKey(clips[0]), visualKey({ ...clips[0], amplitude: [0, .5, .8] }));
   assert(clips[0].start + clips[0].lead + 30 < clips[1].start);
   assert.match(srt(clips), /00:00:00,100 --> 00:00:01,233/);
   const replay = buildReplay(finishedFixture());

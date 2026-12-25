@@ -11,7 +11,7 @@ import { type Replay } from "../replay.js";
 import { Director } from "./director.js";
 import { mix } from "./mix.js";
 import { loadAssets } from "./paint.js";
-import { actors, fps, type Clip, type Shot } from "./script.js";
+import { actors, fps, illustrations, type Clip, type Shot } from "./script.js";
 import { nemo, readings, srt, timeline } from "./voice.js";
 
 async function encode(d: Director, clip: Clip, file: string) {
@@ -41,7 +41,14 @@ function videoVersion(edit: Shot[]) {
     .concat(actors.map(id => ".studio/art/" + id + ".png"),
       ["items", "shore", "actions", "weather", "voyage"].map(k => "packages/client/public/hellapagos/" + k + ".webp"));
   if (edit.some(c => c.scene === "harbor")) files.push(".studio/art/HARBOR.png");
+  for (const id of illustrations) if (edit.some(c => c.image === id)) files.push(".studio/art/" + id + ".png");
   return digest(files.map(f => digest(readFileSync(f).toString("base64"))));
+}
+
+// 章の時刻や録音の位置が変わっても、同じ絵は再利用する。声の強弱と長さは表情の描画に必要。
+export function visualKey(c: Clip) {
+  return { ...c, start: 0, music: undefined, effect: undefined, chapter: undefined, reading: undefined,
+    audio: undefined, second: c.second?.speaker, hold: undefined, pause: undefined };
 }
 
 export async function render(replay: Replay, edit: Shot[], folder: string, mode: "prepare" | "render" | "mix" = "render") {
@@ -72,8 +79,9 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   let created = 0;
   for (const [i, c] of clips.entries()) {
     const moment = replay.timeline[c.event];
-    const file = digest([version, c, c.scene === "board" ? boards.get(c.event) : null,
+    const file = digest([version, visualKey(c), c.scene === "board" ? boards.get(c.event) : null,
       ["ledger", "history", "polls"].includes(c.scene) || c.echo ? logVersion : null, moment, replay.ids, replay.positions[moment.position],
+      dir.expressions[c.event],
       moment.position ? replay.positions[moment.position - 1].state.hands : []]) + ".mp4";
     const path = cache + "/" + file;
     if (!existsSync(path)) {

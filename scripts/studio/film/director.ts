@@ -26,14 +26,24 @@ export class Director extends Paint {
   level = 0;
   focus = "";
   readonly stats: ReturnType<typeof summarize>;
+  readonly expressions: Partial<Record<string, Mood>>[];
   constructor(readonly replay: Replay, readonly boards = new Map<number, Image>()) {
     super();
     this.stats = summarize(replay);
+    // 同じ日の直近の表情を聞き手にも反映する。以後の反応は先取りしない。
+    const seen = new Map<string, { day: number; turn: number; mood: Mood }>();
+    this.expressions = replay.timeline.map(e => {
+      const day = replay.positions[e.position].state.board.day;
+      if (e.stage === "interview") seen.clear();
+      if (e.id && e.reply?.emotion) seen.set(e.id, { day, turn: e.turn, mood: e.reply.emotion });
+      return Object.fromEntries([...seen].filter(([, v]) => day === v.day && e.turn - v.turn <= 5)
+        .map(([id, v]) => [id, v.mood]));
+    });
   }
 
   get state() { return this.replay.positions[this.e.position].state; }
   get look() { return palette[actor(this.focus)]; }
-  get mood(): Mood { return this.c.mood || this.e.reply?.emotion || "calm"; }
+  get mood(): Mood { return this.c.mood || this.expressions[this.c.event][this.focus] || "calm"; }
   get speaking() { return this.c.speaker === actor(this.focus) && this.level > .22; }
   get sky() { return this.b.skies[this.b.day - 1]; }
 
@@ -44,11 +54,11 @@ export class Director extends Paint {
     this.focus = c.focus ?? this.e.id ?? this.b.seats[this.b.leader].id;
     this.t = frame / fps;
     this.p = frame / c.frames;
-    this.clock = (c.start + frame) / fps;
+    this.clock = this.e.turn * .72 + this.t;
     this.level = c.amplitude[frame - c.lead] ?? 0;
     this.g.reset();
     this.g.imageSmoothingQuality = "medium";
-    this.backdrop();
+    if (c.scene !== "harbor" && c.scene !== "memento") this.backdrop();
     const headed = ["table", "aside", "duet", "vote", "action", "exit", "card", "roll"].includes(c.scene);
     if (c.scene === "hook" || (headed && this.e.stage === "salon")) {
       this.ribbon(-60, 40, 879, 88, gold);
@@ -83,14 +93,50 @@ export class Director extends Paint {
       case "result": case "stats": case "trust": this.summary(); break;
       case "credits": case "ending": this.ending(); break;
       case "harbor": this.harbor(); break;
+      case "memento": this.memento(); break;
     }
     if (c.text) this.caption();
+    else if (c.scene === "exit" || c.scene === "roll" || c.scene === "vote") this.note();
     if (c.transition && this.t < .34) {
       const x = W * ease(this.t / .34);
       this.shape([x - W * 1.4, 0, x + 200, 0, x - 40, H, x - W * 1.5, H], gold);
       this.shape([x - W * 1.4, 0, x + 155, 0, x - 85, H, x - W * 1.5, H], ink);
     }
     return this.canvas;
+  }
+
+  // 音声のない抽選、開票、脱落では、判定に必要な情報を字幕位置で補う。
+  note() {
+    const b = this.b;
+    let title = "", detail = "";
+    if (this.c.scene === "roll") {
+      const r = drawing(this.replay, this.c.event);
+      title = r.action === "fish" ? "釣り" : "伐採";
+      detail = r.action === "fish" ? (r.balls.length === 2 ? "釣り竿あり　２つの数字の合計が食料に" :
+        "引いた玉の数字が食料に") : "黒玉を引くと追加の木を失い、毒ヘビでマヒ";
+    } else if (this.c.scene === "vote") {
+      title = "リーダー";
+      detail = ja(b.seats[b.leader].id) + "　／　同票のときに選ぶ人";
+    } else {
+      title = b.day + "日目";
+      detail = b.outcome ? "出航判定　／　生存者 " + living(b).length + "人" :
+        "残るのは、" + living(b).length + "人。";
+    }
+    this.rect(0, 836, W, H - 836, dark);
+    this.ribbon(100, 883, 349, 96, gold);
+    this.text(title, 274, 931, 59, ink, "center", "Display", 307);
+    this.text(detail, 493, 931, 57, cream, "left", "Heavy", 1337);
+  }
+
+  memento() {
+    const c = this.c;
+    const zoom = .045 * (.5 - .5 * Math.cos(this.p * Math.PI));
+    this.image(c.image!, -W * zoom * .62, -H * zoom * .43, W * (1 + zoom), H * (1 + zoom));
+    this.shade(0, 0, W, 245, ["#0316259a", "#02162600"]);
+    this.ribbon(-40, 49, 732, 90, ink);
+    this.text("会話をもとにしたイメージ", 47, 93, 42, cream, "left", "Heavy", 605);
+    this.text(c.title ?? "", 65, 225, 75, gold, "left", "Display", 812, 14);
+    this.portrait(this.focus, 229, 613, 271 + 7 * this.level, this.look.color, this.mood);
   }
 
   backdrop() {
@@ -205,7 +251,8 @@ export class Director extends Paint {
       }
       this.group(() => {
         if (p?.death) { this.g.filter = "grayscale(100%)"; this.g.globalAlpha = .58; }
-        this.avatar(id, x, bottom, height, p?.death ? "sad" : on ? this.mood : "calm", on && this.level > .22);
+        const expression = intro ? "calm" : this.expressions[c.event][id];
+        this.avatar(id, x, bottom, height, p?.death ? "sad" : on ? this.mood : expression, on && this.level > .22);
       });
       const status = !p ? undefined : p.death ? "脱落" : [
         b.leader === i ? "リーダー" : "", p?.recoverDay ? "マヒ" : "", "手札 " + this.state.hands[i].length + "枚",
@@ -291,7 +338,7 @@ export class Director extends Paint {
       const x = 814 + i * w, y = 279 + 38 * (1 - pop((this.t - i * .04) / .4));
       this.rect(x, y, w - 13, 221, cream, 18, color, 4);
       const count = cards.filter(c => c.kind === kind).length;
-      const name = kind === "venom" ? "解毒剤" : hellapagosCards[kind].name;
+      const name = kind === "venom" ? "解毒剤" : kind === "pendulum" ? "振り子" : hellapagosCards[kind].name;
       const lines = name.length > 6 ? subtitleLines(name, 5) : [name];
       this.item(kind, x + (w - 13) / 2, y + (lines[1] ? 73 : 86), lines[1] ? 126 : 146);
       if (count > 1) {
@@ -324,7 +371,7 @@ export class Director extends Paint {
     if (partner) {
       const right = palette[actor(partner)];
       this.circle(1470, 520, 252, right.dark + "a6", right.color, 4);
-      this.avatar(partner, 1470, 770, 526);
+      this.avatar(partner, 1470, 770, 526, this.expressions[this.c.event][partner]);
       this.nameTag(partner, 1480, 686, false);
     }
     this.circle(445, 480, 308, this.look.dark + "cb", this.look.color, 6);

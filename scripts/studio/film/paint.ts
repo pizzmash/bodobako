@@ -2,7 +2,7 @@ import { createCanvas, loadImage, type Image } from "@napi-rs/canvas";
 import { existsSync } from "node:fs";
 import { hellapagosKinds, type HellapagosKind } from "../../../packages/shared/src/games/hellapagos/cards.js";
 import { loadFonts } from "./fonts.js";
-import { actor, actors, type Mood } from "./script.js";
+import { actor, actors, illustrations, type Mood } from "./script.js";
 
 export const W = 1920, H = 1080;
 export const ink = "#062939", dark = "#041a2c", cream = "#fff7dc", gold = "#ffd15b", mint = "#70f5e1";
@@ -15,7 +15,10 @@ const assets: Record<string, Image> = {};
 
 export async function loadAssets() {
   await loadFonts();
-  if (existsSync(".studio/art/HARBOR.png")) assets.HARBOR = await loadImage(".studio/art/HARBOR.png");
+  for (const name of ["HARBOR", ...illustrations]) {
+    const path = ".studio/art/" + name + ".png";
+    if (existsSync(path)) assets[name] = await loadImage(path);
+  }
   await Promise.all([...actors, "shore", "weather", "voyage", "actions", "items"].map(async id => {
     const path = id === id.toUpperCase() ? `.studio/art/${id}.png` : `packages/client/public/hellapagos/${id}.webp`;
     assets[id] = await loadImage(path);

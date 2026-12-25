@@ -13,7 +13,8 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
 };
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
-  "ledger", "history", "roll", "card", "harbor", "polls"] as const;
+  "ledger", "history", "roll", "card", "harbor", "polls", "memento"] as const;
+export const illustrations = ["RIBBON", "KEY", "LEAVES"] as const;
 export type Scene = typeof scenes[number];
 export type Music = "island" | "huddle" | "tide" | "tension" | "sunset" | "none";
 export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "surf" | "toast" | "none";
@@ -24,6 +25,7 @@ export interface Shot {
   event: number;
   focus?: string;
   partner?: string;
+  image?: typeof illustrations[number];
   title?: string;
   detail?: string;
   label?: string;
@@ -72,6 +74,10 @@ export function sourceText(replay: Replay, shot: Shot) {
   const e = replay.timeline[shot.event];
   if (!e) throw Error(`イベント #${shot.event} がありません`);
   if (!scenes.includes(shot.scene)) throw Error("画面名が不正です " + shot.scene);
+  if (shot.scene === "memento") {
+    if (!shot.image || !illustrations.includes(shot.image) || shot.source !== "publicSpeech")
+      throw Error("挿絵には実際の公開発言と対応する画像を指定してください " + shot.event);
+  } else if (shot.image !== undefined) throw Error("挿絵の指定先を確認してください " + shot.event);
   if ((shot.scene === "ledger" || shot.scene === "polls") && !replay.positions[e.position].state.board.outcome)
     throw Error("最終集計は終局後に表示してください");
   if ((shot.source === "privateComment") !== (shot.scene === "aside") ||

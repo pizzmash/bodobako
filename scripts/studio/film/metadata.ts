@@ -34,7 +34,7 @@ export function metadata(folder: string, clips: Clip[]) {
     "https://voicevox.hiroshiba.jp/nemo/term/",
     "https://voicevox.hiroshiba.jp/term/", "",
     "ゲーム画面・無人島・天候・道具　ボド箱",
-    (clips.some(c => c.scene === "harbor") ? "キャラクター・港の原画" : "キャラクター原画") + "　OpenAI 画像生成",
+    (clips.some(c => c.scene === "harbor" || c.image) ? "キャラクター原画・会話の挿絵" : "キャラクター原画") + "　OpenAI 画像生成",
     "オリジナル音楽・効果音　OpenAI Sound",
     "書体　Zen Kaku Gothic New ／ Dela Gothic One ／ Barlow Condensed（SIL Open Font License 1.1）", "",
     "出演者の発言はAIが生成し、音声は合成しています。",
