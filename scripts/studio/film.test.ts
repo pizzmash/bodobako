@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { colorFixture, finishedFixture } from "./fixture.js";
 import { atSeat } from "./decisions.js";
 import { groups } from "./film/contest/deck.js";
+import { contestCover, proofs } from "./film/contest/cover.js";
 import { buildReplay } from "./replay.js";
 import { traces } from "./film/charts.js";
 import { alignment, checkChapters, checkTimeline } from "./film/inspect.js";
@@ -20,6 +21,8 @@ import { readingFor, recipe, srt, timeline, voices, waveform } from "./film/voic
 test("色駒は前作の原画なしで描画でき、5声とナレーションを区別する", () => {
   assert(colorTable([...pieces].reverse()));
   assert(!colorTable(["RED","RED","YELLOW","GREEN","PURPLE"]));
+  assert(proofs.every(c => colorTable(c.order) && c.eyes.length === 5));
+  assert.throws(() => contestCover({...proofs[0],order:["RED","RED","YELLOW","GREEN","PURPLE"]}));
   assert.equal(actor("RED"), "RED");
   assert.equal(display("REDとBLUE、YELLOWがGREENに。PURPLE、CREDIT"), "赤と青、黄が緑に。紫、CREDIT");
   assert.equal(new Set([...pieces.map(id => voices[id].style), voices.NARRATOR.style]).size, 6);

@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import { Paint, W, H, cream, dark, gold, ink, loadAssets } from "./paint.js";
 import { actors, palette, type Actor, type Mood } from "./script.js";
+import { contestCover, proofs, type ColorCover } from "./contest/cover.js";
+import { colorTable } from "./script.js";
 
 interface Cover {
   type: "cast" | "pair" | "group";
@@ -89,13 +91,15 @@ async function main() {
   if (!/^[\w-]+$/.test(name ?? "")) throw Error("収録名を指定してください");
   const root = ".studio/" + name;
   const config = root + "/cover.json";
-  const options: Cover[] = existsSync(config) ? [JSON.parse(readFileSync(config, "utf8"))] : variants;
+  const path = root + "/record.json";
+  const contest = existsSync(path) && colorTable(JSON.parse(readFileSync(path,"utf8")).draw.entrants);
+  const options: (Cover|ColorCover)[] = existsSync(config) ? [JSON.parse(readFileSync(config, "utf8"))] : contest ? proofs : variants;
   const output = root + "/covers";
   mkdirSync(output, { recursive: true, mode: 0o700 });
-  await loadAssets();
+  await loadAssets(contest);
   const proof = createCanvas(640, options.length * 360);
   for (const [i, cover] of options.entries()) {
-    const image = make(cover);
+    const image = contest ? contestCover(cover as ColorCover) : make(cover as Cover);
     const file = options.length === 1 ? root + "/thumbnail" : output + "/" + cover.type;
     if (options.length > 1) writeFileSync(file + ".json", JSON.stringify(cover, null, 2));
     const jpeg = image.toBuffer("image/jpeg", 93);
