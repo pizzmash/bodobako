@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 
 interface AvatarProps {
   photoURL?: string;
@@ -25,29 +25,30 @@ const PersonIcon = ({ size }: { size: number }) => (
 );
 
 /**
- * ユーザーアバター。photoURL があれば画像を表示し、
- * なければイニシャル or PersonIcon にフォールバックする。
+ * プロフィール画像が未設定のときや読み込めなかったときは共通の人物アイコンを表示する。
  */
 export function Avatar({ photoURL, displayName, size = 32 }: AvatarProps) {
+  const [failedURL, setFailedURL] = useState<string>();
   const avatarStyle = {
     "--avatar-size": `${size}px`,
   } as CSSProperties;
 
   return (
-    <div
+    <span
       style={avatarStyle}
       className="flex h-[var(--avatar-size)] w-[var(--avatar-size)] shrink-0 items-center justify-center overflow-hidden rounded-full border border-indigo-300/35 bg-white/90 text-indigo-500"
     >
-      {photoURL ? (
+      {photoURL && photoURL !== failedURL ? (
         <img
           src={photoURL}
           alt={displayName}
+          onError={() => setFailedURL(photoURL)}
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover rounded-full"
         />
       ) : (
         <PersonIcon size={size} />
       )}
-    </div>
+    </span>
   );
 }

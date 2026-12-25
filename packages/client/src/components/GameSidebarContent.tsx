@@ -8,13 +8,14 @@ import { API_BASE } from "../lib/socket";
 import { Z } from "../styles/tokens";
 import type { FriendRelation } from "./AppHeader/hooks/useFriendRelations";
 import { useFriendRelations } from "./AppHeader/hooks/useFriendRelations";
-import { useParticipantProfiles } from "./AppHeader/hooks/useParticipantProfiles";
+import type { useGameProfiles } from "./AppHeader/hooks/useParticipantProfiles";
 import { LogPanel } from "./GameSidebar/LogPanel";
 import type { PlayerSlotProps } from "./GameSidebar/PlayerCard";
 import { PlayerCard } from "./GameSidebar/PlayerCard";
 import { Avatar } from "./ui/Avatar";
 
 interface GameSidebarContentProps {
+  profiles: ReturnType<typeof useGameProfiles>;
   logEntries: GameLogItem[];
   PlayerSlot?: ComponentType<PlayerSlotProps>;
   currentTurnPlayerId: string | null;
@@ -25,6 +26,7 @@ interface GameSidebarContentProps {
 }
 
 export function GameSidebarContent({
+  profiles,
   logEntries,
   PlayerSlot,
   currentTurnPlayerId,
@@ -32,7 +34,7 @@ export function GameSidebarContent({
   renderLogItemExtra,
 }: GameSidebarContentProps) {
   const { room, playerId, resultPlayers } = useRoom();
-  const { firebaseUser, idToken, cardStyle: myCardStyle, profilePhotoURL } = useAuth();
+  const { firebaseUser, idToken, cardStyle: myCardStyle } = useAuth();
 
   const [activePopoverPlayerId, setActivePopoverPlayerId] = useState<string | null>(null);
   const [popoverAnchorTop, setPopoverAnchorTop] = useState(0);
@@ -41,7 +43,7 @@ export function GameSidebarContent({
   const [requestError, setRequestError] = useState<string | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  const [profilesByUid, setProfile] = useParticipantProfiles(room?.players ?? null);
+  const { profilesByUid, setProfile, photoURLs } = profiles;
   const { relationByUid, setRelation } = useFriendRelations(
     room?.players ?? null,
     idToken,
@@ -209,10 +211,6 @@ export function GameSidebarContent({
             const playerCardStyle = isMe ? myCardStyle : (profile?.cardStyle ?? null);
             const accentColorOverride = playerCardStyle?.accentColor ?? playerColorMap?.[player.id];
             const bgPattern = playerCardStyle?.bgPattern;
-            // 自分はFirebase Authのphoto（常に最新）→ プロフィールAPI の順で使用
-            const photoURL = isMe
-              ? (firebaseUser?.photoURL ?? profile?.photoURL ?? undefined)
-              : (profile?.photoURL || undefined);
             const isOnline = room.status !== "finished"
               ? undefined
               : livePlayers.some((p) => p.id === player.id);
@@ -226,7 +224,7 @@ export function GameSidebarContent({
                 bgPattern={bgPattern}
                 isMe={isMe}
                 isCurrentPlayer={isCurrentPlayer}
-                photoURL={photoURL}
+                photoURL={photoURLs[player.id]}
                 avatarDisplayName={profile?.displayName ?? player.name}
                 onAvatarClick={(e) => handleAvatarClick(player, e)}
                 isOnline={isOnline}
@@ -272,11 +270,7 @@ export function GameSidebarContent({
         >
           <div className="flex items-center gap-2.5">
             <Avatar
-              photoURL={
-                activeUid === firebaseUser?.uid
-                  ? (profilePhotoURL ?? firebaseUser?.photoURL ?? activeProfile?.photoURL ?? undefined)
-                  : (activeProfile?.photoURL || undefined)
-              }
+              photoURL={photoURLs[activePlayer.id]}
               displayName={activeProfile?.displayName ?? activePlayer.name}
               size={38}
             />

@@ -109,10 +109,13 @@ export function useGameLog({
   useEffect(() => {
     const prev = prevStateRef.current;
     prevStateRef.current = gameState;
-    if (!gameState || !prev || prev.gameId !== gameState.gameId) return;
+    if (!gameState) return;
     const def: GameDefinition = getGameDefinition(gameState.gameId);
-    const entries = def.getLogEntries?.(prev.state, gameState.state) ?? [];
-    if (entries.length === 0) return;
+    const restore = !prev || prev.gameId !== gameState.gameId;
+    const entries = restore
+      ? def.getLogHistory?.(gameState.state)
+      : def.getLogEntries?.(prev.state, gameState.state);
+    if (!entries || (!restore && entries.length === 0)) return;
     const newItems: GameLogItem[] = entries.map((entry) => ({
       id: ++logIdRef.current,
       playerId: entry.playerId,
@@ -122,7 +125,7 @@ export function useGameLog({
       tagColor: entry.tagColor,
       metadata: entry.metadata,
     }));
-    setLogItems((prev) => [...newItems, ...prev].slice(0, 50));
+    setLogItems((items) => restore ? newItems : [...newItems, ...items].slice(0, 50));
   }, [gameState, getName]);
 
   // localStorage 永続化

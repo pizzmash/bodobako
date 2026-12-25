@@ -1,5 +1,6 @@
-import type { PlayerCardStyle } from "@bodobako/shared";
+import type { Player, PlayerCardStyle } from "@bodobako/shared";
 import { useEffect, useState } from "react";
+import { useAuth } from "../../../context/AuthContext";
 import { API_BASE } from "../../../lib/socket";
 
 export interface UserProfile {
@@ -66,4 +67,16 @@ export function useParticipantProfiles(
   };
 
   return [profilesByUid, setProfile];
+}
+
+/** 盤面とサイドバーで同じプロフィールを使う。部屋の参加順とゲームの席順は異なる。 */
+export function useGameProfiles(players: Player[] | null, playerId: string | null) {
+  const [profilesByUid, setProfile] = useParticipantProfiles(players);
+  const { profilePhotoURL, firebaseUser } = useAuth();
+  const photoURLs: Record<string, string | undefined> = {};
+  for (const player of players ?? []) {
+    const ownPhoto = player.id === playerId ? profilePhotoURL || firebaseUser?.photoURL : null;
+    photoURLs[player.id] = ownPhoto || (player.userId && profilesByUid[player.userId]?.photoURL) || undefined;
+  }
+  return { profilesByUid, setProfile, photoURLs };
 }

@@ -7,7 +7,7 @@ import type {
     WsClientMessage,
     WsServerMessage,
 } from "@bodobako/shared";
-import { getGameDefinition } from "@bodobako/shared";
+import { getGameDefinition, resolveStoredGameId } from "@bodobako/shared";
 import { verifyFirebaseToken } from "./lib/verifyFirebaseToken.js";
 
 const DEFAULT_DISCONNECT_GRACE_MS = 30_000;
@@ -600,7 +600,7 @@ export class RoomSession implements DurableObject {
       const ranking = def.getRanking(newState);
       this.room.status = "finished";
       this.room.resultPlayers = [...this.room.players];
-      this.room.gameResult = {
+      this.room.gameResult = def.getResult?.(newState) ?? {
         ranking,
         reason: ranking && ranking.length > 0 ? "勝利" : "引き分け",
       };
@@ -721,13 +721,16 @@ export class RoomSession implements DurableObject {
     if (this.room) return;
     const saved = await this.state.storage.get<RoomState>("room");
     if (saved) {
+      const gameId = resolveStoredGameId(saved.gameId);
+      const renamed = gameId !== saved.gameId;
+      saved.gameId = gameId;
       const needsSync = saved.gameState != null && !saved.sync;
       const needsPlayers = saved.gameResult != null && !saved.resultPlayers;
       if (needsSync) saved.sync = { gameInstanceId: crypto.randomUUID(), revision: 0 };
       if (needsPlayers) saved.resultPlayers = [...saved.players];
       this.room = saved;
       // 復帰直後に再び休眠しても、次の手を同じ対戦の更新として受け取れるようにする。
-      if (needsSync || needsPlayers) await this.saveRoom();
+      if (needsSync || needsPlayers || renamed) await this.saveRoom();
     }
   }
 

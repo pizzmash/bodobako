@@ -443,15 +443,18 @@ describe("createRoom (HTTP API)", () => {
 it("復帰時に現在の接続の応答だけを伝え、デバッグログには本文を出さない", async () => {
   vi.useFakeTimers();
   const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
+  const lost = vi.fn();
   const restored = vi.fn();
   try {
     localStorage.setItem("bodobako:debug", "1");
+    wsClient.on("session:lost", lost);
     wsClient.on("session:restored", restored);
     wsClient.connect("ABCD", "private-token");
     latentMockWs_simulateRoomUpdated();
     const old = latestMockWs!;
     const oldConnection = wsClient.connectionId;
     old.simulateClose();
+    expect(lost).toHaveBeenCalledExactlyOnceWith({ type: "session:lost" });
     await vi.advanceTimersByTimeAsync(2000);
     const current = latestMockWs!;
     current.simulateOpen();
@@ -468,6 +471,7 @@ it("復帰時に現在の接続の応答だけを伝え、デバッグログに�
     expect(debug).toHaveBeenCalled();
     expect(JSON.stringify(debug.mock.calls)).not.toMatch(/private-token|secret-card/);
   } finally {
+    wsClient.off("session:lost", lost);
     wsClient.off("session:restored", restored);
     localStorage.removeItem("bodobako:debug");
     debug.mockRestore();
