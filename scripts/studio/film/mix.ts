@@ -57,20 +57,24 @@ export function mix(clips: Clip[], output: string) {
       for (let i = 0, start = c.start * spf * 2; i < data.length && start + i < master.length; i++)
         master[start + i] += data[i] * gain * clamp((data.length - i) / 2400);
     }
-    if (!c.audio) continue;
-    const samples = waveform(readFileSync(c.audio));
+    if (c.audio) speak(c, c.audio, c.second ? .94 : 1, c.second ? .34 : 1);
+    if (c.second) speak(c, c.second.audio, .34, .94);
+  }
+
+  function speak(c: Clip, path: string, left: number, right: number) {
+    const samples = waveform(readFileSync(path));
     const pos = (c.start + c.lead) * spf;
     const aside = c.source === "privateComment";
     let sum = 0, count = 0;
     for (const v of samples) if (Math.abs(v) > 230) { sum += v * v; count++; }
-    if (!count) throw Error("音声が小さすぎます " + c.audio);
+    if (!count) throw Error("音声が小さすぎます " + path);
     const gain = (aside ? .119 : .132) / Math.sqrt(sum / count);
     for (let i = 0; i < samples.length; i++) {
       const v = samples[i] * gain;
       const value = .86 * Math.tanh(v / .86) * Math.min(1, i / 190, (samples.length - i) / 480);
       const j = (pos + i) * 2;
-      master[j] += value;
-      master[j + 1] += value;
+      master[j] += left * value;
+      master[j + 1] += right * value;
       if (aside && j + 7333 < master.length) {
         master[j + 5184] += value * .10;
         master[j + 7333] += value * .08;

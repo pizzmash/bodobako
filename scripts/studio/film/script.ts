@@ -13,10 +13,10 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
 };
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
-  "ledger", "history", "roll", "card"] as const;
+  "ledger", "history", "roll", "card", "harbor"] as const;
 export type Scene = typeof scenes[number];
 export type Music = "island" | "huddle" | "tide" | "tension" | "sunset" | "none";
-export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "surf" | "none";
+export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "surf" | "toast" | "none";
 export type Mood = NonNullable<Decision["emotion"]>;
 
 export interface Shot {
@@ -30,6 +30,7 @@ export interface Shot {
   items?: string[];
   chapter?: string;
   source?: "publicSpeech" | "privateComment" | "review";
+  together?: number;
   echo?: { event: number; text: string };
   reviewIndex?: number;
   text: string;
@@ -47,6 +48,7 @@ export interface Shot {
 
 export interface Clip extends Shot {
   speaker: Actor | "NARRATOR";
+  second?: { speaker: Actor; audio: string };
   music: Music;
   audio: string;
   start: number;
@@ -79,6 +81,13 @@ export function sourceText(replay: Replay, shot: Shot) {
     if (shot.scene !== "aside" || !shot.echo.text || shot.echo.event > shot.event ||
         other?.id !== e.id || !other?.reply?.publicSpeech?.includes(shot.echo.text))
       throw Error("本人の公開発言と一致しません " + shot.event);
+  }
+  if (shot.together !== undefined) {
+    const other = replay.timeline[shot.together];
+    if (shot.source !== "publicSpeech" || shot.scene !== "duet" || shot.partner !== other?.id ||
+        !other?.id || other.id === e.id || other.turn !== e.turn || other.position !== e.position ||
+        other.stage !== e.stage || !other.reply?.publicSpeech?.includes(shot.text))
+      throw Error("同じ巡の二人の公開発言と一致しません " + shot.event);
   }
   if (!shot.source) return;
   const text = shot.source === "review" ? e.reply?.review?.[shot.reviewIndex ?? 0] : e.reply?.[shot.source];

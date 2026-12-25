@@ -64,10 +64,12 @@ def main(name):
         entries[frame] = frame
     timeline = json.loads(require_file(root / "film/timeline.json").read_text())
     for cue in timeline:
-        if cue["audio"]:
-            if not re.fullmatch(r"\.studio/voice/[a-f0-9]{32}\.wav", cue["audio"]):
+        for path in [cue["audio"], cue.get("second", {}).get("audio")]:
+            if not path:
+                continue
+            if not re.fullmatch(r"\.studio/voice/[a-f0-9]{32}\.wav", path):
                 raise ValueError("音声キャッシュのパスが不正です")
-            audio = Path(cue["audio"])
+            audio = Path(path)
             entries[audio] = audio
             kana = audio.with_suffix(".wav.kana")
             if kana.is_file():
@@ -78,7 +80,10 @@ def main(name):
                     raise ValueError("音源名を確認してください")
                 wav = Path(".studio/sound") / (sound + ".wav")
                 entries[wav] = wav
-    for role in ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"]:
+    art = ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"]
+    if any(cue["scene"] == "harbor" for cue in timeline):
+        art.append("HARBOR")
+    for role in art:
         for ext in [".png", ".txt"]:
             source = Path(".studio/art") / (role + ext)
             entries[source] = source

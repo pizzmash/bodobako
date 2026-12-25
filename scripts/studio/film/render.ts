@@ -36,10 +36,11 @@ async function encode(d: Director, clip: Clip, file: string) {
   }
 }
 
-function videoVersion() {
+function videoVersion(edit: Shot[]) {
   const files = ["director.ts","paint.ts","render.ts","script.ts","fonts.ts","charts.ts","props.ts","../stats.ts"].map(k => "scripts/studio/film/" + k)
     .concat(actors.map(id => ".studio/art/" + id + ".png"),
       ["items", "shore", "actions", "weather", "voyage"].map(k => "packages/client/public/hellapagos/" + k + ".webp"));
+  if (edit.some(c => c.scene === "harbor")) files.push(".studio/art/HARBOR.png");
   return digest(files.map(f => digest(readFileSync(f).toString("base64"))));
 }
 
@@ -65,7 +66,7 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
     async ([event, file]) => [event, await loadImage(file)] as const))));
   const cache = folder + "/segments";
   mkdirSync(cache, { recursive: true });
-  const version = videoVersion(), segments: string[] = [];
+  const version = videoVersion(edit), segments: string[] = [];
   const logVersion = digest([replay.timeline, dir.stats.totals]);
   const started = Date.now();
   let created = 0;

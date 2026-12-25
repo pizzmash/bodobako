@@ -81,6 +81,7 @@ export class Director extends Paint {
       case "day": this.day(); break;
       case "result": case "stats": case "trust": this.summary(); break;
       case "credits": case "ending": this.ending(); break;
+      case "harbor": this.harbor(); break;
     }
     if (c.text) this.caption();
     if (c.transition && this.t < .34) {
@@ -149,10 +150,11 @@ export class Director extends Paint {
     const secret = source === "privateComment";
     const color = voice?.color ?? gold;
     const narrator = scene === "credits" ? "制作" : "ナレーション";
-    const name = voice ? voice.ja + (secret ? " の本音" : source === "review" ? "　個別取材" : "") : narrator;
+    const name = voice ? voice.ja + (this.c.second ? " ＆ " + ja(this.c.second.speaker) :
+      secret ? " の本音" : source === "review" ? "　個別取材" : "") : narrator;
     this.shade(0, 728, W, 352, ["#01162b00", "#011627f2", "#021826", "#031828"]);
     this.rect(70, 808, 1780, 3, "#cef5f64a");
-    const width = voice ? secret || source === "review" ? 450 : 315 : 341;
+    const width = this.c.second ? 540 : voice ? secret || source === "review" ? 450 : 315 : 341;
     this.ribbon(73, 765, width, 80, color);
     this.text(name, 73 + width / 2, 804, 44, dark, "center", "Heavy", width - 52);
     if (secret) this.text("仲間には聞こえない声", 563, 804, 35, cream, "left", "Heavy", 640, 6, dark);
@@ -295,6 +297,18 @@ export class Director extends Paint {
 
   duet() {
     const { partner, title, detail } = this.c;
+    if (this.c.second) {
+      this.rect(0, 149, W, 653, "#031e33b3");
+      for (const [i, id] of [this.focus, this.c.second.speaker].entries()) {
+        const look = palette[actor(id)], x = i ? 1484 : 436;
+        this.circle(x, 468, 291, look.dark + "c9", look.color, 6);
+        this.avatar(id, x, 773, 616 + this.level * 10, this.mood, this.level > .22);
+        this.nameTag(id, x, 702, true);
+      }
+      this.text(title ?? "同時に発言", W / 2, 413, 80, gold, "center", "Display", 437, 12);
+      this.text(detail ?? "", W / 2, 527, 47, cream, "center", "Heavy", 431, 8);
+      return;
+    }
     const single = !partner;
     this.shade(0, 137, W, 700, ["#031727aa", "#00102016", "#03172799"], true);
     if (partner) {
@@ -462,5 +476,29 @@ export class Director extends Paint {
     this.text(this.c.title || "漂流の記録", 91, 321, 115, cream, "left", "Display", 1711, 14);
     this.text(this.c.detail ?? "", 108, 487, 65, gold, "left", "Heavy", 1690, 9);
     (this.c.items ?? []).forEach((s, i) => this.text(display(s), 118, 584 + i * 67, 42, cream, "left", "Heavy", 1639, 7));
+  }
+
+  // 感想戦で語られた港のイメージ。五つのグラスの縁の反射を順に光らせる。
+  harbor() {
+    const zoom = this.c.text ? 1 : 1 + .042 * (1 - Math.cos(this.p * Math.PI)) / 2;
+    this.g.save();
+    this.g.translate(W / 2, 641);
+    this.g.scale(zoom, zoom);
+    this.g.translate(-W / 2, -641);
+    this.image("HARBOR", 0, 0, W, H);
+    for (const [i, [x, y]] of [[364,523], [694,503], [1047,503], [1397,510], [1748,532]].entries()) {
+      const glow = Math.max(0, Math.sin((this.t - .19 * i) * 3.6)) ** 5;
+      this.star(x, y, (i === 2 ? 28 : 23) * glow, "#fffbda");
+    }
+    this.g.restore();
+    if (this.c.title) {
+      this.shade(0, 0, W, 362, ["#021926d6", "#02192692", "#02192600"]);
+      this.text(this.c.title, W / 2, 139, 80, cream, "center", "Display", 1634, 9);
+      this.text(this.c.detail ?? "", W / 2, 248, 44, cream, "center", "Heavy", 1570, 8);
+    }
+    if (!this.c.text) {
+      const remaining = this.c.frames / fps - this.t;
+      if (remaining < .85) this.rect(0, 0, W, H, "rgba(1,9,14," + (1 - remaining / .85) + ")");
+    }
   }
 }

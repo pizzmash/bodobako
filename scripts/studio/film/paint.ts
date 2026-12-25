@@ -1,4 +1,5 @@
 import { createCanvas, loadImage, type Image } from "@napi-rs/canvas";
+import { existsSync } from "node:fs";
 import { hellapagosKinds, type HellapagosKind } from "../../../packages/shared/src/games/hellapagos/cards.js";
 import { loadFonts } from "./fonts.js";
 import { actor, actors, type Mood } from "./script.js";
@@ -14,6 +15,7 @@ const assets: Record<string, Image> = {};
 
 export async function loadAssets() {
   await loadFonts();
+  if (existsSync(".studio/art/HARBOR.png")) assets.HARBOR = await loadImage(".studio/art/HARBOR.png");
   await Promise.all([...actors, "shore", "weather", "voyage", "actions", "items"].map(async id => {
     const path = id === id.toUpperCase() ? `.studio/art/${id}.png` : `packages/client/public/hellapagos/${id}.webp`;
     assets[id] = await loadImage(path);
@@ -110,6 +112,7 @@ export class Paint {
   image(name: string, x: number, y: number, w: number, h: number, col = 0, row = 0, cols = 1, rows = 1,
     focalX = .5, focalY = .5) {
     const img = assets[name];
+    if (!img) throw Error("映像素材がありません " + name);
     const sw = img.width / cols, sh = img.height / rows;
     const scale = Math.max(w / (sw - 2), h / (sh - 2));
     const aw = w / scale, ah = h / scale;

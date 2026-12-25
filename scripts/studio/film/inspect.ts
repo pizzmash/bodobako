@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import type { Replay } from "../replay.js";
-import { fps, sourceText, type Clip } from "./script.js";
+import { actor, fps, sourceText, type Clip } from "./script.js";
 import { rate, samplesPerFrame as spf, srt, waveform } from "./voice.js";
 
 const block = rate / 100; // 10ms
@@ -43,6 +43,8 @@ export function checkTimeline(replay: Replay, clips: Clip[], subtitles: string) 
   assert(clips.length > 0, "台本が空です");
   for (const [i, c] of clips.entries()) {
     assert.equal(sourceText(replay, c) ?? "NARRATOR", c.speaker, "話者の不一致 " + i);
+    assert.equal(c.together !== undefined, !!c.second, "同時発言の音声数 " + i);
+    if (c.second) assert.equal(c.second.speaker, actor(c.partner!), "二人目の不一致 " + i);
     assert(c.frames > 0 && c.start === cursor, "タイムラインに隙間か重なりがあります " + i);
     assert(c.lead + c.voiceFrames <= c.frames && c.voiceFrames === c.amplitude.length, "発話位置の不一致 " + i);
     assert.equal(!!c.text, !!c.audio, "台詞の音声がありません " + i);
@@ -84,15 +86,23 @@ export function inspect(replay: Replay, clips: Clip[], folder: string) {
   const lines = clips.flatMap((c, index) => {
     if (!c.audio) return [];
     const start = (c.start + c.lead) * spf;
-    const samples = waveform(readFileSync(c.audio));
-    assert.equal(Math.ceil(samples.length / spf), c.voiceFrames);
-    return [{ index, event: c.event, speaker: c.speaker, start: start / rate, ...alignment(samples, pcm, start) }];
+    const voices = (c.second ? [c, c.second] : [c]).map(v => ({ ...v, samples: waveform(readFileSync(v.audio)) }));
+    assert.equal(Math.ceil(Math.max(...voices.map(v => v.samples.length)) / spf), c.voiceFrames);
+    return voices.map(({ speaker, samples }, k) => {
+      // 同時に話した二人については左右の強い側をそれぞれ復号して調べる。
+      const offset = c.second ? Math.min(12 * spf, start) : start;
+      const data = c.second ? execFileSync("ffmpeg", ["-v","error","-ss",String((start - offset) / rate),
+        "-t",String(c.voiceFrames / fps + 1),"-i",movie,"-vn","-af","pan=mono|c0=c" + k,"-f","s16le","-"],
+        { maxBuffer: 8_000_000 }) : null;
+      const decoded = data ? new Int16Array(data.buffer, data.byteOffset, data.length / 2) : pcm;
+      return { index, event: k ? c.together! : c.event, speaker, start: start / rate, ...alignment(samples, decoded, offset) };
+    });
   });
   const review = lines.filter(l => Math.abs(l.lagMs) > 30 || l.correlation < .66);
   const summary = {
     shots: clips.length, frames, duration, loudness, truePeak, range, events,
     voices: Object.fromEntries([...new Set(lines.map(l => l.speaker))].map(id => [id, lines.filter(l => l.speaker === id).length])),
-    subtitles: lines.length, minCorrelation: Math.min(...lines.map(l => l.correlation)),
+    subtitles: clips.filter(c => c.text).length, minCorrelation: Math.min(...lines.map(l => l.correlation)),
     maxLagMs: Math.max(...lines.map(l => Math.abs(l.lagMs))), review,
   };
   return { summary, streams, lines };

@@ -66,6 +66,18 @@ test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声�
   assert.match(srt(clips), /00:00:00,100 --> 00:00:01,233/);
   const replay = buildReplay(finishedFixture());
   assert.equal(checkTimeline(replay, clips, srt(clips)), 126);
+  const together = replay.timeline.push({ ...replay.timeline[2], id: "B",
+    reply: { id: "B", at: 2, publicSpeech: "今日は雨だね。残念。" } }) - 1;
+  const shot2: Shot = { event: 2, scene: "duet", text: "今日は雨だね。", source: "publicSpeech", together, partner: "B" };
+  const pair = await timeline(replay, [shot2], engine, temp);
+  assert.equal(pair[0].second?.speaker, "SIRIUS");
+  assert.notEqual(pair[0].audio, pair[0].second?.audio);
+  assert.equal(checkTimeline(replay, pair, srt(pair)), pair[0].frames);
+  assert.throws(() => checkTimeline(replay, [{ ...pair[0], second: undefined }], srt(pair)));
+  assert.throws(() => sourceText(replay, { ...shot2, partner: "A" }));
+  assert.throws(() => sourceText(replay, { ...shot2, together: 2, partner: "D" }));
+  replay.timeline[together].turn++;
+  assert.throws(() => sourceText(replay, shot2));
   assert.throws(() => checkTimeline(replay, clips, srt(clips).slice(2)));
   clips[2].start--;
   assert.throws(() => checkTimeline(replay, clips, srt(clips)));

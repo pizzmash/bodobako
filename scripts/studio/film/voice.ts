@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { digest } from "../match.js";
 import type { Replay } from "../replay.js";
-import { captionLines, display, fps, sourceText, type Clip, type Shot } from "./script.js";
+import { actor, captionLines, display, fps, sourceText, type Clip, type Shot } from "./script.js";
 
 export const rate = 48000;
 export const samplesPerFrame = rate / fps;
@@ -104,10 +104,8 @@ export async function timeline(replay: Replay, edit: Shot[], engine: SpeechEngin
   const clips: Clip[] = [];
   let cursor = 0;
   mkdirSync(cache, { recursive: true, mode: 0o700 });
-  for (const [i, shot] of edit.entries()) {
-    const speaker = sourceText(replay, shot) ?? "NARRATOR";
-    const mood = shot.mood ?? (shot.source ? replay.timeline[shot.event].reply?.emotion : undefined);
-    const input = recipe({ ...shot, mood }, speaker);
+  async function prepare(shot: Shot, speaker: Clip["speaker"]) {
+    const input = recipe(shot, speaker);
     const audio = cache + "/" + digest([engine.version, input]).slice(0, 32) + ".wav";
     let amplitude: number[] = [];
     if (shot.text) {
@@ -122,13 +120,26 @@ export async function timeline(replay: Replay, edit: Shot[], engine: SpeechEngin
       }
       amplitude = amplitudes(waveform(readFileSync(audio)));
     }
+    return { audio: shot.text ? audio : "", amplitude };
+  }
+  for (const [i, shot] of edit.entries()) {
+    const speaker = sourceText(replay, shot) ?? "NARRATOR";
+    const mood = shot.mood ?? (shot.source ? replay.timeline[shot.event].reply?.emotion : undefined);
+    const { audio, amplitude } = await prepare({ ...shot, mood }, speaker);
+    let second: Clip["second"];
+    if (shot.together !== undefined) {
+      const other = actor(shot.partner!);
+      const voice = await prepare({ ...shot, mood }, other);
+      second = { speaker: other, audio: voice.audio };
+      voice.amplitude.forEach((a, j) => { amplitude[j] = Math.max(a, amplitude[j] ?? 0); });
+    }
     const lead = shot.transition ? 12 : shot.effect && shot.effect !== "none" ? 8 : 3;
     const pause = shot.pause ?? (shot.source === "privateComment" ? .39 : shot.source ? .24 : .31);
     if (!Number.isFinite(pause) || pause < 0 || !Number.isFinite(shot.hold ?? 0) || (shot.hold ?? 0) < 0)
       throw Error("カットの長さが不正です " + i);
     const frames = Math.max(Math.round((shot.hold ?? 0) * fps), lead + amplitude.length + Math.round(pause * fps));
     clips.push({ ...shot, mood, speaker, start: cursor, frames, lead, voiceFrames: amplitude.length, amplitude,
-      audio: shot.text ? audio : "", music: shot.music ?? clips.at(-1)?.music ?? "island" });
+      audio, second, music: shot.music ?? clips.at(-1)?.music ?? "island" });
     cursor += frames;
     if ((i + 1) % 10 === 0) console.log(`音声 ${i + 1}/${edit.length}  ${(cursor / fps).toFixed(1)} 秒`);
   }
@@ -142,9 +153,11 @@ function timecode(frame: number) {
 export function readings(clips: Clip[]) {
   const rows = clips.flatMap((c, i) => {
     if (!c.audio) return [];
-    const path = c.audio + ".kana";
-    return [[i, c.event, timecode(c.start + c.lead), c.speaker, c.source ?? "narration", display(c.text),
-      recipe(c, c.speaker).text, existsSync(path) ? readFileSync(path, "utf8") : ""].join("\t")];
+    return (c.second ? [c, c.second] : [c]).map(({ speaker, audio }, k) => {
+      const path = audio + ".kana";
+      return [i, k ? c.together : c.event, timecode(c.start + c.lead), speaker, c.source ?? "narration", display(c.text),
+        recipe(c, speaker).text, existsSync(path) ? readFileSync(path, "utf8") : ""].join("\t");
+    });
   });
   return ["カット\tイベント\t時刻\t話者\t出典\t字幕\t音声入力\tエンジンの読み", ...rows].join("\n") + "\n";
 }

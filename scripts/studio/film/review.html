@@ -29,7 +29,7 @@ aside{display:flex;flex-direction:column;gap:12px}aside nav{padding:0}aside inpu
 <video id="video" src="film/movie.mp4" controls playsinline preload="metadata"></video>
 <nav><button id="prev">前へ</button><select aria-label="章を選ぶ" id="chapters"></select><button id="next">次へ</button></nav>
 <div id="detail">
-<div class="meta"><b id="actor"></b><a target="_blank" rel="noopener" id="log">元の局面を開く ↗</a></div>
+<div class="meta"><b id="actor"></b><a target="_blank" rel="noopener" id="log">元の局面を開く ↗</a><a target="_blank" rel="noopener" id="other" hidden></a></div>
 <p id="word"></p><div id="original"></div>
 <details><summary>読み上げと演出</summary><p id="reading"></p><small id="cue"></small></details>
 </div>
@@ -54,7 +54,7 @@ const links=rows.map((r,i)=>{
  button.append(meta,r.text||'（映像のみ）');button.onclick=()=>jump(i);list.append(button);
  return button;
 });
-for(const role of new Set(rows.map(r=>r.name)))roles.add(new Option(role,role));
+for(const role of new Set(rows.flatMap(r=>r.name.split('・'))))roles.add(new Option(role,role));
 function update(i){
  if(i===current||i<0||i>=rows.length)return;
  if(current>=0)links[current].removeAttribute('aria-current');
@@ -65,6 +65,9 @@ function update(i){
  $('original').textContent=r.quote?'発言全文　'+r.quote:'ナレーション・演出';
  $('log').href='replay/editor.html#event='+r.event;
  $('log').textContent='記録 #'+r.event+' を開く ↗';
+ $('other').hidden=r.together===undefined;
+ $('other').href='replay/editor.html#event='+r.together;
+ $('other').textContent='記録 #'+r.together+' を開く ↗';
  $('reading').textContent=r.reading;
  $('cue').textContent='カット '+r.id+'　／　'+r.scene+'　／　曲 '+r.track+'　／　効果音 '+(r.effect||'なし');
  $('prev').disabled=!i;$('next').disabled=i===rows.length-1;
@@ -75,7 +78,7 @@ function track(){update(rows.findLastIndex(r=>r.from<=vid.currentTime+.001))}
 function filter(){
  const q=$('search').value.trim().toLocaleLowerCase('ja');let count=0;
  rows.forEach((r,i)=>{
-  const ok=(!roles.value||r.name===roles.value)&&[r.text,r.quote,r.scope,r.name].join(' ').toLocaleLowerCase('ja').includes(q);
+  const ok=(!roles.value||r.name.split('・').includes(roles.value))&&[r.text,r.quote,r.scope,r.name].join(' ').toLocaleLowerCase('ja').includes(q);
   links[i].hidden=!ok;if(ok)count++;
  });
  $('count').textContent=count+' / '+rows.length+' カット';
