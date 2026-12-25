@@ -163,6 +163,57 @@ export function receipts(r: Replay, event: number) {
   });
 }
 
+// 睡眠薬は１枚使ってから、各対象の手札が１枚ずつ移る。
+// 受取人の増減を対象別に繰り返すと、人数分だけ増えたように見えてしまう。
+export function pillTransfers(r: Replay, event: number, list=receipts(r,event)) {
+  const {move,id,position}=r.timeline[event];
+  if(move?.type!=="use" || !id || move.mode!=="play")return;
+  const before=r.positions[position-1].state.hands, after=r.positions[position].state.hands;
+  const who=r.ids.indexOf(id);
+  if(before[who].find(k=>k.key===move.key)?.kind!=="pills")return;
+  const rows=list.map(({from,to,acquired})=>{
+    const i=r.ids.indexOf(from);
+    if(to!==id || !move.targets.includes(i) || acquired.cards.length!==1 || before[i].length!==after[i].length+1)
+      throw Error("睡眠薬で奪った札が一致しません "+event);
+    return {from,previous:before[i].length,now:after[i].length,card:acquired.cards[0]};
+  });
+  const previous=before[who].length, now=after[who].length;
+  if(rows.length!==move.targets.length || now!==previous-1+rows.length)
+    throw Error("睡眠薬を使った人の手札枚数が一致しません "+event);
+  return {to:id,previous,now,rows};
+}
+
+function pills(d: Director, change: NonNullable<ReturnType<typeof pillTransfers>>) {
+  const {to,previous,now,rows}=change;
+  const tone=palette[player(to)];
+  const right=1322;
+  d.rect(right,283,535,531,tone.dark+"b9",28,tone.color,5);
+  pawn(d,to,1587,466,194,-.55,{signal:true});
+  label(d,to,1449,492,279,62,"の手札");
+  const line=(y:number,title:string,value:string,color:string)=>{
+    d.text(title,1387,y,43,white,"left","Heavy",240);
+    d.text(value+"枚",1791,y,49,color,"right","Heavy",176);
+  };
+  line(567,"使用前",String(previous),pale);
+  line(625,"睡眠薬","−1",red);
+  line(683,"奪った札","＋"+rows.length,aqua);
+  d.rect(1377,718,425,3,tone.color);
+  line(762,"現在",String(now),sun);
+  rows.forEach(({from,previous,now,card},i)=>{
+    const y=548+(i-(rows.length-1)/2)*182;
+    const dy=44*(1-ease((d.t-.14*i)/.42));
+    d.rect(62,y-83,1054,166,"#142b42",19);
+    pawn(d,from,173,y+43,140,.72,{mute:true});
+    label(d,from,98,y+48,150,54);
+    d.text("手札",389,y-36,36,pale);
+    d.text(previous+" → "+now+" 枚",389,y+25,47,white,"center","Heavy",218);
+    d.rect(554-dy,y-63,540,126,paper,16);
+    d.item(card.kind,631-dy,y,108);
+    d.text(card.name,707-dy,y,52,edge,"left","Heavy",369);
+    d.text("→",1211-dy,y,100,sun);
+  });
+}
+
 export function spoils(d: Director) {
   const {b,c}=d;
   const list=receipts(d.replay,c.event);
@@ -170,7 +221,10 @@ export function spoils(d: Director) {
   header(d,b,"札の移動");
   d.rect(0,top,W,floor-top,"#091427ed");
   d.text(c.title??"誰の手に渡った？",70,204,65,white,"left","Display",1032);
-  d.text(c.detail??"手札と、装備していた銃の移動先",1833,207,38,aqua,"right","Heavy",708);
+  const change=pillTransfers(d.replay,c.event,list);
+  const detail=change?"睡眠薬で１人から１枚ずつ":"手札と、装備していた銃の移動先";
+  d.text(c.detail??detail,1833,207,38,aqua,"right","Heavy",708);
+  if(change)return pills(d,change);
   const one=list.length===1;
   const height=one?271:Math.min(244,544/list.length);
   list.forEach(({from,to,acquired,seat,previous},i)=>{
@@ -226,7 +280,28 @@ export function exchange(d: Director) {
     d.item(k,x-319,y-30,104);
     d.text(str,x-241,y-26,51,white,"left","Heavy",625);
   };
-  band(from,first,1,405);
+  if(c.flipAt===undefined)band(from,first,1,405);
+  else {
+    const elapsed=d.t-c.flipAt;
+    const open=elapsed>=0;
+    const card=before.hands[from].find(k=>k.key===first[0])!;
+    const x=742+218*ease(d.t/.53);
+    d.text("→",W/2,652,81,sun);
+    d.group(()=>{
+      d.g.translate(x,445);
+      d.g.scale(.05+.95*ease(Math.abs(elapsed)/.18),1);
+      d.rect(-135,-165,270,330,open?paper:"#233f61",24,open?sun:pale,7);
+      if(open){
+        d.item(card.kind,0,-39,202);
+        d.text(cardName(card.kind),0,107,54,edge,"center","Display",251);
+      }else{
+        d.rect(-116,-147,232,294,"#0c2441",14,"#6298b1",4);
+        d.star(72,-104,23,aqua);
+        d.star(-72,104,23,aqua);
+        d.text("？",0,0,147,sun,"center","Display");
+      }
+    });
+  }
   if(second.length)band(to,second,-1,608);
   else if(m.type==="trade")d.text("希望　"+m.requested+"枚",W/2,590,51,pale);
   d.text(c.detail??"中身は当事者以外には非公開",W/2,779,47,aqua,"center","Heavy",1680);

@@ -6,7 +6,8 @@ import { test } from "node:test";
 import { colorFixture, finishedFixture } from "./fixture.js";
 import { atSeat } from "./decisions.js";
 import { cardRows, groups } from "./film/contest/deck.js";
-import { receipts } from "./film/contest/conflict.js";
+import { pillTransfers, receipts } from "./film/contest/conflict.js";
+import { guideData } from "./film/contest/guide.js";
 import { attemptedReturn, bulletHistory } from "./film/contest/shots.js";
 import { contestCover, proofs } from "./film/contest/cover.js";
 import { buildReplay } from "./replay.js";
@@ -149,6 +150,31 @@ test("脱落者の札を通し番号で追い、手札キーが変わったあ�
   assert.equal(Math.round((sound+.061)*1000),840);
 });
 
+test("睡眠薬は渡した人ごとの残り枚数と、使った人の手札の増減を分ける",()=>{
+  for(const n of [1,2,3]){
+    const r=buildReplay(colorFixture());
+    assert.equal(pillTransfers(r,36),undefined);
+    r.positions.length=2;
+    r.timeline.length=2;
+    const before=r.positions[1].state;
+    const [user,...others]=r.ids;
+    const targets=others.slice(0,n);
+    before.hands[0][0].kind="pills";
+    for(let i=1;i<before.hands.length;i++)before.hands[i]=i<=n ? before.hands[i].slice(0,i) : [];
+    const move=parseAction(before,user,"use "+before.hands[0][0].key+" play "+targets.join(" "));
+    assert(move);
+    const state=game.applyMove(before,move,user,runtime(r.draw));
+    const position=r.positions.push({state,views:{}})-1;
+    const event=r.timeline.push({stage:"play",turn:3,position,id:user,move,messages:[],trust:{}})-1;
+    const change=pillTransfers(r,event)!;
+    assert.equal(change.to,user);
+    assert.equal(change.previous,4);
+    assert.equal(change.now,3+n);
+    assert.deepEqual(change.rows.map(x=>[x.from,x.previous,x.now]),targets.map((id,i)=>[id,i+1,i]));
+    for(const [i,row] of change.rows.entries())assert(before.hands[i+1].some(k=>k.kind===row.card.kind));
+  }
+});
+
 test("同じ巡の発砲で保留になった弾の譲渡と、実際に消費した弾の来歴を区別する", async () => {
   const r = buildReplay(colorFixture());
   const rng = runtime(r.draw);
@@ -164,7 +190,17 @@ test("同じ巡の発砲で保留になった弾の譲渡と、実際に消費�
     const position = r.positions.push({ state, views:{} }) - 1;
     return r.timeline.push({ stage:"play", turn, position, id, move, messages:[], trust:{} }) - 1;
   };
-  act(donor,3,"give "+first+" 10");
+  const handoff = act(donor,3,"give "+first+" 10");
+  const card: Shot = {event:handoff,scene:"exchange",text:"",effect:"card",hold:3,flipAt:1.7};
+  const engine = {version:"no-voice",synthesize(){throw Error("音声不要")}};
+  const [gift]=await timeline(r,[card],engine);
+  assert.equal(Math.round((effectTimes(r,gift)[0]+.267)*fps),51);
+  const [cue]=guideData(r,[{...gift,start:90}]).cues;
+  assert.equal(cue.flip,4.7);
+  assert.equal(cue.p,r.timeline[handoff].position);
+  await assert.rejects(timeline(r,[{...card,hold:2}],engine),/札の表示/);
+  assert.throws(()=>sourceText(r,{...card,event:1}),/札を開く/);
+  assert.throws(()=>sourceText(r,{...card,flipAt:-1}),/札を開く/);
   const reply = { id:victim, action:"give "+first+" 7", publicSpeech:"返すよ。", at:4 };
   r.timeline.push({ stage:"play", turn:4, position:2, id:victim, reply, messages:[], trust:{} });
   const shot = act(first,4,"use 61 shoot "+victim);

@@ -20,6 +20,7 @@ function source(name: string) {
 // 秒数はカットの先頭基準。負のときは素材側の冒頭を切り詰める。
 export function effectTimes(replay: Replay, c: Shot) {
   if (!c.effect || c.effect === "none") return [];
+  if (c.effect === "card" && c.flipAt !== undefined) return [c.flipAt - .267];
   if (c.effect === "report") {
     const move = replay.timeline[c.event]?.move;
     if (c.scene !== "shoot" || move?.type !== "use" || move.mode !== "shoot")

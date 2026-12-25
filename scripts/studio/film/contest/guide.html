@@ -229,7 +229,8 @@ function daySummary(day){
 }
 function render(){
   const cue=cues[index];
-  if(sync)p=cue.p;
+  const covered=sync&&cue.flip!==undefined&&video.currentTime<cue.flip;
+  if(sync)p=cue.p-(covered?1:0);
   const r=rows[p],day=days.find(d=>d.day===r.day);
   selected=fixed||(sync&&cue.who)||r.pending||r.lead;
   const i=ids.indexOf(selected),seat=r.seats[i],turns=day.turns[i],n=name(selected);
@@ -238,7 +239,7 @@ function render(){
   $("auto").setAttribute("aria-pressed",String(!fixed));
   $("chapter").value=String(Math.max(0,cues.findLastIndex((c,i)=>c.chapter&&i<=index)));
   $("back").disabled=index===0;$("next").disabled=index===cues.length-1;
-  $("pos").textContent=sync&&cue.before?"選ぶ直前の局面":sync?"映像と連動":"手動で確認中";
+  $("pos").textContent=covered?"札を渡す直前の局面":sync&&cue.before?"選ぶ直前の局面":sync?"映像と連動":"手動で確認中";
   $("range").value=p;
   $("total").textContent=(p+1)+" / "+rows.length;
   $("prev").disabled=!p;$("forward").disabled=p===rows.length-1;

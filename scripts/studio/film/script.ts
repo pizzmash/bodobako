@@ -65,6 +65,7 @@ export interface Shot {
   mood?: Mood;
   hold?: number;
   chooseAt?: number;
+  flipAt?: number;
   pause?: number;
   transition?: boolean;
   // 実際の記録から抽出するルール解説の主題。
@@ -130,6 +131,9 @@ export function sourceText(replay: Replay, shot: Shot) {
       (shot.scene !== "roll" && shot.scene !== "action") || e.move?.type !== "act" ||
       !Number.isFinite(shot.chooseAt) || shot.chooseAt < .15))
     throw Error("手番の選択時刻を確認してください " + shot.event);
+  if (shot.flipAt !== undefined && (!colorTable(replay.ids) || shot.scene !== "exchange" ||
+      e.move?.type !== "give" || e.move.keys.length !== 1 || !Number.isFinite(shot.flipAt) || shot.flipAt < .3))
+    throw Error("１枚の譲渡で札を開く時刻を確認してください " + shot.event);
   if ((shot.scene === "compare") !== !!shot.statement) throw Error("発言を対比する画面を指定してください " + shot.event);
   if (shot.change) trustChange(replay, shot);
   if (shot.scene === "memento") {

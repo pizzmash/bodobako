@@ -42,6 +42,7 @@ export function guideData(replay: Replay, clips: Clip[]) {
     const who = c.focus ?? (c.statement && timeline[c.statement.event]?.id) ?? e.id;
     return { time:c.start/fps, still:Math.min(c.frames/2,c.transition ? 13 : 6)/fps,
       p:e.position-(before?1:0), event:c.event, who:isPiece(who??"") ? who : undefined,
+      flip:c.flipAt===undefined?undefined:c.start/fps+c.flipAt,
       chapter:c.chapter, before };
   });
   const days = dailyTurns(replay).map(day => ({
