@@ -7,6 +7,7 @@ import { finishedFixture } from "./fixture.js";
 import { buildReplay } from "./replay.js";
 import { traces } from "./film/charts.js";
 import { alignment, checkTimeline } from "./film/inspect.js";
+import { drawing, playedCard } from "./film/props.js";
 import { sourceText, subtitleLines, type Shot } from "./film/script.js";
 import { recipe, srt, timeline, voices, waveform } from "./film/voice.js";
 
@@ -18,8 +19,23 @@ test("公開・非公開の取り違えと、実際にない引用を検出", ()
   assert.throws(() => sourceText(r, { ...speech, focus: "A" }));
   assert.throws(() => sourceText(r, { ...speech, source: "privateComment", text: "実は斧がある。" }));
   assert.equal(sourceText(r, { ...speech, scene: "aside", source: "privateComment", text: "実は斧がある。" }), "RIGEL");
+  const before: Shot = { event: 2, scene: "aside", text: "実は斧がある。", source: "privateComment" };
+  assert.equal(sourceText(r, { ...before, echo: { event: 2, text: "今日は雨" } }), "RIGEL");
+  assert.throws(() => sourceText(r, { ...before, echo: { event: 2, text: "晴天" } }));
+  assert.throws(() => sourceText(r, { ...before, echo: { event: 3, text: "今日は雨" } }));
   const line = "いかだが完成しても、配給のあとに飲み水と食料がもう一度必要になる。";
   assert.equal(subtitleLines(line).join(""), line);
+});
+
+test("札の使用前の手札と、伐採後の玉の記録からだけ演出を作る", () => {
+  const replay = buildReplay(finishedFixture(true));
+  const card = replay.timeline.findIndex(e => e.move?.type === "use");
+  const chop = replay.timeline.findIndex(e => e.move?.type === "act" && e.move.action === "chop");
+  assert.equal(playedCard(replay, card).name, "斧");
+  assert.equal(drawing(replay, chop).balls.length, 5);
+  assert.equal(drawing(replay, chop).gain, 6);
+  assert.throws(() => playedCard(replay, chop));
+  assert.throws(() => drawing(replay, card));
 });
 
 test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声の間隔", async t => {

@@ -16,13 +16,14 @@ export function ready(m: Match) {
   for (const id of m.waitingFor) m.submit(id, m.turn, { ruleCheck: "配給後に生存者分の水、食料、いかだを揃えて出航" }, 1);
 }
 
-export function toBallot() {
+export function toBallot(props = false) {
   const m = fixture();
   ready(m);
   send(m, { C: { action: "advance" } });
   send(m, { D: { publicSpeech: "今日は雨だね。", privateComment: "実は斧がある。", emotion: "happy", trust: { A: 70 } } });
+  if (props) send(m, { C: { action: "water" }, D: { action: "use 8 equip" } });
   for (const id of ["C", "D", "B", "E", "A"]) {
-    send(m, { [id]: { action: "water" } });
+    send(m, { [id]: { action: props && id === "C" ? "chop 5" : "water" } });
     send(m, { [id]: { action: "advance" } });
   }
   send(m);
@@ -43,8 +44,8 @@ export function toBallot() {
 }
 
 // 公開前の特定の投票と取材前後を検査するため、固定入力を最後まで通す。
-export function toInterview() {
-  const m = toBallot();
+export function toInterview(props = false) {
+  const m = toBallot(props);
   send(m, { C: { action: "vote A" }, D: { action: "vote A" }, A: { action: "vote B" },
     B: { action: "vote A" }, E: { action: "vote B" } });
   send(m);
@@ -68,8 +69,8 @@ export function toInterview() {
   return m;
 }
 
-export function finishedFixture() {
-  const m = toInterview();
+export function finishedFixture(props = false) {
+  const m = toInterview(props);
   for (const id of m.waitingFor) m.submit(id, m.turn, { review:
     [id + "の振り返り", "C", "B", "試写", "食料不足", "次回"] }, m.turn);
   send(m, { D: { publicSpeech: "あのときは驚いたよ。" } });

@@ -13,7 +13,7 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
 };
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
-  "ledger", "history"] as const;
+  "ledger", "history", "roll", "card"] as const;
 export type Scene = typeof scenes[number];
 export type Music = "island" | "huddle" | "tide" | "tension" | "sunset" | "none";
 export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "surf" | "none";
@@ -30,6 +30,7 @@ export interface Shot {
   items?: string[];
   chapter?: string;
   source?: "publicSpeech" | "privateComment" | "review";
+  echo?: { event: number; text: string };
   reviewIndex?: number;
   text: string;
   reading?: string;
@@ -72,6 +73,12 @@ export function sourceText(replay: Replay, shot: Shot) {
   if ((shot.source === "privateComment") !== (shot.scene === "aside") ||
       (shot.source === "review") !== (shot.scene === "interview"))
     throw Error(`公開範囲と画面が一致しません #${shot.event}`);
+  if (shot.echo) {
+    const other = replay.timeline[shot.echo.event];
+    if (shot.scene !== "aside" || !shot.echo.text || shot.echo.event > shot.event ||
+        other?.id !== e.id || !other?.reply?.publicSpeech?.includes(shot.echo.text))
+      throw Error("本人の公開発言と一致しません " + shot.event);
+  }
   if (!shot.source) return;
   const text = shot.source === "review" ? e.reply?.review?.[shot.reviewIndex ?? 0] : e.reply?.[shot.source];
   if (!text || !e.id || !shot.text || !text.includes(shot.text) || (shot.focus && shot.focus !== e.id))
@@ -79,10 +86,10 @@ export function sourceText(replay: Replay, shot: Shot) {
   return actor(e.id);
 }
 
-export function subtitleLines(raw: string) {
+export function subtitleLines(raw: string, maxUnits = 23) {
   const line = display(raw);
   const units = (s: string) => [...s].reduce((n, c) => n + (/[a-z0-9A-Z.,!? ]/.test(c) ? 0.55 : 1), 0);
-  if (units(line) <= 23) return [line];
+  if (units(line) <= maxUnits) return [line];
   const glyphs = [...line];
   let best = Infinity, split = 0;
   for (let i = 1; i < glyphs.length; i++) {

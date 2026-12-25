@@ -5,6 +5,7 @@ import type { HellapagosBoard } from "../../../packages/shared/src/games/hellapa
 import type { Moment, Replay } from "../replay.js";
 import { summarize } from "../stats.js";
 import { ledger, trustHistory } from "./charts.js";
+import { drawBag, drawCard, drawing, landed } from "./props.js";
 import { Paint, W, H, cream, dark, gold, ink, mint, ease, pop } from "./paint.js";
 import { actor, actors, ja, display, fps, palette, subtitleLines, type Clip, type Mood } from "./script.js";
 
@@ -48,11 +49,14 @@ export class Director extends Paint {
     this.g.reset();
     this.g.imageSmoothingQuality = "medium";
     this.backdrop();
-    const headed = ["table", "aside", "duet", "vote", "action", "exit"].includes(c.scene);
+    const headed = ["table", "aside", "duet", "vote", "action", "exit", "card", "roll"].includes(c.scene);
     if (c.scene === "hook" || (headed && this.e.stage === "salon")) {
       this.ribbon(-60, 40, 879, 88, gold);
       this.text(c.scene === "hook" ? "５人のＡＩと無人島" : "感想戦　／　全員の秘密を公開", 386, 83, 49, dark, "center", "Display", 724);
-    } else if (headed) this.header();
+    } else if (headed) {
+      const pending = c.scene === "roll" && this.t < landed(drawing(this.replay, c.event));
+      this.header(pending ? this.replay.positions[this.e.position - 1].state.board : this.b);
+    }
     switch (c.scene) {
       case "title": this.title(); break;
       case "cast": this.table(true); break;
@@ -60,6 +64,14 @@ export class Director extends Paint {
       case "board": this.board(); break;
       case "ledger": ledger(this, this.replay.ids, this.stats.totals, c, this.t); break;
       case "history": trustHistory(this, this.replay, c, this.focus, this.t); break;
+      case "roll": case "card": {
+        this.rect(0, 153, W, 682, "#021e32df");
+        this.compass(341, 489, 258, this.clock, this.look.color + "a0");
+        this.avatar(this.focus, 340, 788, 563 + 35 * ease(this.t / .45), this.mood);
+        if (c.scene === "roll") drawBag(this, this.focus, drawing(this.replay, c.event), this.t);
+        else drawCard(this, this.replay, c, this.t);
+        break;
+      }
       case "aside": this.aside(); break;
       case "hook": case "duet": this.duet(); break;
       case "vote": this.ballot(); break;
@@ -113,8 +125,7 @@ export class Director extends Paint {
     }
   }
 
-  header() {
-    const b = this.b;
+  header(b: HellapagosBoard) {
     const weather = this.sky === undefined ? "夜明け" : weatherName(this.sky) + (this.sky === "storm" ? "　雨量 2" : "　雨量 " + this.sky);
     this.ribbon(-30, 32, 748, 105, "#051e30f5");
     this.ribbon(-60, 32, 301, 105, gold);
@@ -244,6 +255,30 @@ export class Director extends Paint {
     this.compass(369, 480, 296, this.clock);
     this.avatar(this.focus, 362, 808, 641 + this.level * 8, this.mood, this.speaking);
     this.text("PRIVATE", 841, 217, 49, color, "left", "Digits");
+    if (this.c.echo) {
+      const e = this.replay.timeline[this.c.echo.event];
+      const day = this.replay.positions[e.position].state.board.day;
+      this.text(day + "日目　仲間に伝えた言葉", 1065, 216, 41, cream, "left");
+      this.rect(815, 279, 1026, 222, cream, 24);
+      const quote = "「" + this.c.echo.text + "」";
+      const lines = subtitleLines(quote, 16);
+      lines.forEach((line, n) => {
+        this.text(line, 1326, lines[1] ? 350 + n * 81 : 389, 58, dark, "center", "Heavy", 958);
+      });
+    } else this.hand();
+    const trust = this.e.trust[this.focus] ?? {};
+    this.text("この時点の信頼度", 821, 569, 38, color, "left");
+    for (const [i, id] of this.replay.ids.filter(id => id !== this.focus).entries()) {
+      const x = 821 + 252 * i;
+      this.text(ja(id), x, 642, 33, cream, "left", "Heavy", 159);
+      this.text(trust[id] ?? "—", x + 213, 641, 47, gold, "right", "Digits");
+      this.rect(x, 693, 213, 12, "#2c4154", 6);
+      if (trust[id]) this.rect(x, 693, 2.13 * trust[id] * ease(this.t / .58), 12, palette[actor(id)].color, 6);
+    }
+  }
+
+  hand() {
+    const color = this.look.color;
     this.text(this.look.ja + "の手札", 1065, 216, 41, cream, "left");
     const cards = this.state.hands[this.replay.ids.indexOf(this.focus)];
     const n = Math.min(cards.length, 6);
@@ -256,15 +291,6 @@ export class Director extends Paint {
     }
     if (cards.length > n) this.text("ほか" + (cards.length - n) + "枚", 1825, 540, 29, cream, "right");
     if (!n) this.text("手札なし", 1260, 388, 66, cream);
-    const trust = this.e.trust[this.focus] ?? {};
-    this.text("この時点の信頼度", 821, 569, 38, color, "left");
-    for (const [i, id] of this.replay.ids.filter(id => id !== this.focus).entries()) {
-      const x = 821 + 252 * i;
-      this.text(ja(id), x, 642, 33, cream, "left", "Heavy", 159);
-      this.text(trust[id] ?? "—", x + 213, 641, 47, gold, "right", "Digits");
-      this.rect(x, 693, 213, 12, "#2c4154", 6);
-      if (trust[id]) this.rect(x, 693, 2.13 * trust[id] * ease(this.t / .58), 12, palette[actor(id)].color, 6);
-    }
   }
 
   duet() {

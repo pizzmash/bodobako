@@ -36,7 +36,7 @@ async function encode(d: Director, clip: Clip, file: string) {
 }
 
 function videoVersion() {
-  const files = ["director.ts","paint.ts","render.ts","script.ts","fonts.ts","charts.ts","../stats.ts"].map(k => "scripts/studio/film/" + k)
+  const files = ["director.ts","paint.ts","render.ts","script.ts","fonts.ts","charts.ts","props.ts","../stats.ts"].map(k => "scripts/studio/film/" + k)
     .concat(actors.map(id => ".studio/art/" + id + ".png"),
       ["items", "shore", "actions", "weather", "voyage"].map(k => "packages/client/public/hellapagos/" + k + ".webp"));
   return digest(files.map(f => digest(readFileSync(f).toString("base64"))));
@@ -69,7 +69,7 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   for (const [i, c] of clips.entries()) {
     const moment = replay.timeline[c.event];
     const file = digest([version, c, c.scene === "board" ? boards.get(c.event) : null,
-      ["ledger", "history"].includes(c.scene) ? logVersion : null, moment, replay.ids, replay.positions[moment.position],
+      ["ledger", "history"].includes(c.scene) || c.echo ? logVersion : null, moment, replay.ids, replay.positions[moment.position],
       moment.position ? replay.positions[moment.position - 1].state.hands : []]) + ".mp4";
     const path = cache + "/" + file;
     if (!existsSync(path)) {

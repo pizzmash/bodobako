@@ -8,7 +8,7 @@ import { loadAssets } from "./paint.js";
 import { actor, scenes, type Clip } from "./script.js";
 
 async function main() {
-  const replay = buildReplay(finishedFixture());
+  const replay = buildReplay(finishedFixture(true));
   const dir = ".studio/preview";
   mkdirSync(dir, { recursive: true });
   await loadAssets();
@@ -17,10 +17,12 @@ async function main() {
   const contact = createCanvas(1440, 270 * Math.ceil(scenes.length / 3));
   const g = contact.getContext("2d");
   for (const [i, scene] of scenes.entries()) {
-    const event = scene === "board" ? 3 : scene === "vote" ? replay.timeline.findIndex(e => replay.positions[e.position].state.board.phase === "rescue") :
+    const event = scene === "card" ? replay.timeline.findIndex(e => e.move?.type === "use") :
+      scene === "roll" ? replay.timeline.findIndex(e => e.move?.type === "act" && e.move.action === "chop") :
+      scene === "board" ? 3 : scene === "vote" ? replay.timeline.findIndex(e => replay.positions[e.position].state.board.phase === "rescue") :
       ["result", "stats", "trust", "interview", "ending", "credits", "ledger", "history"].includes(scene) ? replay.timeline.length - 1 :
       scene === "exit" ? replay.timeline.findIndex(e => e.move?.type === "concede") :
-      scene === "action" ? replay.timeline.findIndex(e => e.move?.type === "act") : scene === "aside" ? 2 : 5;
+      scene === "action" ? replay.timeline.findIndex(e => e.move?.type === "act" && e.move.action === "water") : scene === "aside" ? 2 : 5;
     const focus = scene === "aside" || scene === "history" ? "D" : replay.timeline[event].id ?? "C";
     const clip: Clip = { scene, event, focus, speaker: ["table","aside","interview","duet","hook"].includes(scene) ? actor(focus) : "NARRATOR",
       text: scene === "table" ? "明日の分の水もほしいよね。" : "あのとき、私が水を出していたら、みんなで島を出られたのかな。",
