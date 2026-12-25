@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
+import { captureBoards } from "./board.js";
 import { finishedFixture } from "../fixture.js";
 import { buildReplay } from "../replay.js";
 import { Director } from "./director.js";
@@ -11,11 +12,12 @@ async function main() {
   const dir = ".studio/preview";
   mkdirSync(dir, { recursive: true });
   await loadAssets();
-  const director = new Director(replay);
-  const contact = createCanvas(1440, 270 * 6);
+  const boards = await captureBoards(replay, [{ event: 3, scene: "board", text: "" }], dir);
+  const director = new Director(replay, new Map([[3, await loadImage(boards.get(3)!)]]));
+  const contact = createCanvas(1440, 270 * Math.ceil(scenes.length / 3));
   const g = contact.getContext("2d");
   for (const [i, scene] of scenes.entries()) {
-    const event = scene === "vote" ? replay.timeline.findIndex(e => replay.positions[e.position].state.board.phase === "rescue") :
+    const event = scene === "board" ? 3 : scene === "vote" ? replay.timeline.findIndex(e => replay.positions[e.position].state.board.phase === "rescue") :
       ["result", "stats", "trust", "interview", "ending", "credits"].includes(scene) ? replay.timeline.length - 1 :
       scene === "exit" ? replay.timeline.findIndex(e => e.move?.type === "concede") :
       scene === "action" ? replay.timeline.findIndex(e => e.move?.type === "act") : scene === "aside" ? 2 : 5;
@@ -25,7 +27,8 @@ async function main() {
       source: scene === "aside" ? "privateComment" : scene === "interview" ? "review" : undefined,
       start: 0, frames: 120, audio: "", lead: 4, voiceFrames: 105, amplitude: Array(115).fill(.6), music: "island", rule: "action",
       partner: scene === "duet" ? "C" : undefined,
-      title: ({ profile: "仲間を支える", rule: "１日に１回、行動を選ぶ", hook: "最後の一票", interview: "誰を信じた？",
+      label: scene === "board" ? "水" : undefined,
+      title: ({ profile: "仲間を支える", rule: "１日に１回、行動を選ぶ", board: "いまの共有物資", hook: "最後の一票", interview: "誰を信じた？",
         stats: "物資への貢献", trust: "最後に記録された信頼度", credits: "VOICEVOX Nemo" } as Record<string, string>)[scene],
       detail: scene === "action" ? "水　＋２" : undefined };
     const canvas = director.frame(clip, 63);

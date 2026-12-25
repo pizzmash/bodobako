@@ -1,3 +1,4 @@
+import type { Image } from "@napi-rs/canvas";
 import { hellapagosCards } from "../../../packages/shared/src/games/hellapagos/cards.js";
 import { actionNames, living, weatherName } from "../../../packages/shared/src/games/hellapagos/common.js";
 import type { HellapagosBoard } from "../../../packages/shared/src/games/hellapagos/types.js";
@@ -21,11 +22,12 @@ export class Director extends Paint {
   clock = 0;
   level = 0;
   focus = "";
-  constructor(readonly replay: Replay) { super(); }
+  constructor(readonly replay: Replay, readonly boards = new Map<number, Image>()) { super(); }
 
   get state() { return this.replay.positions[this.e.position].state; }
   get look() { return palette[actor(this.focus)]; }
   get mood(): Mood { return this.c.mood || this.e.reply?.emotion || "calm"; }
+  get speaking() { return this.c.speaker === actor(this.focus) && this.level > .22; }
   get sky() { return this.b.skies[this.b.day - 1]; }
 
   frame(c: Clip, frame: number) {
@@ -40,12 +42,16 @@ export class Director extends Paint {
     this.g.reset();
     this.g.imageSmoothingQuality = "medium";
     this.backdrop();
-    const headed = ["table", "aside", "duet", "vote", "action", "exit", "hook"].includes(c.scene);
-    if (headed) this.header();
+    const headed = ["table", "aside", "duet", "vote", "action", "exit"].includes(c.scene);
+    if (c.scene === "hook" || (headed && this.e.stage === "salon")) {
+      this.ribbon(-60, 40, 879, 88, gold);
+      this.text(c.scene === "hook" ? "５人のＡＩと無人島" : "感想戦　／　全員の秘密を公開", 386, 83, 49, dark, "center", "Display", 724);
+    } else if (headed) this.header();
     switch (c.scene) {
       case "title": this.title(); break;
       case "cast": this.table(true); break;
       case "table": this.table(false); break;
+      case "board": this.board(); break;
       case "aside": this.aside(); break;
       case "hook": case "duet": this.duet(); break;
       case "vote": this.ballot(); break;
@@ -68,7 +74,7 @@ export class Director extends Paint {
   backdrop() {
     const { scene } = this.c;
     const night = ["camp", "dusk", "rescue", "vote", "discuss", "individual", "confirm", "tie", "crystal"].includes(this.b.phase);
-    const aftermath = ["ending", "result", "stats", "trust", "interview", "credits"].includes(scene);
+    const aftermath = this.e.stage === "salon" || ["ending", "result", "stats", "trust", "interview", "credits"].includes(scene);
     const storm = this.sky === "storm" && !aftermath;
     const rain = !night && !!this.sky && !aftermath;
     const set = aftermath ? this.b.outcome?.escaped.length ? "voyage" : "sunset"
@@ -164,7 +170,7 @@ export class Director extends Paint {
     if (intro) this.text(c.label ?? "BODOBAKO   /   ASTRA", W/2, 79, 44, gold, "center", "Digits", 1380, 6);
     this.text(title, W/2, intro ? 190 : 219, intro ? 88 : 60, cream, "center", "Display", 1630, 16);
     for (const [i, id] of ids.entries()) {
-      const p = intro ? null : b.seats[i];
+      const p = intro || this.e.stage === "salon" ? null : b.seats[i];
       const on = c.speaker === actor(id);
       const x = 228 + i * 366;
       const entrance = ease((this.t - i * (intro ? .07 : 0)) / (intro ? .55 : .3));
@@ -179,10 +185,31 @@ export class Director extends Paint {
         if (p?.death) { this.g.filter = "grayscale(100%)"; this.g.globalAlpha = .58; }
         this.avatar(id, x, bottom, height, p?.death ? "sad" : on ? this.mood : "calm", on && this.level > .22);
       });
-      const status = intro ? undefined : p?.death ? "脱落" : [
+      const status = !p ? undefined : p.death ? "脱落" : [
         b.leader === i ? "リーダー" : "", p?.recoverDay ? "マヒ" : "", "手札 " + this.state.hands[i].length + "枚",
       ].filter(Boolean).join("  ");
       this.nameTag(id, x, 638, on || intro, status);
+    }
+  }
+
+  board() {
+    const img = this.boards.get(this.c.event);
+    if (!img) throw Error("ゲーム画面の撮影が必要です " + this.c.event);
+    const w = 1868 + 42 * ease(this.p), h = w * img.height / img.width;
+    const x = (W - w) / 2;
+    this.rect(0, 0, W, 804, ink);
+    this.g.drawImage(img, x, 20, w, h);
+    if (this.c.title) {
+      const y = 329 + 45 * (1 - ease(this.t / .45));
+      this.ribbon(452, y - 67, 1016, 132, "#031324df");
+      this.text(this.c.title, W / 2, y, 62, gold, "center", "Display", 890);
+    }
+    const supply = ["水", "食料", "木材", "いかだ"].indexOf(this.c.label ?? "");
+    if (supply >= 0) {
+      const cx = x + w * (.03 + .235 * (supply + .5));
+      const y = 20 + h * .66 - 7 * Math.sin(this.clock * 6);
+      this.shape([cx - 34, y - 43, cx + 34, y - 43, cx, y], ink);
+      this.shape([cx - 22, y - 38, cx + 22, y - 38, cx, y - 10], gold);
     }
   }
 
@@ -207,7 +234,7 @@ export class Director extends Paint {
     this.shape([0, 154, W, 154, W, 839, 0, 839], "#041329e6");
     this.shape([0, 154, 805, 154, 621, 840, 0, 840], accent + "ce");
     this.compass(369, 480, 296, this.clock);
-    this.avatar(this.focus, 362, 808, 641 + this.level * 8, this.mood, this.level > .28);
+    this.avatar(this.focus, 362, 808, 641 + this.level * 8, this.mood, this.speaking);
     this.text("PRIVATE", 841, 217, 49, color, "left", "Digits");
     this.text(this.look.ja + "の手札", 1065, 216, 41, cream, "left");
     const cards = this.state.hands[this.replay.ids.indexOf(this.focus)];
@@ -243,7 +270,7 @@ export class Director extends Paint {
       this.nameTag(partner, 1480, 686, false);
     }
     this.circle(445, 480, 308, this.look.dark + "cb", this.look.color, 6);
-    this.avatar(this.focus, 439, 803, 645 + this.level * 9, this.mood, this.level > .22);
+    this.avatar(this.focus, 439, 803, 645 + this.level * 9, this.mood, this.speaking);
     const x = single ? 1290 : 972;
     const max = single ? 1052 : 530;
     this.text(title || phaseName(this.b), x, 414, 82, gold, "center", "Display", max, 17);
@@ -318,7 +345,7 @@ export class Director extends Paint {
     const interview = c.scene === "interview";
     this.shade(0, 0, W, H, [this.look.dark + "ec", "#071b30ce", "#05263894"], true);
     this.compass(510, 461, 395, this.clock, this.look.color + "90");
-    this.avatar(this.focus, 477, 889, 781 + this.level * 11, this.mood, this.level > .22);
+    this.avatar(this.focus, 477, 889, 781 + this.level * 11, this.mood, this.speaking);
     this.ribbon(936, 157, 728, 78, this.look.color);
     this.text(interview ? "個別インタビュー" : c.label ?? "漂流者", 1302, 195, 44, dark, "center", "Heavy", 683);
     this.text(actor(this.focus), 969, 309, 69, this.look.color, "left", "Digits");

@@ -12,7 +12,7 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
   SPICA: { ja: "スピカ", color: "#79e4a4", dark: "#087351" },
 };
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
-  "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook"] as const;
+  "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board"] as const;
 export type Scene = typeof scenes[number];
 export type Music = "island" | "tension" | "sunset" | "none";
 export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "none";

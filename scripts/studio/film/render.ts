@@ -2,7 +2,8 @@ import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { clearAllCache } from "@napi-rs/canvas";
+import { clearAllCache, loadImage } from "@napi-rs/canvas";
+import { captureBoards } from "./board.js";
 import { digest } from "../match.js";
 import { type Replay } from "../replay.js";
 import { Director } from "./director.js";
@@ -53,7 +54,9 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   mix(clips, wav);
   if (mode === "prepare") return;
   await loadAssets();
-  const dir = new Director(replay);
+  const boards = await captureBoards(replay, edit, folder);
+  const dir = new Director(replay, new Map(await Promise.all([...boards].map(
+    async ([event, file]) => [event, await loadImage(file)] as const))));
   const cache = folder + "/segments";
   mkdirSync(cache, { recursive: true });
   const version = videoVersion(), segments: string[] = [];
@@ -61,7 +64,7 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   let created = 0;
   for (const [i, c] of clips.entries()) {
     const moment = replay.timeline[c.event];
-    const file = digest([version, c, moment, replay.ids, replay.positions[moment.position],
+    const file = digest([version, c, c.scene === "board" ? boards.get(c.event) : null, moment, replay.ids, replay.positions[moment.position],
       moment.position ? replay.positions[moment.position - 1].state.hands : []]) + ".mp4";
     const path = cache + "/" + file;
     if (!existsSync(path)) {
