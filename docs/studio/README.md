@@ -1,12 +1,13 @@
 # ボド箱の AI 対戦と動画制作
 
-[設計と完了条件](design.md) ・ [実施記録](progress.md) ・ [素材と利用条件](credits.md) ・ [進行役の Skill](../../.agents/skills/bodobako-play/SKILL.md)
+[設計と完了条件](design.md) ・ [初回の実施記録](progress.md) ・ [色駒での再戦](island02.md) ・ [素材と利用条件](credits.md) ・ [進行役の Skill](../../.agents/skills/bodobako-play/SKILL.md)
 
 ## どこから始めるか
 
 | 目的 | 必要なもの | 手順 |
 | --- | --- | --- |
 | 完成映像を見る | MP4 | 通常の動画プレイヤーで開く。日本語字幕は映像内にも表示済み |
+| ５席の手札や行動を見ながら観る | 色駒の回の制作資料 | `guide.html` と `film/movie.mp4` の位置関係を保つ。映像と連動して表示。日付、色、手番の順に選んで移動 |
 | 章から再生し、資料をたどる | 制作資料一式 | 非公開 ZIP の展開先にある `START.html`、または `.studio/収録名/index.html` を開く |
 | 対戦を見直す | HTML 1枚 | `replay/editor.html` を最近の Chromium で直接開く。ローカルサーバー不要 |
 | 記録の検算・再生データの更新 | Node、`record.json` | `npm run studio:replay -- 収録名` |
@@ -54,15 +55,21 @@ cd .studio/engine/nemo
 
 Codex では、プロジェクトを開き `$bodobako-play` にゲーム・参加人数・人格・モデル・推論設定・会話・保存対象を指定する。例は「ヘルパゴス、5人、GPT-6.3-Astra medium、指定の5人格、会話あり、対戦記録とリプレイを保存」。既存の収録を使う場合は新しい卓を作らない。
 
-1. 全席と進行役が同時に維持できることを確認する。進行役の専用の対話端末で `stty -echo; exec node --import tsx scripts/studio/room.ts new island02 0` を起動。Linux の使い捨て TTY を想定している。通常のシェルで使う場合は別端末を開き、終了後に必要に応じて `stty echo` で戻す。
+1. 全席と進行役が同時に維持できることを確認する。進行役の専用の対話端末で `stty -echo; exec node --import tsx scripts/studio/room.ts new island03 0` を起動。Linux の使い捨て TTY を想定している。通常のシェルで使う場合は別端末を開き、終了後に必要に応じて `stty echo` で戻す。
 2. 標準入力に `{"model":"gpt-6.3-astra","effort":"medium","cast":{"A":{"name":"アオ","profile":"穏やか"},"B":{"name":"ベニ","profile":"慎重"},"C":{"name":"チャ","profile":"好奇心旺盛"}}}` の形式で全員分を1行で送る。例は3人用。再戦時は既存の `record.json` の model、effort、cast の3項目だけを使い、前の手札や判断を渡さない。席 ID は大文字の英字で始まる英大文字・数字・下線、20文字以内。新しい収録名が必要。
 3. 進行役だけが初回の port、pid、recovery、seats を受け取る。recovery は復旧と終了後の書き出しに必須。進行役だけが読める別の保管先に控え、コマンドラインや共有ディレクトリ、Git、配布物には残さない。seats は1席1回だけ使える番号。各プレイヤーに渡すのは本人分だけ。
 4. [Skill の席への指示](../../.agents/skills/bodobako-play/SKILL.md#席に渡す指示) に従い、各席を独立した新規スレッドで起動。親の文脈は継承させない。各自の端末が `stty -echo; exec node scripts/studio/seat.mjs ポート番号` で起動したら本人分の番号を標準入力に送る。1手ごとに当人が判断し、全員の個別取材が完了するまで他席の秘密は開示されない。進行役は停止や接続だけを扱う。
 5. `kill -USR1 卓のPID` で受付状況を表示できる。接続が途切れた席は同じスレッドで再接続する。`kill -USR2 卓のPID` は**未使用の全番号**を更新する。接続済みの席はそのまま。卓が停止したら古いプロセスの停止を確認し、同じ版・収録名・ポートで `resume` を指定し復旧鍵を標準入力に送る。受理済みの入力が残り、未入力の本人だけに聞き直す。代役も抽選のやり直しも不要。スレッドが失われ、本人として戻れない場合は中断として扱う。
-6. 同じ5席での感想戦が完了し、全員の完了表示を確認して卓を Ctrl+C で停止する。別の専用 TTY で `stty -echo; exec node --import tsx scripts/studio/room.ts export island02` を起動し、復旧鍵を送る。未完了の書き出しや既存ファイルの上書きは拒否される。
-7. `npm run studio:replay -- island02` が全員の回答・確定手と各時点の状態を再計算し、shared の `replayGame` でも照合する。検証後、HTML と JSON が生成される。対戦だけでよければここで終了。
+6. 同じ5席での感想戦が完了し、全員の完了表示を確認して卓を Ctrl+C で停止する。別の専用 TTY で `stty -echo; exec node --import tsx scripts/studio/room.ts export island03` を起動し、復旧鍵を送る。未完了の書き出しや既存ファイルの上書きは拒否される。
+7. `npm run studio:replay -- island03` が全員の回答・確定手と各時点の状態を再計算し、shared の `replayGame` でも照合する。検証後、HTML と JSON が生成される。対戦だけでよければここで終了。
 
 席の分離はローカルのアプリケーション層で行う。共有する OS の権限は別途必要に応じて分離する。ループバック以外へ公開せず、手動の上書きや複数の進行役による同じ卓の同時起動は避ける。カードの説明、交渉、割り込み、投票の入力形式は [packet.ts](../../scripts/studio/packet.ts)、合法性の正本は [shared](../../packages/shared/src/games/hellapagos/definition.ts) にある。
+
+### 色駒で再戦するとき
+
+参加 ID を `RED`、`BLUE`、`YELLOW`、`GREEN`、`PURPLE` とし、公開名を赤・青・黄・緑・紫にする。５席すべてに同じ profile を指定できる。演技を求めない場合は「自分の勝率だけを最大化する。自分が脱出したとき、ほかの勝者の人数は問わない。ロールプレイをせず卓上のプレイヤーとして判断する」など。前回と同じ条件は `record.json` の cast から復元できる。
+
+映像の配色、声と描画方式は５つの ID で決まる。色駒は [piece.ts](../../scripts/studio/film/piece.ts) から描画し、`.studio/art` は不要。`node --import tsx scripts/studio/film/contest/sample.ts` はテスト記録で短い色駒の試写を行う。本戦の再生時に実行する必要はない。
 
 ## 記録から場面を探す
 
@@ -91,7 +98,7 @@ python3 -m zipfile -e "$archive" "$temp" &&
 | 場所 | 内容 |
 | --- | --- |
 | `.studio/art/` | 5人の透過 PNG と生成指示。各3列×2行。通常、喜び、怒り、不安、驚き、発話の順。組み込みの imagegen でベガを最初に作成し、他4人では統一感のためベガの原画を参照 |
-| `.studio/sound/` | Sound で作ったステレオ WAV。通常島内の island、相談の huddle、懸念の tide、緊張の tension、回想の sunset。効果音は splash・wood・card・vote・bell・thud・wind・surf。再編集用 ZIP は使用した音源を収録 |
+| `.studio/sound/` | Sound で作ったステレオ WAV。通常島内の island、相談の huddle、駆け引きの duel、懸念の tide、緊張の tension、終盤の reckoning、回想の sunset。効果音は splash・wood・card・vote・bell・thud・wind・surf。再編集用 ZIP は使用した音源を収録 |
 | `.studio/fonts/` | 指定4書体と OFL。文字をゲームの画像素材に焼き込まず毎フレーム描く |
 | `.studio/voice/` | テキスト、合成条件、エンジン識別名をキーにした読み上げ WAV と読みの記録。発話内容を含むため非公開 |
 | `packages/client/public/hellapagos/` | ボド箱で使っている島、気象、難破船の札、行動、いかだの既存素材 |
@@ -119,6 +126,13 @@ python3 -m zipfile -e "$archive" "$temp" &&
 - `history` の `change` に、注目する変更の event、相手の ID を target、きっかけを label として指定できる。前後の値を記録から取り出しグラフ上にも印を付ける。本人が変更する前の数値がない場合、または現在の場面より後の申告の場合はエラーになる。
 - `polls` は終局後に開票履歴を5回分ずつ並べる。6回目以降を表示するには次のカットで `"page":1` と指定する。items に投票者の ID を並べると、その行を強調できる。
 - `chapter` は MP4 の章と概要欄用の時刻。`music` は次に指定するまで引き継ぎ、surf で波音、none で背景音なし。`effect` は通常カットの冒頭で1回。「一斉開票」の vote は1票ごとに、roll の wood と splash は玉の着地ごとに鳴る。別の効果音に差し替える場合は [mix.ts](../../scripts/studio/film/mix.ts) で素材ごとの音の立ち上がりも調整する。`pause` は声の後の秒数、`hold` はカット全体の最短秒数。`transition` は章替わりのワイプ。章の時刻は [YouTube の条件](https://support.google.com/youtube/answer/9884579?hl=ja) に合わせて確認する。
+
+### 色駒の編集
+
+- 各日、天候公開後の `day` と、その時点の全員の手札を比較する `inventory` を配置。必要に応じて `focus` で１行を強調する。手札は本人ごとに「装備」と分かれ、同種のカードは枚数表示になる。
+- `action` と `roll` は直前の本人視点から４択と装備効果、札の使用可否を取り、選択と結果を時間差で表示する。日付や手番を再構成する処理は [decisions.ts](../../scripts/studio/decisions.ts)。カードの使用は `card`、射撃は `shoot`、譲渡や伏せた交換は `exchange`。手札ガイドは各局面の個別の札を１枚ずつ表示する。
+- 配給・乗船は `supply`。水の配給後に食料が不足したら、水は残数を示す。出航時に必要な水・食料は日々の配給とは別。手番や開票、脱落を編集から落としていないか `studio:audit` が `qc/coverage.json` に書き出す。手番を含まない対局でも時系列に沿って確認する。
+- ２戦目の書き出しでは、下記のコマンド例の `island01` を `island02` に変更する。試写用の短編は `color-sample`。色駒のサムネイルは `showdown`、`lineup`、`rush` から選べる。
 
 ### コマンド
 

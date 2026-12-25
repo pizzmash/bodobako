@@ -29,7 +29,7 @@ export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet
   "ledger", "history", "roll", "card", "harbor", "polls", "memento", "inventory", "supply", "shoot", "exchange"] as const;
 export const illustrations = ["RIBBON", "KEY", "LEAVES"] as const;
 export type Scene = typeof scenes[number];
-export type Music = "island" | "huddle" | "duel" | "tide" | "tension" | "sunset" | "surf" | "none";
+export type Music = "island" | "huddle" | "duel" | "reckoning" | "tide" | "tension" | "sunset" | "surf" | "none";
 export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "surf" | "toast" | "none";
 export type Mood = NonNullable<Decision["emotion"]>;
 
