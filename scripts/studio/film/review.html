@@ -65,9 +65,9 @@ function update(i){
  $('original').textContent=r.quote?'発言全文　'+r.quote:'ナレーション・演出';
  $('log').href='replay/editor.html#event='+r.event;
  $('log').textContent='記録 #'+r.event+' を開く ↗';
- $('other').hidden=r.together===undefined;
- $('other').href='replay/editor.html#event='+r.together;
- $('other').textContent='記録 #'+r.together+' を開く ↗';
+ $('other').hidden=r.related===undefined;
+ $('other').href='replay/editor.html#event='+r.related;
+ $('other').textContent='関連記録 #'+r.related+' を開く ↗';
  $('reading').textContent=r.reading;
  $('cue').textContent='カット '+r.id+'　／　'+r.scene+'　／　曲 '+r.track+'　／　効果音 '+(r.effect||'なし');
  $('prev').disabled=!i;$('next').disabled=i===rows.length-1;

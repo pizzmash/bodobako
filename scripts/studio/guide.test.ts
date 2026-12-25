@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -13,6 +13,7 @@ import { revealedVotes } from "./film/contest/conflict.js";
 import { contrast, provisions, weaponsAt } from "./film/contest/evidence.js";
 import { contestCoverage } from "./film/contest/coverage.js";
 import { timeline } from "./film/voice.js";
+import { writeDesk } from "./film/review.js";
 import type { Shot } from "./film/script.js";
 
 async function table(folder: string) {
@@ -98,6 +99,10 @@ test("発言の対比は本人の公開した言葉と実際の行動・開票�
   assert.match(contrast(r,{...shot,event:3}).result,/斧.*装備/);
   assert.throws(()=>contrast(r,{...shot,event:4}));
   assert.throws(()=>contrast(r,{...shot,event:1}));
+  const at={...shot,event:2,statement:{...quote,fact:"hand" as const}};
+  assert.equal(contrast(r,at).result,"発言したときの手札");
+  assert.equal(contrast(r,at).seat.cards.length,4);
+  assert.equal(contrast(r,{...at,event:3}).seat.cards.length,3);
   assert.throws(()=>contrast(r,{...shot,statement:{event:2,text:"実は斧がある。",fact:"hand"}}));
   const vote:Shot={...shot,event:35,statement:{...quote,fact:"vote"}};
   assert.throws(()=>contrast(r,{...vote,event:34}));
@@ -105,6 +110,20 @@ test("発言の対比は本人の公開した言葉と実際の行動・開票�
   const weapons=weaponsAt(r,r.timeline[6].position);
   assert.equal(weapons.filter(s=>s.bullets>0).length,3);
   assert.equal(weapons.filter(s=>s.canShoot).length,0);
+});
+
+test("比較の画面から引用全文と記録の双方に移動でき、手札ガイドは発言者を追う",async t=>{
+  const folder=mkdtempSync(join(tmpdir(),"bodo-source-"));
+  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  const {replay,clips}=await table(folder);
+  const c={...clips[0],scene:"compare" as const,event:35,statement:{event:2,text:"今日は",fact:"vote" as const}};
+  assert.equal(guideData(replay,[c]).cues[0].who,"GREEN");
+  writeDesk(replay,[c],folder);
+  const desk=readFileSync(join(folder,"review.html"),"utf8");
+  const [cut]=JSON.parse(desk.match(/id="data">(.+)<\/script>/)![1]);
+  assert.equal(cut.event,35);
+  assert.equal(cut.related,2);
+  assert.equal(cut.quote,"緑の公開発言　今日は雨だね。");
 });
 
 test("手札ガイドで日にち・色・札の効果・手番・手動の局面に移動しモバイル幅でも表示できる", async t=>{

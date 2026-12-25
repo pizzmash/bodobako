@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Replay } from "../replay.js";
-import { display, fps, palette, sourceText, type Clip } from "./script.js";
+import { display, fps, ja, palette, sourceText, type Clip } from "./script.js";
 import { recipe } from "./voice.js";
 
 export function writeDesk(replay: Replay, clips: Clip[], folder: string) {
@@ -16,9 +16,14 @@ export function writeDesk(replay: Replay, clips: Clip[], folder: string) {
       event.stage === "salon" && clip.source ? "感想戦" : clip.source ? "公開発言" : "解説";
     const second = clip.second && palette[clip.second.speaker].ja;
     const other = clip.together !== undefined ? replay.timeline[clip.together].reply?.publicSpeech : undefined;
+    const quoteAt = (clip.echo ?? clip.statement)?.event;
+    const speech = quoteAt !== undefined ? replay.timeline[quoteAt] : undefined;
+    const quote = speech?.id ? [line,ja(speech.id)+"の公開発言　"+speech.reply?.publicSpeech].filter(Boolean).join("\n") :
+      second ? who.ja + "　" + line + "\n" + second + "　" + other : line;
+    const related = clip.together ?? quoteAt ?? clip.change?.event;
     return { id, event: clip.event, from: clip.start / fps, end: (clip.start + clip.frames) / fps,
       chapter: clip.chapter, name: second ? who.ja + "・" + second : who.ja, color: who.color, scope,
-      quote: second ? who.ja + "　" + line + "\n" + second + "　" + other : line, together: clip.together,
+      quote, related: related !== clip.event ? related : undefined,
       stage: event.stage, day: replay.positions[event.position].state.board.day, text: display(clip.text),
       reading: recipe(clip, clip.speaker).text, track: clip.music, effect: clip.effect, scene: clip.scene };
   });

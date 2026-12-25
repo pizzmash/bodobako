@@ -5,7 +5,7 @@ import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
 import { ja, palette, subtitleLines, type Shot } from "../script.js";
-import { strip } from "./deck.js";
+import { gearLine, strip } from "./deck.js";
 import { aqua, edge, floor, header, label, navy, pale, paper, pawn, plate, player, red, sun, tab, top, white } from "./skin.js";
 
 export function weaponsAt(r: Replay, position: number) {
@@ -137,7 +137,7 @@ export function contrast(r: Replay, c: Shot) {
   const { event, statement:s }=c;
   const e=r.timeline[event],p=e&&r.positions[e.position];
   const a=s&&r.timeline[s.event];
-  if(c.scene!=="compare" || !e || !p || !s || s.event>=event || !a?.id || !s.text.trim() ||
+  if(c.scene!=="compare" || !e || !p || !s || s.event>event || (s.event===event && s.fact!=="hand") || !a?.id || !s.text.trim() ||
       !a.reply?.publicSpeech?.includes(s.text)||a.stage==="salon" || c.source || (c.focus&&c.focus!==a.id))
     throw Error("過去の公開発言が必要です "+event);
   const before=r.positions[a.position].state.board;
@@ -145,7 +145,7 @@ export function contrast(r: Replay, c: Shot) {
   const target=b.ballot?.revealed[me];
   const move=e.move;
   let result:string;
-  if(s.fact==="hand")result=ja(id)+"の手札";
+  if(s.fact==="hand")result=a.position===e.position?"発言したときの手札":"その後の手札";
   else if(s.fact==="vote"&&target!==undefined)
     result=ja(id)+" → "+ja(r.ids[target])+(b.ballot?.double===me?" に２票":" に１票");
   else if(s.fact==="play"&&move?.type==="act"&&id===e.id){
@@ -180,5 +180,6 @@ export function comparison(d: Director) {
   tab(d,603,528,391,66,a.now+"日目　"+caption,sun);
   d.text(a.result,1022,531+change,55,white,"left","Display",824);
   d.text(ja(a.id)+"の手札　"+a.seat.cards.length+"枚",606,614,35,pale,"left");
+  d.text(gearLine(a.seat),1832,614,35,aqua,"right","Heavy",798);
   strip(d,a.seat,604,721,1250,152);
 }

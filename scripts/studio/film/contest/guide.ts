@@ -39,7 +39,7 @@ export function guideData(replay: Replay, clips: Clip[]) {
   const cues = clips.map(c => {
     const e = timeline[c.event];
     const before = (c.scene === "action" || c.scene === "roll") && e.move?.type === "act";
-    const who = c.focus ?? e.id;
+    const who = c.focus ?? (c.statement && timeline[c.statement.event]?.id) ?? e.id;
     return { time:c.start/fps, still:Math.min(c.frames/2,c.transition ? 13 : 6)/fps,
       p:e.position-(before?1:0), event:c.event, who:isPiece(who??"") ? who : undefined,
       chapter:c.chapter, before };
