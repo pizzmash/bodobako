@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { finishedFixture } from "./fixture.js";
 import { buildReplay } from "./replay.js";
 import { traces } from "./film/charts.js";
+import { alignment, checkTimeline } from "./film/inspect.js";
 import { sourceText, subtitleLines, type Shot } from "./film/script.js";
 import { recipe, srt, timeline, voices, waveform } from "./film/voice.js";
 
@@ -39,6 +40,21 @@ test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声�
   assert.equal(clips[0].voiceFrames, 30);
   assert(clips[0].start + clips[0].lead + 30 < clips[1].start);
   assert.match(srt(clips), /00:00:00,100 --> 00:00:01,233/);
+  const replay = buildReplay(finishedFixture());
+  assert.equal(checkTimeline(replay, clips, srt(clips)), 126);
+  assert.throws(() => checkTimeline(replay, clips, srt(clips).slice(2)));
+  clips[2].start--;
+  assert.throws(() => checkTimeline(replay, clips, srt(clips)));
+});
+
+test("独立に復号した波形と元音声を照合し、80ミリ秒のずれを検出", () => {
+  const voice = Int16Array.from({ length: 48000 }, (_, n) =>
+    Math.round(1800 * (1 + Math.sin(n ** 1.4 / 27000)) * Math.sin(n / 55)));
+  const decoded = new Int16Array(96000);
+  decoded.set(voice, 24000 + 3840);
+  const measured = alignment(voice, decoded, 24000);
+  assert.equal(measured.lagMs, 80);
+  assert.equal(measured.correlation, 1);
 });
 
 test("信頼度は本人が申告した時だけ記録し、将来の更新や未申告を補わない", () => {
