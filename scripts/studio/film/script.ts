@@ -7,6 +7,7 @@ export const ballDelay = .15;
 export const fallTime = .38;
 export const choiceDelay = .49;
 export const muzzleTime = 19 / fps;
+export const crystalDelay = 36 / fps;
 export const actors = ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"] as const;
 export const pieces = ["RED", "BLUE", "YELLOW", "GREEN", "PURPLE"] as const;
 export type Piece = typeof pieces[number];
@@ -89,6 +90,20 @@ export function actor(id: string) {
 export const ja = (id: string) => palette[actor(id)].ja;
 const names = new RegExp("\\b(" + [...actors, ...pieces].join("|") + ")\\b", "g");
 export const display = (s: string) => s.replace(names, id => ja(id));
+
+// 水晶玉の持ち主は通常の開票の後に投票する。前の票を再開票しない。
+export function lastVoter(r: Replay, event: number) {
+  const e = r.timeline[event];
+  if (e?.move?.type !== "vote") return;
+  const pre = r.positions[e.position-1].state.board;
+  const b = r.positions[e.position].state.board;
+  if (pre.phase !== "crystal" || !pre.ballot || pre.ballot.crystal === null || !b.ballot) return;
+  const id = pre.ballot.crystal;
+  if (r.ids[id] !== e.id || pre.round !== b.round || pre.ballot.revealed[id] !== undefined ||
+      b.ballot.submitted.at(-1) !== id || b.ballot.revealed[id] !== e.move.target)
+    throw Error("水晶玉の投票と開票記録が異なります " + event);
+  return id;
+}
 
 // 見出しで扱う1回の変化と、全期間を通じた初回・直近の値を混同しない。
 export function trustChange(replay: Replay, shot: Shot) {

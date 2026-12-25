@@ -4,7 +4,7 @@ import { atSeat, cardName } from "../../decisions.js";
 import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
-import { ja, muzzleTime, palette, votesPerSecond } from "../script.js";
+import { crystalDelay, ja, lastVoter, muzzleTime, palette, votesPerSecond } from "../script.js";
 import { gearLine, strip } from "./deck.js";
 import { aqua, edge, floor, header, label, navy, pale, paper, pawn, player, red, sun, tab, top, white } from "./skin.js";
 
@@ -24,7 +24,10 @@ export function vote(d: Director) {
   if(!poll||!b.need) throw Error("投票の局面ではありません "+c.event);
   const entries=revealedVotes(b);
   const animate=c.label==="一斉開票";
-  const n=animate?Math.min(entries.length,1+Math.floor(d.t*votesPerSecond)):entries.length;
+  const last=animate?lastVoter(d.replay,c.event):undefined;
+  const waiting=last!==undefined&&d.t<crystalDelay;
+  const n=last!==undefined?entries.length-Number(waiting):
+    animate?Math.min(entries.length,1+Math.floor(d.t*votesPerSecond)):entries.length;
   const done=n===entries.length && !["vote","crystal"].includes(b.phase);
   const reveal=entries.slice(0,n);
   const id=(i: number)=>b.seats[i].id;
@@ -35,7 +38,7 @@ export function vote(d: Director) {
   d.rect(0,top,W,floor-top,"#061323ed");
   const need=(b.voyage?"航海の":"今日の")+supplyNames[b.need]+"が"+shortage(b,b.need)+"人分不足";
   d.text(need,70,196,56,sun,"left","Display",904);
-  const verdict = b.phase==="crystal" ? "水晶玉の票を待つ" : !done ? (n?"開票中":"秘密投票") :
+  const verdict = b.phase==="crystal"||waiting ? "水晶玉の票を待つ" : !done ? (n?"開票中":"秘密投票") :
     b.nominee!==null ? ja(id(b.nominee))+"を指名" : b.phase==="tie" ? "同票　リーダーが決める" : "投票結果";
   d.text(verdict,1837,193,54,done?red:white,"right","Display",785);
   const topY=327;
@@ -48,6 +51,7 @@ export function vote(d: Director) {
     const v=reveal.find(row=>row.from===from);
     const y=topY+19+i*91;
     d.rect(70,y-41,899,82,i%2?"#193146":"#152639",12);
+    if(from===last)d.rect(70,y-41,899,82,"#ffce1626",12,sun,3);
     pawn(d,id(from),130,y+37,75,.57,{mute:true});
     d.text(ja(id(from)),217,y,44,color(from),"center","Display");
     if(from===poll.double || from===poll.crystal){
@@ -59,7 +63,8 @@ export function vote(d: Director) {
       d.text(poll.crystal===from?"開票後に投票":"非公開",696,y,36,pale);
       return;
     }
-    const offset=animate?64*(1-ease((d.t-i/votesPerSecond)/.27)):0;
+    const start=last===undefined?i/votesPerSecond:from===last?crystalDelay:-1;
+    const offset=animate?64*(1-ease((d.t-start)/.27)):0;
     label(d,id(v.to),572+offset,y,175,62);
     d.text(v.weight+" 票",876,y,42,v.weight>1?sun:white);
   });
@@ -73,7 +78,8 @@ export function vote(d: Director) {
     if(count)d.rect(1234,y-10,406*count/Math.max(total,1),20,color(to),9);
     d.text(entries.length?String(count):"?",1761,y,57,nominated?red:paper,"center","Digits",81);
   });
-  const note=c.detail ?? (b.phase==="crystal" ? ja(id(poll.crystal!))+"は水晶玉で開票後に投票" :
+  const note=waiting ? ja(id(last))+"は先に開いた票を見てから投票できる" :
+    c.detail ?? (b.phase==="crystal" ? ja(id(poll.crystal!))+"は水晶玉で開票後に投票" :
     b.phase==="tie" && done ? "リーダーの"+ja(id(b.leader))+"が同票から１人を指名" :
     done && b.nominee!==null ? "指名後もカードで救済できる" : "指名したい相手に投票。自分には入れられない");
   d.text(note,W/2,794,39,aqua,"center","Heavy",1768);

@@ -113,6 +113,21 @@ test("脱落者の札を通し番号で追い、手札キーが変わったあ�
   assert.equal(Math.round((sound+.061)*1000),840);
 });
 
+test("水晶玉の人が投じた最後の票にだけ音を付け、既に見た他の人の票は読み直さない",()=>{
+  const r=buildReplay(colorFixture());
+  const event=35, e=r.timeline[event];
+  const pre=r.positions[e.position-1].state.board;
+  const b=r.positions[e.position].state.board;
+  pre.phase="crystal";
+  pre.ballot!.crystal=b.ballot!.crystal=r.ids.indexOf(e.id!);
+  for (const i of pre.ballot!.submitted) pre.ballot!.revealed[i]=b.ballot!.revealed[i];
+  const audio: Shot={scene:"vote",label:"一斉開票",text:"",event,effect:"vote"};
+  assert.equal(effectTimes(r,{...audio,event:34}).length,4);
+  assert.deepEqual(effectTimes(r,audio),[1.05]);
+  pre.ballot!.crystal=0;
+  assert.throws(()=>effectTimes(r,audio));
+});
+
 test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声の間隔", async t => {
   const temp = mkdtempSync(join(tmpdir(), "bodo-sound-"));
   t.after(() => rmSync(temp, { recursive: true }));
