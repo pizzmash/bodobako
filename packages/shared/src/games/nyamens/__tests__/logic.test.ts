@@ -104,7 +104,6 @@ describe("processNextEvent: 全手札＋山札ゼロ → ニャーメンズ勝�
 
 describe("processNextEvent: イベントキュー処理", () => {
   it("okami イベントで okamiActive が true になり即 card-selection に遷移", () => {
-    // okami は processNextEvent を再帰呼び出し → okamiActive=true → card-selection
     const state = makeBase({ eventQueue: ["okami"] });
     const next = processNextEvent(state);
     expect(next.phase).toBe("card-selection");
@@ -140,13 +139,13 @@ describe("processNextEvent: イベントキュー処理", () => {
 });
 
 // ---------------------------------------------------------------------------
-// processNextEvent: 当番ローテート
+// enterEventTurn: 当番ローテート
 // ---------------------------------------------------------------------------
 
-describe("processNextEvent: 当番ローテート", () => {
+describe("enterEventTurn: 当番ローテート", () => {
   it("repairDutyIndex が playerOrder 末尾のとき 0 に戻る", () => {
     const state = makeBase({ repairDutyIndex: 1 }); // P2 が当番
-    const next = processNextEvent(state);
+    const next = enterEventTurn(state);
     expect(next.repairDutyIndex).toBe(0);
   });
 });
@@ -155,7 +154,7 @@ describe("processNextEvent: 当番ローテート", () => {
 // checkVoteResult
 // ---------------------------------------------------------------------------
 
-describe("checkVoteResult: 過半数でアサシンを指名 → ニャーメンズ勝利", () => {
+describe("checkVoteResult: アサシンが単独最多 → ニャーメンズ勝利", () => {
   it("アサシンが逮捕されたとき correct-arrest でニャーメンズが勝つ", () => {
     const state = makeBase({
       roles: { [P1]: "nyamens", [P2]: "assassin" },
@@ -275,5 +274,28 @@ describe("enterEventTurn", () => {
     const next = enterEventTurn(state);
     expect(next.phase).toBe("card-selection");
     expect(next.repairDutyIndex).toBe(1);
+  });
+});
+
+describe("単独最多と無投票の扱い", () => {
+  it.each([
+    { votes: ["b", "b", "c", "d", "none"], reason: "correct-arrest", winner: "nyamens" },
+    { votes: ["b", "b", "c", "c", "none"], reason: "missed-assassin", winner: "assassin" },
+    { votes: ["b", "b", "c", "none", "none"], reason: "missed-assassin", winner: "assassin" },
+    { votes: ["b", "c", "c", "d", "none"], reason: "correct-arrest", winner: "nyamens" },
+    { votes: ["b", "none", "c", "none", "none"], reason: "missed-assassin", winner: "assassin" },
+  ])("アサシン2人、投票先 $votes → $reason", ({ votes, reason, winner }) => {
+    const playerOrder = [..."abcde"];
+    const result = checkVoteResult(makeBase({
+      playerOrder, phase: "vote",
+      roles: { a: "nyamens", b: "assassin", c: "assassin", d: "nyamens", e: "nyamens" },
+      votes: Object.fromEntries(playerOrder.map((id, i) => [id, votes[i]])),
+    }));
+    expect(result.result).toEqual({ winner, reason });
+  });
+
+  it("アサシン不在でも隊員の誤認逮捕なら全員敗北", () => {
+    const next = checkVoteResult(makeBase({ phase: "vote", votes: { [P1]: P1, [P2]: P1 } }));
+    expect(next.result).toEqual({ winner: "assassin", reason: "wrong-arrest" });
   });
 });

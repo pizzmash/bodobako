@@ -26,6 +26,20 @@ export function PlayerHandArea({ state, myId, onMove }: TableProps) {
     return () => clearTimeout(timeout);
   }, [pending, confirmed]);
 
+  // 旧版で提出できないまま保存された局面のみ。新しい対戦では選択前に判定される。
+  if (okamiActive && (!myHand.length || Object.values(state.otherHandCounts).includes(0))) {
+    return (
+      <>
+        <p role="status">オオカミで全員分の札を集められません。修理当番が結果を確認します。</p>
+        {duty && (
+          <button className="nya-primary" onClick={() => onMove({ type: "confirm-submission" })}>
+            修理結果を確認
+          </button>
+        )}
+      </>
+    );
+  }
+
   function toggle(card: number) {
     const cards = selected.includes(card) ? selected.filter(c => c !== card) : okamiActive ? [card] : [...selected, card];
     setPending(cards);

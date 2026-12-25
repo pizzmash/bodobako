@@ -1,4 +1,4 @@
-import { canPlaceOnDown, canPlaceOnUp, type NyaMensMove, type NyaMensPlayerView, type NyaMensTrack, type Player } from "@bodobako/shared";
+import { NYAMENS_EVENT_NAMES, canPlaceOnDown, canPlaceOnUp, type NyaMensMove, type NyaMensPlayerView, type NyaMensTrack, type Player } from "@bodobako/shared";
 
 export interface TableProps {
   state: NyaMensPlayerView;
@@ -15,9 +15,9 @@ export function nameOf(players: Player[], id?: string) {
 }
 
 export const eventInfo = {
-  okami: { title: "オオカミ", text: "全員が手札を1枚ずつ出します。" },
-  shirokuma: { title: "シロクマ", text: "指名した人の手札をランダムに1枚使います。" },
-  tuning: { title: "チューニング", text: "列の一番上の札を当番の手札と交換します。" },
+  okami: { title: NYAMENS_EVENT_NAMES.okami, text: "全員が手札を1枚ずつ出します。出せない人がいれば修理失敗です。" },
+  shirokuma: { title: NYAMENS_EVENT_NAMES.shirokuma, text: "指名した人の手札をランダムに1枚使います。" },
+  tuning: { title: NYAMENS_EVENT_NAMES.tuning, text: "列の一番上の札を当番の手札と交換します。当番の手札が0枚なら見送ります。" },
 };
 
 export function fits(track: NyaMensTrack, destination: Destination, card: number) {
@@ -26,10 +26,4 @@ export function fits(track: NyaMensTrack, destination: Destination, card: number
     case "down": return canPlaceOnDown(card, track);
     case "recycle": return track.recycleBox === null;
   }
-}
-
-/** チューニングは交換対象を除いた列に対して配置ルールを適用する。 */
-export function canSwap(track: NyaMensTrack, lane: Lane, card: number) {
-  const pile = track[lane];
-  return pile.length > 0 && fits({ ...track, [lane]: pile.slice(0, -1) }, lane, card);
 }

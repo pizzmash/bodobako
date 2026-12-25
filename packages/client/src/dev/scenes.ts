@@ -170,8 +170,9 @@ export const scenes: Scene[] = [
   { ...crew, seed: 1, id: "roll", title: "5人・最初の当番", viewer: "a", steps: crewReady },
   { ...crew, seed: 1, id: "repair", title: "修理台と残り2枚", viewer: "a", steps: repair },
   { ...crew, seed: 1, id: "vote", title: "修理失敗・投票", viewer: "a", steps: vote },
-  { ...crew, seed: 1, id: "wolf", title: "オオカミ・各自1枚", viewer: "b", steps: repairAndDraw([9, 12, 29, 22, 5], "abbccdee") },
-  { ...crew, seed: 35, id: "tuning", title: "チューニング・交換", viewer: "b", steps: repairAndDraw([15, 1, 6, 14, 10], "abbccdee") },
+  { ...crew, seed: 41, id: "wolf", title: "オオカミ・各自1枚", viewer: "b", steps: repairAndDraw([27, 7, 4, 29, 3], "aabccddee") },
+  // e がシロクマ、チューニングの順に引く。b の交換後は c の指名。
+  { ...crew, seed: 225, id: "tuning", title: "チューニング・交換", viewer: "b", steps: repairAndDraw([26, 7, 16, 25, 5], "abcdeeee") },
   { ...crew, seed: 205, id: "bear", title: "シロクマ・指名", viewer: "b", steps: repairAndDraw([24, 26, 5, 19, 13], "abbcdee") },
   { seed: 11, playerIds: ["a", "b"], gameId: "nyamens", id: "selection", title: "修理に2枚提出", viewer: "a", steps: selection },
   { seed: 3, playerIds: ["a", "b"], gameId: "nyamens", id: "bonus", title: "追加補充後の手札7枚", viewer: "a", steps: bonus },

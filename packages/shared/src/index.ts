@@ -48,7 +48,8 @@ export { nanaDefinition } from "./games/nana/index.js";
 export { checkWinCondition, createDeck, getActiveHandCard } from "./games/nana/logic.js";
 export type { NanaCard, NanaCardView, NanaMove, NanaState, NanaStateView } from "./games/nana/types.js";
 export { nyaMensDefinition } from "./games/nyamens/index.js";
-export { canPlaceOnUp, canPlaceOnDown } from "./games/nyamens/logic.js";
+export { canNyaMensSwap, canPlaceOnUp, canPlaceOnDown } from "./games/nyamens/logic.js";
+export { NYAMENS_EVENT_NAMES, NYAMENS_RESULT_REASONS } from "./games/nyamens/types.js";
 export type {
     NyaCard, NyaEventCard, NyaMensMove, NyaMensPhase, NyaMensPlayerView,
     NyaMensState, NyaMensTrack, NyaRole

@@ -1,4 +1,4 @@
-import { nyaMensDefinition, type NyaMensPlayerView, type Player } from "@bodobako/shared";
+import { NYAMENS_RESULT_REASONS, canNyaMensSwap, nyaMensDefinition, type NyaMensPlayerView, type Player } from "@bodobako/shared";
 import { Dice5, Sword, Wrench } from "lucide-react";
 import { useState } from "react";
 import { GameResultCard } from "../../components/GameResultCard";
@@ -7,7 +7,7 @@ import { useRoom } from "../../context/RoomContext";
 import { CardRow, Die } from "./CardButton";
 import { Crew, RoleReveal } from "./Crew";
 import { DrawCardsView } from "./DrawCardsView";
-import { canSwap, eventInfo, fits, nameOf, type Destination, type Lane, type TableProps } from "./nyaUtils";
+import { eventInfo, fits, nameOf, type Destination, type Lane, type TableProps } from "./nyaUtils";
 import { PlayerHandArea } from "./PlayerHandArea";
 import { RepairArea } from "./RepairArea";
 import { TuningView } from "./TuningView";
@@ -24,7 +24,9 @@ function Roll({ state, myId, players, onMove }: TableProps) {
         <Die value={state.diceResult} key={duty} />
         <div>
           <h3>{mine ? "あなたが修理当番です" : nameOf(players, duty) + " がサイコロを振っています"}</h3>
-          <p>{state.diceResult === 1 ? "前の出目 1　箱の札を焼却" : state.diceResult === 6 ? "前の出目 6　箱の札を回収" : "出目で提出枚数が決まります"}</p>
+          <p>{state.diceResult == null ? "出目で提出枚数が決まります" :
+            `前の出目 ${state.diceResult}　` + (!state.drawPileCount ? "山札は空です" :
+              state.diceResult === 1 ? "箱の札を焼却" : "箱の札を回収")}</p>
         </div>
       </div>
       <CardRow cards={state.myHand} />
@@ -50,7 +52,7 @@ function Workbench(props: TableProps) {
   const swapping = mine && phase === "event-tuning";
   const drawing = phase === "draw-cards" && state.drawQueue[0] === myId && state.drawPileCount > 0;
   const enabled = (dest: Destination) => swapping
-    ? dest !== "recycle" && myHand.some(c => canSwap(track, dest, c))
+    ? dest !== "recycle" && myHand.some(c => canNyaMensSwap(track, dest, c))
     : placing && fits(track, dest, card);
 
   function choose(dest: Destination) {
@@ -115,14 +117,6 @@ function Workbench(props: TableProps) {
   );
 }
 
-const reasons = {
-  "repair-complete": "修理完了！",
-  "correct-arrest": "アサシンを逮捕しました",
-  "no-assassin": "アサシンはおらず、逮捕者もいません",
-  "wrong-arrest": "隊員を逮捕してしまいました",
-  "missed-assassin": "アサシンは逃げ切りました",
-};
-
 function Report({ state, players }: { state: NyaMensPlayerView; players: Player[] }) {
   return (
     <section className="nya-report">
@@ -130,7 +124,7 @@ function Report({ state, players }: { state: NyaMensPlayerView; players: Player[
       {state.playerOrder.map(id => {
         const spy = state.revealedRoles?.[id] === "assassin";
         const vote = state.votes?.[id];
-        const target = vote === "none" ? "無投票" : nameOf(players, vote);
+        const target = vote === "none" ? "無投票" : nameOf(players, vote ?? undefined);
         const name = nameOf(players, id);
         return (
           <div key={id}>
@@ -162,7 +156,7 @@ export function NyaMensBoard() {
           <div className="nya-outcome">
             <WorkshopCat role={result.winner} />
             <h3>{winner}の勝利！</h3>
-            <p>{reasons[result.reason]}</p>
+            <p>{NYAMENS_RESULT_REASONS[result.reason]}</p>
             <GameResultCard
               result={state.myRole === result.winner ? "win" : "lose"} winnerName={winner}
               isHost={playerId === room.hostId} playerId={playerId} resultPlayers={players}
