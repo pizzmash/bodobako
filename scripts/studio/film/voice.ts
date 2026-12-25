@@ -40,7 +40,7 @@ export function recipe(shot: Shot, speaker: Clip["speaker"]) {
 
 export interface SpeechEngine {
   version: string;
-  synthesize(input: ReturnType<typeof recipe>): Promise<Buffer>;
+  synthesize(input: ReturnType<typeof recipe>): Promise<Buffer | { pcm: Buffer; kana: string }>;
 }
 
 export function nemo(url = process.env.VOICEVOX_URL ?? "http://127.0.0.1:50127"): SpeechEngine {
@@ -62,7 +62,7 @@ export function nemo(url = process.env.VOICEVOX_URL ?? "http://127.0.0.1:50127")
       }
       const query = await (await api("audio_query?speaker=" + speaker + "&text=" + encodeURIComponent(text))).json();
       const res = await api("synthesis?speaker=" + speaker, { ...query, ...settings });
-      return Buffer.from(await res.arrayBuffer());
+      return { pcm: Buffer.from(await res.arrayBuffer()), kana: query.kana ?? "" };
     },
   };
 }
@@ -110,8 +110,11 @@ export async function timeline(replay: Replay, edit: Shot[], engine: SpeechEngin
     let amplitude: number[] = [];
     if (shot.text) {
       if (!existsSync(audio)) {
-        const data = await engine.synthesize(input);
+        const result = await engine.synthesize(input);
+        const data = Buffer.isBuffer(result) ? result : result.pcm;
         waveform(data);
+        if (!Buffer.isBuffer(result) && result.kana)
+          writeFileSync(audio + ".kana", result.kana, { mode: 0o600 });
         writeFileSync(audio + ".tmp", data, { mode: 0o600 });
         renameSync(audio + ".tmp", audio);
       }
@@ -119,6 +122,8 @@ export async function timeline(replay: Replay, edit: Shot[], engine: SpeechEngin
     }
     const lead = shot.transition ? 12 : shot.effect && shot.effect !== "none" ? 8 : 3;
     const pause = shot.pause ?? (shot.source === "privateComment" ? .39 : shot.source ? .24 : .31);
+    if (!Number.isFinite(pause) || pause < 0 || !Number.isFinite(shot.hold ?? 0) || (shot.hold ?? 0) < 0)
+      throw Error("カットの長さが不正です " + i);
     const frames = Math.max(Math.round((shot.hold ?? 0) * fps), lead + amplitude.length + Math.round(pause * fps));
     clips.push({ ...shot, mood, speaker, start: cursor, frames, lead, voiceFrames: amplitude.length, amplitude,
       audio: shot.text ? audio : "", music: shot.music ?? clips.at(-1)?.music ?? "island" });
@@ -130,6 +135,16 @@ export async function timeline(replay: Replay, edit: Shot[], engine: SpeechEngin
 
 function timecode(frame: number) {
   return new Date(Math.round(frame * 1000 / fps)).toISOString().slice(11, 23).replace(".", ",");
+}
+
+export function readings(clips: Clip[]) {
+  const rows = clips.flatMap((c, i) => {
+    if (!c.audio) return [];
+    const path = c.audio + ".kana";
+    return [[i, c.event, timecode(c.start + c.lead), c.speaker, c.source ?? "narration", display(c.text),
+      recipe(c, c.speaker).text, existsSync(path) ? readFileSync(path, "utf8") : ""].join("\t")];
+  });
+  return ["カット\tイベント\t時刻\t話者\t出典\t字幕\t音声入力\tエンジンの読み", ...rows].join("\n") + "\n";
 }
 
 export function srt(clips: Clip[]) {

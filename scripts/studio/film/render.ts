@@ -10,7 +10,7 @@ import { Director } from "./director.js";
 import { mix } from "./mix.js";
 import { loadAssets } from "./paint.js";
 import { actors, fps, type Clip, type Shot } from "./script.js";
-import { nemo, srt, timeline } from "./voice.js";
+import { nemo, readings, srt, timeline } from "./voice.js";
 
 async function encode(d: Director, clip: Clip, file: string) {
   const tmp = file + ".writing.mp4";
@@ -49,6 +49,7 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   const frames = last.start + last.frames;
   save("timeline.json", JSON.stringify(clips, null, 2));
   save("subtitles.srt", srt(clips));
+  save("readings.tsv", readings(clips));
   console.log(clips.length + "カット・" + frames + "フレーム・" + (frames / fps).toFixed(3) + "秒");
   const wav = resolve(folder, "mix.wav");
   mix(clips, wav);

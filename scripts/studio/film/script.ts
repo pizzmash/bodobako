@@ -15,8 +15,8 @@ export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
   "ledger", "history"] as const;
 export type Scene = typeof scenes[number];
-export type Music = "island" | "tension" | "sunset" | "none";
-export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "none";
+export type Music = "island" | "huddle" | "tide" | "tension" | "sunset" | "none";
+export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "surf" | "none";
 export type Mood = NonNullable<Decision["emotion"]>;
 
 export interface Shot {
