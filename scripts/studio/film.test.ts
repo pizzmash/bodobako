@@ -8,8 +8,8 @@ import { buildReplay } from "./replay.js";
 import { traces } from "./film/charts.js";
 import { alignment, checkTimeline } from "./film/inspect.js";
 import { drawing, playedCard } from "./film/props.js";
-import { sourceText, subtitleLines, type Shot } from "./film/script.js";
-import { recipe, srt, timeline, voices, waveform } from "./film/voice.js";
+import { captionLines, sourceText, subtitleLines, type Shot } from "./film/script.js";
+import { readingFor, recipe, srt, timeline, voices, waveform } from "./film/voice.js";
 
 test("公開・非公開の取り違えと、実際にない引用を検出", () => {
   const r = buildReplay(finishedFixture());
@@ -25,6 +25,14 @@ test("公開・非公開の取り違えと、実際にない引用を検出", ()
   assert.throws(() => sourceText(r, { ...before, echo: { event: 3, text: "今日は雨" } }));
   const line = "いかだが完成しても、配給のあとに飲み水と食料がもう一度必要になる。";
   assert.equal(subtitleLines(line).join(""), line);
+});
+
+test("収録時の誤読を避け、任意の改行指定でも字幕原文を保持する", () => {
+  const text = "信頼度は、本人が申告した数字をそのまま使います。";
+  assert.deepEqual(captionLines({ text }), ["信頼度は、本人が申告した", "数字をそのまま使います。"]);
+  assert.equal(captionLines({ text, breakAfter: "信頼度は、" }).join(""), text);
+  assert.throws(() => captionLines({ text, breakAfter: "信頼は" }));
+  assert.equal(readingFor("７日目に得た分と、水２。"), "なのかめに得たぶんと、水2。");
 });
 
 test("札の使用前の手札と、伐採後の玉の記録からだけ演出を作る", () => {

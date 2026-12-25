@@ -33,6 +33,7 @@ export interface Shot {
   echo?: { event: number; text: string };
   reviewIndex?: number;
   text: string;
+  breakAfter?: string;
   reading?: string;
   music?: Music;
   effect?: Effect;
@@ -94,10 +95,20 @@ export function subtitleLines(raw: string, maxUnits = 23) {
   let best = Infinity, split = 0;
   for (let i = 1; i < glyphs.length; i++) {
     const a = glyphs.slice(0, i).join(""), b = glyphs.slice(i).join("");
-    const cost = Math.abs(units(a) - units(b)) - (/[。！？、」]/.test(glyphs[i - 1]) ? 7 :
-      /[がをにではとものらてしよね]/.test(glyphs[i - 1]) ? 3 : 0) +
-      (/^[ぁぃぅぇぉゃゅょっ、。，。！？ー…」』）]/.test(b) || /[「『（]$/.test(a) ? 50 : 0);
+    const cost = Math.abs(units(a) - units(b)) - (/[。！？、」]/.test(glyphs[i - 1]) ? 8 :
+      /[がをにではとものらてよねた]/.test(glyphs[i - 1]) ? 3 : 0) +
+      (/^[ぁぃぅぇぉゃゅょっ、。！？ー…」』）]/.test(b) || /[「『（っ]$/.test(a) ? 50 : 0) +
+      (/(?:し|い|だっ|き|み|り|え|れ|かっ|てい|って|まし)$/.test(a) && /^(?:た|て|ない|たい|ます|る|った)/.test(b) ? 12 : 0) +
+      (/[0-9０-９]$/.test(a) && /^[0-9０-９本枚人個回日票匹点]/.test(b) ? 17 : 0) +
+      (/[一-龠]$/.test(a) && /^[一-龠]/.test(b) ? 5 : 0);
     if (cost < best) { best = cost; split = i; }
   }
   return [glyphs.slice(0, split).join(""), glyphs.slice(split).join("")];
+}
+
+export function captionLines(shot: Pick<Shot, "text" | "breakAfter">) {
+  if (!shot.breakAfter) return subtitleLines(shot.text);
+  if (!shot.text.startsWith(shot.breakAfter) || shot.text === shot.breakAfter)
+    throw Error("改行前の文字列を確認してください " + shot.breakAfter);
+  return [display(shot.breakAfter), display(shot.text.slice(shot.breakAfter.length))];
 }

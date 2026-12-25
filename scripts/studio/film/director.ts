@@ -7,7 +7,7 @@ import { summarize } from "../stats.js";
 import { ledger, trustHistory } from "./charts.js";
 import { drawBag, drawCard, drawing, landed } from "./props.js";
 import { Paint, W, H, cream, dark, gold, ink, mint, ease, pop } from "./paint.js";
-import { actor, actors, ja, display, fps, palette, subtitleLines, type Clip, type Mood } from "./script.js";
+import { actor, actors, ja, display, fps, palette, subtitleLines, captionLines, type Clip, type Mood } from "./script.js";
 
 function phaseName(b: HellapagosBoard) {
   if (b.interrupt) return b.interrupt.type === "shot" ? "射撃" : "毒ヘビ出現";
@@ -143,8 +143,8 @@ export class Director extends Paint {
   }
 
   caption() {
-    const { speaker, text, source, frames, scene } = this.c;
-    const lines = subtitleLines(text);
+    const { speaker, source, frames, scene } = this.c;
+    const lines = captionLines(this.c);
     const voice = speaker === "NARRATOR" ? null : palette[speaker];
     const secret = source === "privateComment";
     const color = voice?.color ?? gold;

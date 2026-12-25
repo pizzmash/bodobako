@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { digest } from "../match.js";
 import type { Replay } from "../replay.js";
-import { display, fps, sourceText, subtitleLines, type Clip, type Shot } from "./script.js";
+import { captionLines, display, fps, sourceText, type Clip, type Shot } from "./script.js";
 
 export const rate = 48000;
 export const samplesPerFrame = rate / fps;
@@ -15,12 +15,14 @@ export const voices = {
 };
 
 export function readingFor(text: string) {
-  return display(text).replaceAll("ボド箱", "ボドばこ").replaceAll("VOICEVOX Nemo","ボイスボックス、ネモ")
+  return display(text).replace(/[０-９]/g, n => String.fromCharCode(n.charCodeAt(0) - 0xfee0))
+    .replaceAll("ボド箱", "ボドばこ").replaceAll("VOICEVOX Nemo","ボイスボックス、ネモ")
     .replace(/GPT-6\.3-Astra/gi, "ジーピーティー、ろくてんさん、アストラ")
     .replace(/Astra/gi, "アストラ").replace(/[ＡA][ＩI]/g, "エーアイ")
     .replaceAll("伐採", "ばっさい").replaceAll("水汲み", "みずくみ").replaceAll("船あさり", "ふねあさり")
     .replaceAll("黒玉", "くろだま").replaceAll("白玉", "しろだま").replaceAll("毒ヘビ", "どくへび")
     .replaceAll("Anti-venom", "解毒剤").replaceAll("手札", "てふだ").replaceAll("食料", "しょくりょう")
+    .replace(/(得た|増やした|集めた|使った|渡した|足りない)分/g, "$1ぶん")
     .replace(/(\d+)日目/g, (_, n: string) => (["", "いちにち", "ふつか", "みっか", "よっか", "いつか",
       "むいか", "なのか", "ようか", "ここのか", "とおか", "じゅういちにち", "じゅうににち"][+n] || n + "日") + "め")
     .replace(/[「」『』]/g, "").replace(/[！!]{2,}/g, "！").replace(/…+/g, "、");
@@ -151,6 +153,6 @@ export function srt(clips: Clip[]) {
   return clips.filter(c => c.text).map((c, i) => {
     const begin = c.start + c.lead;
     const end = Math.min(c.start + c.frames, begin + c.voiceFrames + 4);
-    return [i + 1, timecode(begin) + " --> " + timecode(end), ...subtitleLines(c.text)].join("\n") + "\n";
+    return [i + 1, timecode(begin) + " --> " + timecode(end), ...captionLines(c)].join("\n") + "\n";
   }).join("\n");
 }
