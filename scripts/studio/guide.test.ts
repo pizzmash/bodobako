@@ -169,9 +169,26 @@ test("手札ガイドで日にち・色・札の効果・手番・手動の局�
   assert.equal(await page.locator("#compare").getAttribute("open"),null);
   await page.click("#compareTitle");
   assert.equal(await page.locator("#list button").count(),3);
+  await page.locator("#chapter").evaluate(el=>el.append(new Option("10:51　10日目　弾を持つ２人と、銃を持つ１人")));
   for(const width of [320,390,580,1000,1001,1440]) {
     await page.setViewportSize({width,height:900});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width));
   }
+  for (const width of [320,390,580]) {
+    await page.setViewportSize({width,height:820});
+    for (const id of ["roster","handtitle","how","navigation"]) {
+      await page.click(`#shortcuts button[aria-controls="${id}"]`);
+      const bounds=await page.evaluate(target=>{
+        const [video,player,anchor]=["video","player",target].map(name=>
+          document.getElementById(name)!.getBoundingClientRect());
+        return [video.top,player.bottom,anchor.top,innerHeight];
+      },id);
+      const [film,bottom,target,height]=bounds;
+      assert(film>=-1 && target>=bottom-1 && target<height, id+" "+bounds.join("/"));
+    }
+    assert(await page.locator("#how").evaluate(el=>el.hasAttribute("open")));
+  }
+  await page.setViewportSize({width:844,height:390});
+  assert.equal(await page.locator("#shortcuts").isVisible(),false);
   assert.deepEqual(errors,[]);
 });

@@ -72,7 +72,7 @@ summary::-webkit-details-marker{display:none}
 #cards .fresh{color:#ffdd72}#more{font-size:15px;margin:13px 0 9px;line-height:1.7;color:var(--pale);white-space:pre-line}
 [hidden]{display:none!important}
 @media(min-width:1150px) and (min-height:785px){section{position:sticky;top:12px}}
-@media(max-width:1000px){main{grid-template-columns:1fr}#person img{width:63px}#how{margin-bottom:0}#stock .art{width:29px}}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}#person img{width:63px}#how{margin-bottom:0}#stock .art{width:29px}}
 @media(max-width:580px){main{padding:12px;gap:6px}header{padding:12px}header small{display:none}header a{margin-left:auto}h1{gap:7px;font-size:16px}h1 b{font-size:14px}h2{font-size:18px}#table{padding:12px}nav{gap:5px}nav button,nav select{font-size:13px;padding:8px}#person img{width:49px}#person{gap:5px}#person strong{font-size:18px}#act div{padding:7px}#act strong{font-size:15px}#place{gap:4px}#place span{font-size:13px}#stock .art{display:none}#cards summary{gap:7px}#cards .art{width:40px}#stock div{gap:3px}#archive{row-gap:7px}#archive output{width:100%;text-align:right}#days button{font-size:14px;padding:6px 9px}}
 #playbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#101f30;border-radius:0 0 10px 10px;padding:8px}
 #playbar button{padding:6px 10px;font-size:14px}
@@ -80,13 +80,26 @@ summary::-webkit-details-marker{display:none}
 #playbar input{min-width:60px;flex:1;margin:0;accent-color:var(--gold);cursor:pointer}
 video{cursor:pointer;border-radius:10px 10px 0 0}
 @media(max-width:580px){#playbar input{order:-1;min-width:100%;height:22px}#playbar button{font-size:13px;padding:7px}#playbar output{margin-right:auto}#playbar{gap:5px}header a[href$="mp4"]{font-size:12px;padding:4px 7px}#scene{font-size:16px}}
+#shortcuts{display:none}
+@media(max-width:1000px) and (min-height:580px) and (max-aspect-ratio:4/5){
+  html{scroll-padding-top:calc(var(--player-height,0px) + 8px)}
+  section{display:contents}
+  #player{position:sticky;top:0;min-width:0;z-index:3;background:var(--dark)}
+  #shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:6px 0;border-bottom:1px solid var(--line)}
+  #shortcuts button{padding:8px 0;font-size:14px;color:var(--sea)}
+  #navigation{padding:7px 0}
+  #roster{padding-top:5px}
+}
 </style>
 <header><h1><b>ボド箱</b>ヘルパゴス　全員の手札</h1><div class="inline"><small>視聴者用　対戦相手に伏せた情報も表示します</small><a href="film/movie.mp4">MP4 を開く ↗</a></div></header>
 <main>
 <section>
+<div id="player">
 <video id="video" src="film/movie.mp4" controls preload="metadata" playsinline></video>
 <div id="playbar" hidden><button id="play">再生</button><output id="clock"></output><input type="range" id="seek" min="0" step="0.01" value="0" aria-label="動画の再生位置"><button id="mute">消音</button><button id="full">全画面</button></div>
-<nav><button id="back" aria-label="前のカット">◀</button><select id="chapter" aria-label="章へ移動"></select><button id="next" aria-label="次のカット">▶</button><button id="follow" aria-pressed="true">映像に同期</button></nav>
+<nav id="shortcuts" aria-label="調べる"><button aria-controls="navigation">日付・章</button><button aria-controls="roster">色・行動</button><button aria-controls="handtitle">手札</button><button aria-controls="how">ルール</button></nav>
+</div>
+<nav id="navigation" aria-label="映像の操作"><button id="back" aria-label="前のカット">◀</button><select id="chapter" aria-label="章へ移動"></select><button id="next" aria-label="次のカット">▶</button><button id="follow" aria-pressed="true">映像に同期</button></nav>
 <div id="table">
 <div class="spread"><h2>日付で探す</h2><span id="pos" class="sub"></span></div>
 <div id="days"></div>
@@ -112,7 +125,7 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 </ul></details>
 <details><summary>このページの見方</summary><p>映像に合わせて発言者や手番の人に切り替わります。４択の場面は、その人が選ぶ直前で止めて表示します。日付と色を選び、「手番へ」で映像の該当箇所を開けます。特定の色を選んだ後は、その人を追い続けます。「自動」で話者の追跡に戻ります。</p><p>局面のつまみを動かすと動画を一時停止し、映像に使わなかった操作も１手ずつ見られます。「映像に同期」を押すと再生位置に戻ります。</p></details>
 </section>
-<aside>
+<aside id="roster">
 <div class="spread"><h2>誰の手を見る？</h2><button id="auto" aria-pressed="true">自動</button></div>
 <div id="person" aria-label="プレイヤー"></div>
 <div class="status"><b id="active"></b><div id="jump"></div></div>
@@ -133,6 +146,14 @@ const name=id=>cast[id]?.ja||"";
 const pic=i=>{const el=element("i",undefined,"art");el.style.backgroundPosition=(i%6)*20+"% "+Math.floor(i/6)*20+"%";return el};
 const time=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
 const video=$("video");
+const sizePlayer=()=>document.documentElement.style.setProperty("--player-height",$("player").offsetHeight+"px");
+if(window.ResizeObserver)new ResizeObserver(sizePlayer).observe($("player"));
+for (const button of $("shortcuts").children)button.onclick=()=>{
+  const target=$(button.getAttribute("aria-controls"));
+  if(target.id==="how")target.open=true;
+  sizePlayer();
+  target.scrollIntoView({block:"start"});
+};
 let p=0, index=0, fixed="", selected=ids[0], sync=true, last="";
 const names=a=>a.map(name).join("・");
 function command(text,r){
@@ -197,7 +218,11 @@ function daySummary(day){
       const label=element("strong");
       label.append(element("em",actions[r.action]+(r.extra===undefined?"":"（追加"+r.extra+"本）")),"　",element("span",r.status+"　›"));
       line.append(label);
-      line.addEventListener("click",()=>{fixed=r.id;jump(pick.cue,pick.p);$("video").scrollIntoView({block:"nearest"})});
+      line.addEventListener("click",()=>{
+        fixed=r.id;
+        jump(pick.cue,pick.p);
+        if(getComputedStyle($("player")).position!=="sticky")video.scrollIntoView({block:"nearest"});
+      });
     }else line.append(element("strong",r.status));
     list.append(line);
   }
