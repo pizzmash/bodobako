@@ -1,0 +1,8 @@
+# 素材と公開前の確認
+
+2026-12-25 時点に制作環境で確認した参照先。収録はローカルのみで、公開や収益化の手続きは行わない。
+
+- 合成音声は [VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/)。[Nemo 利用規約](https://voicevox.hiroshiba.jp/nemo/term/) でクレジット付きの商用・非商用利用が許諾されている。音声から機械学習を行わない。音声ファイルを他者に渡すときは [ソフトウェアの利用条件](https://voicevox.hiroshiba.jp/term/) と音声の条件も伝える。エンジン本体は動画や再編集用素材に同梱しない。
+- 字幕は [Zen Kaku Gothic New](https://github.com/google/fonts/blob/main/ofl/zenkakugothicnew/OFL.txt)、見出しは [Dela Gothic One](https://github.com/google/fonts/blob/main/ofl/delagothicone/OFL.txt)、欧文・数字は [Barlow Condensed](https://github.com/google/fonts/blob/main/ofl/barlowcondensed/OFL.txt)。いずれも SIL OFL 1.1。フォントをそのまま渡すときは各 OFL.txt を添付する。
+- 島・天候・いかだ・行動・道具は [ボド箱用に生成した原画](../games/hellapagos/art.md)。人物はこの企画用に imagegen で生成。音楽・効果音は OpenAI Sound でこの企画用に生成。既存楽曲や他社ゲームの原画を外部から取得しない。[OpenAI 利用規約の Output の扱い](https://openai.com/policies/terms-of-use/) と [サービス規約](https://openai.com/policies/service-terms/) を参照。生成物の独自性や第三者の権利まで保証するものではない。
+- [YouTube の生成 AI コンテンツの開示](https://support.google.com/youtube/answer/14328491?hl=ja) に沿って投稿時に音楽などの生成 AI 利用を申告する。概要欄に「音声合成　VOICEVOX Nemo」と各役の声を記す。作品名・サービス名の扱いや掲載権限、最新の規約は投稿時にも確認する。

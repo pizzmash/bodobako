@@ -27,7 +27,9 @@
     "verify": "npm run check && npm run build && npm run test:e2e",
     "studio:test": "tsx --test scripts/studio/*.test.ts",
     "studio": "tsx scripts/studio/room.ts",
-    "studio:replay": "tsx scripts/studio/export.ts"
+    "studio:replay": "tsx scripts/studio/export.ts",
+    "studio:film": "tsx scripts/studio/film/export.ts",
+    "studio:preview": "tsx scripts/studio/film/preview.ts"
   },
   "devDependencies": {
     "@fontsource-variable/noto-sans-jp": "5.3.2",

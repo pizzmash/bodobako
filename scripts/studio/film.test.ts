@@ -1,0 +1,41 @@
+import { strict as assert } from "node:assert";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { finishedFixture } from "./fixture.js";
+import { buildReplay } from "./replay.js";
+import { sourceText, subtitleLines, type Shot } from "./film/script.js";
+import { recipe, srt, timeline, voices, waveform } from "./film/voice.js";
+
+test("公開・非公開の取り違えと、実際にない引用を検出", () => {
+  const r = buildReplay(finishedFixture());
+  const speech: Shot = { event: 2, scene: "table", text: "今日は雨だね。", source: "publicSpeech" };
+  assert.equal(sourceText(r, speech), "RIGEL");
+  assert.throws(() => sourceText(r, { ...speech, text: "今日は晴れだね。" }));
+  assert.throws(() => sourceText(r, { ...speech, focus: "A" }));
+  assert.throws(() => sourceText(r, { ...speech, source: "privateComment", text: "実は斧がある。" }));
+  assert.equal(sourceText(r, { ...speech, scene: "aside", source: "privateComment", text: "実は斧がある。" }), "RIGEL");
+  const line = "いかだが完成しても、配給のあとに飲み水と食料がもう一度必要になる。";
+  assert.equal(subtitleLines(line).join(""), line);
+});
+
+test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声の間隔", async t => {
+  const temp = mkdtempSync(join(tmpdir(), "bodo-sound-"));
+  t.after(() => rmSync(temp, { recursive: true }));
+  assert.equal(new Set(Object.values(voices).map(v => v.style)).size, 6);
+  const shot: Shot = { scene: "title", event: 0, text: "水を集める。" };
+  assert.notDeepEqual(recipe(shot, "VEGA"), recipe({ ...shot, source: "privateComment" }, "VEGA"));
+  let calls = 0;
+  const wav = Buffer.alloc(44 + 96000, 5);
+  wav.write("fmt ", 12); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22); wav.writeUInt32LE(48000, 24); wav.writeUInt16LE(16, 34);
+  wav.write("data", 36); wav.writeUInt32LE(96000, 40);
+  assert.throws(() => waveform(Buffer.alloc(44)));
+  const engine = { version: "fake", async synthesize() { calls++; return wav; } };
+  const clips = await timeline(buildReplay(finishedFixture()), [shot, shot, { ...shot, reading: "みずをあつめる。" }], engine, temp);
+  assert.equal(calls, 2);
+  assert.equal(clips[0].voiceFrames, 30);
+  assert(clips[0].start + clips[0].lead + 30 < clips[1].start);
+  assert.match(srt(clips), /00:00:00,100 --> 00:00:01,233/);
+});

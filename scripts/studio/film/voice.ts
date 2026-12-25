@@ -1,0 +1,141 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { digest } from "../match.js";
+import type { Replay } from "../replay.js";
+import { display, fps, sourceText, subtitleLines, type Clip, type Shot } from "./script.js";
+
+export const rate = 48000;
+export const samplesPerFrame = rate / fps;
+export const voices = {
+  VEGA: { style: 10007, name: "女声2", speed: 1.32, pitch: .014, tone: 1.13 },
+  SIRIUS: { style: 10000, name: "男声2", speed: 1.14, pitch: -.024, tone: .99 },
+  ALTAIR: { style: 10002, name: "男声3", speed: 1.17, pitch: .052, tone: 1.19 },
+  RIGEL: { style: 10003, name: "女声4", speed: 1.19, pitch: -.019, tone: .91 },
+  SPICA: { style: 10004, name: "女声3", speed: 1.17, pitch: .026, tone: 1.18 },
+  NARRATOR: { style: 10001, name: "男声1", speed: 1.055, pitch: -.005, tone: 1.1 },
+};
+
+export function readingFor(text: string) {
+  return display(text).replaceAll("ボド箱", "ボドばこ").replaceAll("VOICEVOX Nemo","ボイスボックス、ネモ")
+    .replace(/GPT-6\.3-Astra/gi, "ジーピーティー、ろくてんさん、アストラ")
+    .replace(/Astra/gi, "アストラ").replace(/[ＡA][ＩI]/g, "エーアイ")
+    .replaceAll("伐採", "ばっさい").replaceAll("水汲み", "みずくみ").replaceAll("船あさり", "ふねあさり")
+    .replaceAll("黒玉", "くろだま").replaceAll("白玉", "しろだま").replaceAll("毒ヘビ", "どくへび")
+    .replaceAll("Anti-venom", "解毒剤").replaceAll("手札", "てふだ").replaceAll("食料", "しょくりょう")
+    .replace(/(\d+)日目/g, (_, n: string) => (["", "いちにち", "ふつか", "みっか", "よっか", "いつか",
+      "むいか", "なのか", "ようか", "ここのか", "とおか", "じゅういちにち", "じゅうににち"][+n] || n + "日") + "め")
+    .replace(/[「」『』]/g, "").replace(/[！!]{2,}/g, "！").replace(/…+/g, "、");
+}
+
+export function recipe(shot: Shot, speaker: Clip["speaker"]) {
+  const v = voices[speaker];
+  const privateLine = shot.source === "privateComment";
+  const energetic = shot.mood === "happy" || shot.mood === "surprised" || shot.mood === "angry";
+  return { text: shot.reading || readingFor(shot.text), speaker: v.style,
+    speedScale: v.speed * (privateLine ? .96 : 1),
+    pitchScale: v.pitch + (privateLine ? -.018 : energetic ? .014 : 0),
+    intonationScale: v.tone * (privateLine ? .93 : energetic ? 1.08 : 1),
+    prePhonemeLength: .06, postPhonemeLength: .09, volumeScale: 1,
+    outputSamplingRate: rate, outputStereo: false };
+}
+
+export interface SpeechEngine {
+  version: string;
+  synthesize(input: ReturnType<typeof recipe>): Promise<Buffer>;
+}
+
+export function nemo(url = process.env.VOICEVOX_URL ?? "http://127.0.0.1:50127"): SpeechEngine {
+  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url)) throw Error("ローカル音声エンジンを指定してください");
+  let checked = false;
+  async function api(path: string, body?: unknown, get = false) {
+    const r = await fetch(url + "/" + path, { method: get ? "GET" : "POST", redirect: "error",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
+    if (!r.ok) throw Error("VOICEVOX API " + path.split("?")[0] + " HTTP " + r.status);
+    return r;
+  }
+  return {
+    version: "VOICEVOX-Nemo-0.26.0",
+    async synthesize({ text, speaker, ...settings }) {
+      if (!checked) {
+        const meta = await (await api("engine_manifest", undefined, true)).json();
+        if (meta.name !== "VOICEVOX Nemo Engine" || await (await api("version", undefined, true)).json() !== "0.26.0") throw Error("Nemo 0.26.0 を起動してください");
+        checked = true;
+      }
+      const query = await (await api("audio_query?speaker=" + speaker + "&text=" + encodeURIComponent(text))).json();
+      const res = await api("synthesis?speaker=" + speaker, { ...query, ...settings });
+      return Buffer.from(await res.arrayBuffer());
+    },
+  };
+}
+
+// この工程の入力はエンジンが返す48kHz 16bit モノラルPCM。ヘッダの長さを決め打ちしない。
+export function waveform(data: Buffer) {
+  let p = 12, format = false;
+  while (p + 8 <= data.length) {
+    const tag = data.toString("ascii", p, p + 4), size = data.readUInt32LE(p + 4);
+    p += 8;
+    if (tag === "fmt " && size >= 16) format = data.readUInt16LE(p) === 1 && data.readUInt16LE(p+2) === 1 &&
+      data.readUInt32LE(p+4) === rate && data.readUInt16LE(p+14) === 16;
+    if (format && tag === "data" && size > 0 && p + size <= data.length) {
+      const samples = new Int16Array(data.buffer, p + data.byteOffset, size / 2);
+      let start = 0, end = samples.length;
+      while (start < end && Math.abs(samples[start]) < 75) start++;
+      while (end > start && Math.abs(samples[end - 1]) < 75) end--;
+      if (end - start < 2400) throw Error("音声が短すぎます");
+      return samples.subarray(Math.max(0, start - 1800), Math.min(samples.length, end + 2900));
+    }
+    p += size + size % 2;
+  }
+  throw Error("音声の形式が不正です");
+}
+
+export function amplitudes(samples: Int16Array) {
+  const result: number[] = [];
+  for (let i = 0; i < samples.length; i += samplesPerFrame) {
+    let sum = 0;
+    for (let j = i; j < Math.min(samples.length, i + samplesPerFrame); j++) sum += samples[j] ** 2;
+    result.push(Math.min(1, Math.sqrt(sum / samplesPerFrame) / 2850));
+  }
+  return result.map((a, i) => Math.max(a, (result[i-1] ?? 0) * .8, (result[i+1] ?? 0) * .52));
+}
+
+export async function timeline(replay: Replay, edit: Shot[], engine: SpeechEngine, cache = ".studio/voice") {
+  const clips: Clip[] = [];
+  let cursor = 0;
+  mkdirSync(cache, { recursive: true, mode: 0o700 });
+  for (const [i, shot] of edit.entries()) {
+    const speaker = sourceText(replay, shot) ?? "NARRATOR";
+    const mood = shot.mood ?? (shot.source ? replay.timeline[shot.event].reply?.emotion : undefined);
+    const input = recipe({ ...shot, mood }, speaker);
+    const audio = cache + "/" + digest([engine.version, input]).slice(0, 32) + ".wav";
+    let amplitude: number[] = [];
+    if (shot.text) {
+      if (!existsSync(audio)) {
+        const data = await engine.synthesize(input);
+        waveform(data);
+        writeFileSync(audio + ".tmp", data, { mode: 0o600 });
+        renameSync(audio + ".tmp", audio);
+      }
+      amplitude = amplitudes(waveform(readFileSync(audio)));
+    }
+    const lead = shot.transition ? 12 : shot.effect && shot.effect !== "none" ? 8 : 3;
+    const pause = shot.pause ?? (shot.source === "privateComment" ? .39 : shot.source ? .24 : .31);
+    const frames = Math.max(Math.round((shot.hold ?? 0) * fps), lead + amplitude.length + Math.round(pause * fps));
+    clips.push({ ...shot, mood, speaker, start: cursor, frames, lead, voiceFrames: amplitude.length, amplitude,
+      audio: shot.text ? audio : "", music: shot.music ?? clips.at(-1)?.music ?? "island" });
+    cursor += frames;
+    if ((i + 1) % 10 === 0) console.log(`音声 ${i + 1}/${edit.length}  ${(cursor / fps).toFixed(1)} 秒`);
+  }
+  return clips;
+}
+
+function timecode(frame: number) {
+  return new Date(Math.round(frame * 1000 / fps)).toISOString().slice(11, 23).replace(".", ",");
+}
+
+export function srt(clips: Clip[]) {
+  return clips.filter(c => c.text).map((c, i) => {
+    const begin = c.start + c.lead;
+    const end = Math.min(c.start + c.frames, begin + c.voiceFrames + 4);
+    return [i + 1, timecode(begin) + " --> " + timecode(end), ...subtitleLines(c.text)].join("\n") + "\n";
+  }).join("\n");
+}
