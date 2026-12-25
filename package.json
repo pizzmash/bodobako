@@ -24,7 +24,9 @@
     "test:e2e": "playwright test",
     "test:visual": "playwright test game-lab.spec visual.spec",
     "check": "npm run type-check && npm run lint && npm run docs:check && npm run test:unit",
-    "verify": "npm run check && npm run build && npm run test:e2e"
+    "verify": "npm run check && npm run build && npm run test:e2e",
+    "studio:test": "tsx --test scripts/studio/*.test.ts",
+    "studio": "tsx scripts/studio/room.ts"
   },
   "devDependencies": {
     "@fontsource-variable/noto-sans-jp": "5.3.2",

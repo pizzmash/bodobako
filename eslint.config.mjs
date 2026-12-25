@@ -3,7 +3,7 @@ import typescript from "@typescript-eslint/eslint-plugin";
 import hooks from "eslint-plugin-react-hooks";
 
 export default [
-  { ignores: ["**/dist/**", "**/.wrangler/**", "test-results/**", "playwright-report/**"] },
+  { ignores: [".studio/**", "**/dist/**", "**/.wrangler/**", "test-results/**", "playwright-report/**"] },
   {
     files: ["packages/*/src/**/*.{ts,tsx}", "e2e/**/*.ts", "scripts/**/*.ts"],
     languageOptions: { parser },

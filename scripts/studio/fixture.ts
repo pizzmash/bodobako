@@ -1,0 +1,43 @@
+// テスト・試写専用の架空の卓。収録サーバーからは呼び出さない。
+import { createRecord, Match, type Decision } from "./match.js";
+
+export function fixture() {
+  const cast = Object.fromEntries(["A", "B", "C", "D", "E"].map(id => [id, { name: id, profile: "テスト席" + id }]));
+  const r = createRecord(cast, "fixture", "fixture", "fixture");
+  r.draw = { seed: "ab".repeat(32), entrants: Object.keys(cast), epoch: 0 };
+  return new Match(r);
+}
+
+export function send(m: Match, input: Record<string, Decision> = {}) {
+  for (const id of m.waitingFor) m.submit(id, m.turn, input[id] ?? {}, m.turn);
+}
+
+export function ready(m: Match) {
+  for (const id of m.waitingFor) m.submit(id, m.turn, { ruleCheck: "配給後に生存者分の水、食料、いかだを揃えて出航" }, 1);
+}
+
+export function toBallot() {
+  const m = fixture();
+  ready(m);
+  send(m, { C: { action: "advance" } });
+  send(m, { D: { publicSpeech: "今日は雨だね。", privateComment: "実は斧がある。", emotion: "happy", trust: { A: 70 } } });
+  for (const id of ["C", "D", "B", "E", "A"]) {
+    send(m, { [id]: { action: "water" } });
+    send(m, { [id]: { action: "advance" } });
+  }
+  send(m);
+  send(m, { C: { action: "advance" } });
+  send(m, { C: { action: "advance" } });
+  send(m, { A: { action: "advance" } });
+  send(m, { A: { publicSpeech: "明日は食料を集めよう。" } });
+  for (const id of ["A", "C", "D", "B", "E"]) {
+    send(m, { [id]: { action: "water" } });
+    send(m, { [id]: { action: "advance" } });
+  }
+  send(m);
+  send(m, { A: { action: "advance" } });
+  send(m, { C: { publicSpeech: "食料、あと二人分か。", emotion: "worried" } });
+  send(m, { A: { action: "advance" } });
+  send(m);
+  return m;
+}
