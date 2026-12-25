@@ -10,8 +10,25 @@ import { alignment, checkChapters, checkTimeline } from "./film/inspect.js";
 import { effectTimes } from "./film/mix.js";
 import { drawing, playedCard } from "./film/props.js";
 import { visualKey } from "./film/render.js";
-import { captionLines, sourceText, subtitleLines, trustChange, type Shot } from "./film/script.js";
+import { actor, captionLines, colorTable, display, pieces, sourceText, subtitleLines, trustChange, type Shot } from "./film/script.js";
+import { Paint } from "./film/paint.js";
+import { piece } from "./film/piece.js";
 import { readingFor, recipe, srt, timeline, voices, waveform } from "./film/voice.js";
+
+test("色駒は前作の原画なしで描画でき、5声とナレーションを区別する", () => {
+  assert(colorTable([...pieces].reverse()));
+  assert(!colorTable(["RED","RED","YELLOW","GREEN","PURPLE"]));
+  assert.equal(actor("RED"), "RED");
+  assert.equal(display("REDとBLUE、YELLOWがGREENに。PURPLE、CREDIT"), "赤と青、黄が緑に。紫、CREDIT");
+  assert.equal(new Set([...pieces.map(id => voices[id].style), voices.NARRATOR.style]).size, 6);
+  const d = new Paint();
+  for (const [i, id] of pieces.entries()) {
+    const x = i * 140 + 80;
+    piece(d, id, x, 180, 130, { mood: "angry", level: .8 });
+    piece(d, id, x, 380, 130, { mood: "out" });
+    assert.notDeepEqual(d.g.getImageData(x, 90, 4, 4).data, d.g.getImageData(x, 290, 4, 4).data);
+  }
+});
 
 test("公開・非公開の取り違えと、実際にない引用を検出", () => {
   const r = buildReplay(finishedFixture());

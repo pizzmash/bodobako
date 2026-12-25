@@ -2,7 +2,8 @@ import { createCanvas, loadImage, type Image } from "@napi-rs/canvas";
 import { existsSync } from "node:fs";
 import { hellapagosKinds, type HellapagosKind } from "../../../packages/shared/src/games/hellapagos/cards.js";
 import { loadFonts } from "./fonts.js";
-import { actor, actors, illustrations, type Mood } from "./script.js";
+import { actor, actors, illustrations, isPiece, type Mood } from "./script.js";
+import { piece } from "./piece.js";
 
 export const W = 1920, H = 1080;
 export const ink = "#062939", dark = "#041a2c", cream = "#fff7dc", gold = "#ffd15b", mint = "#70f5e1";
@@ -13,13 +14,13 @@ const pi = Math.PI;
 const moods = { calm: 0, happy: 1, angry: 2, worried: 3, surprised: 4, sad: 3, confident: 5 };
 const assets: Record<string, Image> = {};
 
-export async function loadAssets() {
+export async function loadAssets(contest = false) {
   await loadFonts();
-  for (const name of ["HARBOR", ...illustrations]) {
+  for (const name of contest ? [] : ["HARBOR", ...illustrations]) {
     const path = ".studio/art/" + name + ".png";
     if (existsSync(path)) assets[name] = await loadImage(path);
   }
-  await Promise.all([...actors, "shore", "weather", "voyage", "actions", "items"].map(async id => {
+  await Promise.all([...(contest ? [] : actors), "shore", "weather", "voyage", "actions", "items"].map(async id => {
     const path = id === id.toUpperCase() ? `.studio/art/${id}.png` : `packages/client/public/hellapagos/${id}.webp`;
     assets[id] = await loadImage(path);
   }));
@@ -132,11 +133,13 @@ export class Paint {
   }
 
   avatar(id: string, x: number, bottom: number, d: number, mood: Mood = "calm", speaking = false) {
+    if (isPiece(id)) return piece(this, id, x, bottom, d, { mood, level: speaking ? .8 : 0 });
     const n = mood === "calm" && speaking ? 5 : moods[mood];
     this.image(actor(id), x - d / 2, bottom - d, d, d, n % 3, Math.floor(n / 3), 3, 2);
   }
 
   portrait(id: string, x: number, y: number, size: number, color: string, mood: Mood = "calm") {
+    if (isPiece(id)) return piece(this, id, x, y + size * .49, size, { mood, shadow: false });
     this.group(() => {
       this.circle(x, y, size / 2, color, ink, 6);
       this.g.clip();

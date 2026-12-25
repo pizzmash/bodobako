@@ -11,7 +11,7 @@ import { type Replay } from "../replay.js";
 import { Director } from "./director.js";
 import { mix } from "./mix.js";
 import { loadAssets } from "./paint.js";
-import { actors, fps, illustrations, type Clip, type Shot } from "./script.js";
+import { actors, colorTable, fps, illustrations, type Clip, type Shot } from "./script.js";
 import { nemo, readings, srt, timeline } from "./voice.js";
 
 async function encode(d: Director, clip: Clip, file: string) {
@@ -36,9 +36,9 @@ async function encode(d: Director, clip: Clip, file: string) {
   }
 }
 
-function videoVersion(edit: Shot[]) {
+function videoVersion(edit: Shot[], contest: boolean) {
   const files = ["director.ts","paint.ts","render.ts","script.ts","fonts.ts","charts.ts","props.ts","../stats.ts"].map(k => "scripts/studio/film/" + k)
-    .concat(actors.map(id => ".studio/art/" + id + ".png"),
+    .concat(contest ? ["scripts/studio/film/piece.ts"] : actors.map(id => ".studio/art/" + id + ".png"),
       ["items", "shore", "actions", "weather", "voyage"].map(k => "packages/client/public/hellapagos/" + k + ".webp"));
   if (edit.some(c => c.scene === "harbor")) files.push(".studio/art/HARBOR.png");
   for (const id of illustrations) if (edit.some(c => c.image === id)) files.push(".studio/art/" + id + ".png");
@@ -55,25 +55,26 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const save = (name: string, value: string) => writeFileSync(folder + "/" + name, value, { mode: 0o600 });
   const clips = await timeline(replay, edit, nemo());
+  const contest = colorTable(replay.ids);
   const last = clips.at(-1)!;
   const frames = last.start + last.frames;
   save("timeline.json", JSON.stringify(clips, null, 2));
   save("subtitles.srt", srt(clips));
   save("readings.tsv", readings(clips));
   writeDesk(replay, clips, resolve(folder, ".."));
-  metadata(folder, clips);
+  metadata(folder, clips, contest);
   console.log(clips.length + "カット・" + frames + "フレーム・" + (frames / fps).toFixed(3) + "秒");
   const wav = resolve(folder, "mix.wav");
   mix(replay, clips, wav);
   mp3(folder);
   if (mode === "prepare") return;
-  await loadAssets();
+  await loadAssets(contest);
   const boards = await captureBoards(replay, edit, folder);
   const dir = new Director(replay, new Map(await Promise.all([...boards].map(
     async ([event, file]) => [event, await loadImage(file)] as const))));
   const cache = folder + "/segments";
   mkdirSync(cache, { recursive: true });
-  const version = videoVersion(edit), segments: string[] = [];
+  const version = videoVersion(edit, contest), segments: string[] = [];
   const logVersion = digest([replay.timeline, dir.stats.totals]);
   const started = Date.now();
   let created = 0;

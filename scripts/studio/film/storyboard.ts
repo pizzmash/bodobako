@@ -6,7 +6,7 @@ import { captureBoards } from "./board.js";
 import { Director } from "./director.js";
 import { checkTimeline } from "./inspect.js";
 import { loadAssets, type Paint, W, H } from "./paint.js";
-import type { Clip } from "./script.js";
+import { colorTable, type Clip } from "./script.js";
 
 // 静止画で文字の大きさと位置を点検。締め切りやフェードの影響を避け、発話中を選ぶ。
 class Proof extends Director {
@@ -45,7 +45,7 @@ async function main() {
       "-vsync","0","-q:v","2",output + "/%03d.jpg"]);
     return;
   }
-  await loadAssets();
+  await loadAssets(colorTable(replay.ids));
   const boards = await captureBoards(replay, shots, film);
   const d = new Proof(replay, new Map(await Promise.all([...boards].map(
     async ([event, file]) => [event, await loadImage(file)] as const))));

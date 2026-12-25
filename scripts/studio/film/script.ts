@@ -6,13 +6,22 @@ export const votesPerSecond = 2.3;
 export const ballDelay = .15;
 export const fallTime = .38;
 export const actors = ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"] as const;
-export type Actor = typeof actors[number];
+export const pieces = ["RED", "BLUE", "YELLOW", "GREEN", "PURPLE"] as const;
+export type Piece = typeof pieces[number];
+export const isPiece = (id: string): id is Piece => pieces.includes(id as Piece);
+export const colorTable = (ids: string[]) => ids.length === pieces.length && pieces.every(id => ids.includes(id));
+export type Actor = typeof actors[number] | Piece;
 export const palette: Record<Actor, { ja: string; color: string; dark: string }> = {
   VEGA: { ja: "ベガ", color: "#ff98b8", dark: "#ac274e" },
   SIRIUS: { ja: "シリウス", color: "#c39bff", dark: "#59269e" },
   ALTAIR: { ja: "アルタイル", color: "#ffab49", dark: "#c04913" },
   RIGEL: { ja: "リゲル", color: "#6bc3ff", dark: "#1453a0" },
   SPICA: { ja: "スピカ", color: "#79e4a4", dark: "#087351" },
+  RED: { ja: "赤", color: "#ff5b56", dark: "#af2040" },
+  BLUE: { ja: "青", color: "#54baff", dark: "#1a62c8" },
+  YELLOW: { ja: "黄", color: "#ffda43", dark: "#ed8f13" },
+  GREEN: { ja: "緑", color: "#56df97", dark: "#069060" },
+  PURPLE: { ja: "紫", color: "#bb8bff", dark: "#7341b7" },
 };
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
@@ -68,12 +77,13 @@ export interface Clip extends Shot {
 export function actor(id: string) {
   // ダミー局面の固定名は試写でのみ使用。
   const mapped = actors[["A", "B", "C", "D", "E"].indexOf(id)] ?? id;
-  if (!actors.includes(mapped as Actor)) throw Error("配役がありません " + id);
+  if (!isPiece(mapped) && !actors.some(a => a === mapped)) throw Error("配役がありません " + id);
   return mapped as Actor;
 }
 
 export const ja = (id: string) => palette[actor(id)].ja;
-export const display = (s: string) => actors.reduce((v, id) => v.replaceAll(id, ja(id)), s);
+const names = new RegExp("\\b(" + [...actors, ...pieces].join("|") + ")\\b", "g");
+export const display = (s: string) => s.replace(names, id => ja(id));
 
 // 見出しで扱う1回の変化と、全期間を通じた初回・直近の値を混同しない。
 export function trustChange(replay: Replay, shot: Shot) {
