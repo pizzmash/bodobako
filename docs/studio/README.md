@@ -134,7 +134,7 @@ npm run studio:thumbnail -- island01
 
 1. prepare で実測した音声長からカット位置を決め、`film/timeline.json`、`film/subtitles.srt`、`film/readings.tsv`、`film/mix.wav`、`film/mix.mp3`、`credits.txt`、`chapters.txt`、`review.html` を作る。読みを変更する場合は edit.json の reading を調整し再度 prepare。字幕は維持される。タイムラインは自動生成するため直接編集しない。
 2. storyboard は発話中の代表フレームを12カット単位で並べる。`qc/draft/` と `qc/labels.json` で視認性を確認する。render は音声の準備も兼ね、カットごとのキャッシュを使って映像を再生成する。異なる edit ファイルは `npm run studio:film -- island01 render 別案.json` と指定できる。出力先は常に同じなので比較する版を先に保管する。
-3. `film/movie.mp4` は H.264、1920×1080、30 fps、BT.709、AAC ステレオ48 kHz。movie モードの storyboard は実ファイルを復号して `qc/movie/` に一覧を作る。audit は時間、字幕、録音との対応、黒画面、フリーズ、長い無音、ラウドネスとトゥルーピークを確認する。音声のずれは波形の強弱を10ミリ秒刻みで比較した推定値。誤読や発言のニュアンスは `readings.tsv`、再生、元の記録で別途確認する。
+3. `film/movie.mp4` は H.264、1920×1080、30 fps、BT.709、AAC ステレオ48 kHz。movie モードの storyboard は実ファイルを復号して `qc/movie/` に一覧を作る。audit は全フレームの時刻、MP4 の章と投稿用一覧、字幕、録音との対応、黒画面、フリーズ、長い無音、ラウドネスとトゥルーピークを確認する。音声のずれは波形の強弱を10ミリ秒刻みで比較した推定値。誤読や発言のニュアンスは `readings.tsv`、再生、元の記録で別途確認する。
 4. 音声設定は [voice.ts](../../scripts/studio/film/voice.ts) の voices を変更。Engine を替える場合は SpeechEngine を実装し、版名を変更して48 kHz・16 bit・モノラル PCM WAV を返す。利用条件とクレジットも更新する。音量や BGM 素材だけを同じ時刻のまま変えるなら `npm run studio:film -- island01 mix` が使える。映像キャッシュがない場合は render を使う。
 5. thumbnail は cover.json がなければ3案を `covers/` に出力する。選んだ JSON を同じ収録の cover.json として保存して再実行すると `thumbnail.jpg` ができる。
 6. 自作の `titles.txt`、`description.txt`、`production.json`（収録の方式と検証の記録）を収録フォルダーに置く。概要欄に最新の `chapters.txt` と `credits.txt` の内容を反映する。任意で `qc/first-review.md`、`qc/final-review.md` を添付できる。Python 3 で `npm run studio:pack -- island01` を実行すると、手元の `index.html` と、`.studio/delivery/island01/` の ZIP ができる。投稿や公開の操作はしない。

@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import type { Replay } from "../replay.js";
+import { chapters } from "./metadata.js";
 import { actor, fps, sourceText, type Clip } from "./script.js";
 import { rate, samplesPerFrame as spf, srt, waveform } from "./voice.js";
 
@@ -54,13 +55,34 @@ export function checkTimeline(replay: Replay, clips: Clip[], subtitles: string) 
   return cursor;
 }
 
+interface MediaChapter {
+  start_time: string;
+  end_time: string;
+  tags?: { title?: string };
+}
+
+export function checkChapters(clips: Clip[], embedded: MediaChapter[], text: string) {
+  const expected = chapters(clips);
+  assert.equal(embedded.length, expected.length, "MP4 の章の数");
+  for (const [i, { start, stop, title }] of expected.entries()) {
+    const actual = embedded[i];
+    assert.equal(actual.tags?.title, title, "MP4 の章名 " + i);
+    // MP4 の時刻単位はミリ秒。フレーム単位からの変換分だけ許容する。
+    assert(Math.abs(Number(actual.start_time) - start / fps) < .001 &&
+      Math.abs(Number(actual.end_time) - stop / fps) < .001, "MP4 の章の時刻 " + i);
+  }
+  assert.equal(text.trimEnd(), expected.map(c => c.time + " " + c.title).join("\n"), "投稿用の章一覧");
+  return expected.length;
+}
+
 export function inspect(replay: Replay, clips: Clip[], folder: string) {
   const movie = folder + "/movie.mp4";
   const frames = checkTimeline(replay, clips, readFileSync(folder + "/subtitles.srt", "utf8"));
   const duration = frames / fps;
-  const streams = JSON.parse(execFileSync("ffprobe", ["-v","error","-of","json","-show_entries",
+  const { streams, chapters: embedded } = JSON.parse(execFileSync("ffprobe", ["-v","error","-of","json","-show_chapters","-show_entries",
     "stream=codec_name,color_primaries,pix_fmt,duration,width,height,channels,r_frame_rate,avg_frame_rate,sample_rate,start_time,nb_frames",
-    movie], { encoding: "utf8" })).streams;
+    movie], { encoding: "utf8" }));
+  const chapterCount = checkChapters(clips, embedded, readFileSync(folder + "/../chapters.txt", "utf8"));
   const [v, a] = streams;
   assert(v.width === 1920 && v.height === 1080 && v.codec_name === "h264" && v.pix_fmt === "yuv420p" &&
     v.color_primaries === "bt709" && v.r_frame_rate === fps + "/1", "映像形式");
@@ -100,7 +122,7 @@ export function inspect(replay: Replay, clips: Clip[], folder: string) {
   });
   const review = lines.filter(l => Math.abs(l.lagMs) > 30 || l.correlation < .66);
   const summary = {
-    shots: clips.length, frames, duration, loudness, truePeak, range, events,
+    shots: clips.length, frames, duration, chapters: chapterCount, loudness, truePeak, range, events,
     voices: Object.fromEntries([...new Set(lines.map(l => l.speaker))].map(id => [id, lines.filter(l => l.speaker === id).length])),
     subtitles: clips.filter(c => c.text).length, minCorrelation: Math.min(...lines.map(l => l.correlation)),
     maxLagMs: Math.max(...lines.map(l => Math.abs(l.lagMs))), review,

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { finishedFixture } from "./fixture.js";
 import { buildReplay } from "./replay.js";
 import { traces } from "./film/charts.js";
-import { alignment, checkTimeline } from "./film/inspect.js";
+import { alignment, checkChapters, checkTimeline } from "./film/inspect.js";
 import { effectTimes } from "./film/mix.js";
 import { drawing, playedCard } from "./film/props.js";
 import { visualKey } from "./film/render.js";
@@ -86,6 +86,17 @@ test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声�
   assert.match(srt(clips), /00:00:00,100 --> 00:00:01,233/);
   const replay = buildReplay(finishedFixture());
   assert.equal(checkTimeline(replay, clips, srt(clips)), 126);
+  const withChapter = clips.map((clip, i) => i === 1 ? { ...clip, chapter: "次の章" } : clip);
+  const embedded = [
+    { start_time: "0", end_time: "1.400", tags: { title: "オープニング" } },
+    { start_time: "1.400", end_time: "4.200", tags: { title: "次の章" } },
+  ];
+  const list = "00:00 オープニング\n00:01 次の章\n";
+  assert.equal(checkChapters(withChapter, embedded, list), 2);
+  assert.throws(() => checkChapters(withChapter, embedded, list.slice(1)));
+  assert.throws(() => checkChapters(withChapter, embedded.slice(1), list));
+  embedded[1].start_time = "1.435";
+  assert.throws(() => checkChapters(withChapter, embedded, list));
   const together = replay.timeline.push({ ...replay.timeline[2], id: "B",
     reply: { id: "B", at: 2, publicSpeech: "今日は雨だね。残念。" } }) - 1;
   const shot2: Shot = { event: 2, scene: "duet", text: "今日は雨だね。", source: "publicSpeech", together, partner: "B" };
