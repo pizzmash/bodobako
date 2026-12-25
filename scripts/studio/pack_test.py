@@ -81,6 +81,29 @@ class PackTest(unittest.TestCase):
                 checksum, file = row.split("  ")
                 self.assertEqual(hashlib.sha256(private.read(file)).hexdigest(), checksum)
 
+    def test_color_guide_is_private_and_does_not_depend_on_first_art(self):
+        cast = {key: {"name": key} for key in ["GREEN", "YELLOW", "PURPLE", "RED", "BLUE"]}
+        (self.root / "record.json").write_text(json.dumps({"cast": cast}))
+        (self.root / "guide.html").write_text("全員の手札")
+        (self.root / "qc/coverage.json").write_text("{}")
+        Path("docs/studio/island02.md").write_text("二戦目")
+        (self.root / "faces").mkdir()
+        for player in cast:
+            (self.root / "faces" / (player + ".png")).write_text(player)
+            (self.root / "replay" / (player + ".html")).write_text(player)
+        main("mock")
+        with zipfile.ZipFile(self.output / "youtube.zip") as public:
+            self.assertFalse(any("guide" in n or "faces" in n for n in public.namelist()))
+        with zipfile.ZipFile(self.output / "production-private.zip") as private:
+            self.assertIn(".studio/mock/guide.html", private.namelist())
+            self.assertIn(".studio/mock/qc/coverage.json", private.namelist())
+            self.assertFalse(any(".studio/art/" in n for n in private.namelist()))
+            start = private.read("START.html").decode()
+            self.assertIn('href="guide.html"', start)
+            for k in cast:
+                self.assertIn("faces/" + k + ".png", start)
+                self.assertIn(".studio/mock/faces/" + k + ".png", private.namelist())
+
     def test_refuse_unchecked_cut_and_paths(self):
         with self.assertRaises(ValueError):
             main("../mock")

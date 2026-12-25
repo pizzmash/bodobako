@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import { hellapagosCards, hellapagosKinds } from "../../../../packages/shared/src/games/hellapagos/cards.js";
 import { actionNames, living, supplyNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
@@ -14,7 +14,7 @@ function face(id: string) {
   piece(p,player(id),74,144,138,{face:.2});
   const small = createCanvas(148,148);
   small.getContext("2d").drawImage(p.canvas,0,0);
-  return "data:image/png;base64,"+small.toBuffer("image/png").toString("base64");
+  return small.toBuffer("image/png");
 }
 
 export function guideData(replay: Replay, clips: Clip[]) {
@@ -58,7 +58,12 @@ export function guideData(replay: Replay, clips: Clip[]) {
 // このページは全員の手札を含む。投稿用の書き出し対象にはしない。
 export function writeGuide(replay: Replay, clips: Clip[], folder: string) {
   const data = guideData(replay,clips);
-  const cast = Object.fromEntries(data.ids.map(id=>[id,{ ...palette[player(id)], face:face(id) }]));
+  mkdirSync(folder+"/faces",{recursive:true,mode:0o700});
+  const cast = Object.fromEntries(data.ids.map(id=>{
+    const png=face(id);
+    writeFileSync(folder+"/faces/"+id+".png",png,{mode:0o600});
+    return [id,{ ...palette[player(id)], face:"data:image/png;base64,"+png.toString("base64") }];
+  }));
   const sheet = readFileSync("packages/client/public/hellapagos/items.webp").toString("base64");
   const payload = JSON.stringify({...data,cast}).replaceAll("<","\\u003c");
   const template = readFileSync("scripts/studio/film/contest/guide.html","utf8");

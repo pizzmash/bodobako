@@ -9,6 +9,9 @@ import zipfile
 from pathlib import Path
 
 
+PIECES = dict(RED="#ff5b56", BLUE="#54baff", YELLOW="#ffda43", GREEN="#56df97", PURPLE="#bb8bff")
+
+
 def require_file(path):
     if not path.is_file() or path.is_symlink() or not path.stat().st_size:
         raise ValueError(f"ファイルを確認してください {path}")
@@ -39,15 +42,21 @@ def library(root, timeline, cast, reports):
     seats = []
     colors = dict(VEGA="#ff98b8", SIRIUS="#c39bff", ALTAIR="#ffab49", RIGEL="#6bc3ff", SPICA="#79e4a4")
     sample = dict(zip("ABCDE", colors))
+    contest = cast.keys() == PIECES.keys()
+    if contest:
+        colors = PIECES
     for seat, info in cast.items():
         role = sample.get(seat, seat)
         if role not in colors:
             raise ValueError("映像用の配役を確認してください")
         style = f"--color:{colors[role]};--image:url('../art/{role}.png')"
+        if contest:
+            style = f"--color:{colors[role]};--image:url('faces/{role}.png');background-size:contain;background-color:transparent"
         seats.append(f'<a class="row seatlink" href="replay/{seat}.html"><b class="seat">'
                      f'<i class="face" style="{style}"></i>{html.escape(info["name"])}</b><span>本人の視点</span></a>')
     links = [f'<a class="row" href="{path}">{label}<span>MD</span></a>' for path, label in reports.items()]
-    values = {"TITLE": html.escape(title), "TIME": clock(timeline[-1]["start"] + timeline[-1]["frames"]),
+    guide = '<a class="row" href="guide.html">手札と選択肢を見ながら再生<span>全５席 ↗</span></a>' if contest else ""
+    values = {"TITLE": html.escape(title), "TIME": clock(timeline[-1]["start"] + timeline[-1]["frames"]), "GUIDE": guide,
               "CHAPTERS": "".join(chapters), "SEATS": "".join(seats), "REPORTS": "".join(links)}
     template = Path(__file__).with_name("collection.html").read_text()
     page = re.sub(r"__([A-Z]+)__", lambda m: values[m[1]], template)
@@ -98,6 +107,12 @@ def main(name):
                         "replay/spectator.html", "qc/report.json", "qc/labels.json", "production.json"]
     entries = {root / f: root / f for f in private}
     record = json.loads(require_file(root / "record.json").read_text())
+    contest = record["cast"].keys() == PIECES.keys()
+    if contest:
+        for f in ["guide.html", "qc/coverage.json", *("faces/" + k + ".png" for k in PIECES)]:
+            entries[root / f] = root / f
+        plan = Path("docs/studio/island02.md")
+        entries[plan] = plan
     for player in record["cast"]:
         if not re.fullmatch("[A-Z][A-Z0-9_]{0,19}", player):
             raise ValueError("プレイヤー ID を確認してください")
@@ -130,7 +145,7 @@ def main(name):
                     raise ValueError("音源名を確認してください")
                 wav = Path(".studio/sound") / (sound + ".wav")
                 entries[wav] = wav
-    art = ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"]
+    art = [] if contest else ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"]
     if any(cue["scene"] == "harbor" for cue in timeline):
         art.append("HARBOR")
     for insert in ["RIBBON", "KEY", "LEAVES"]:
