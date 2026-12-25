@@ -6,7 +6,7 @@ const rules = [
   "あなたはボド箱・ヘルパゴスの一参加者。島を脱出した全員が同時に勝ち。脱落や取り残されると負け。誰も出られなければ全員敗北。結果を演出せず、自分の境遇と価値観で毎回判断する。",
   "1日1回リーダーから時計回りに行動。翌朝リーダーは逆回り。天候は雨量0,1,2が各3枚、3が2枚。嵐は7〜12日目のどこか。その日も行動と配給はあるが翌日はない。",
   "water 水汲みは公開中の雨量だけ水を得る（嵐は2）。降るだけでは増えない。fish 釣りは袋から1個、白1が3個、白2が2個、黒3が1個。数字だけ食料が増え黒でも無事。袋は行動毎にリセット。水食料の上限は各36。",
-  "chop N 伐採は確実に木材1本、追加0〜5本を宣言。玉をN個戻さず引き全部白なら追加成功。黒があれば追加0、毒ヘビ。takeHit は安全分だけ獲得しマヒ。解毒なら今回の木材は全て0でマヒなし。6本でいかだ1枚（1人乗り）。search 船あさりは自分だけが札を引く。",
+  "chop N 伐採は確実に木材1本、追加0〜5本を宣言。玉をN個戻さず引き全部白なら追加成功。黒があれば追加0、毒ヘビ。takeHit は安全分だけ獲得しマヒ。解毒（他人の申し出を受ける時はacceptVenom）なら今回の木材は全て0でマヒなし。6本でいかだ1枚（1人乗り）。search 船あさりは自分だけが札を引く。",
   "マヒすると翌日の全員の行動終了まで行動、通常札、投票が不可。配給は必要で指名もされる。自分用の救済・リーダー業務・乗船は可。手番以外の札も可。効果と合法手は本人用表示に従う。撃たれたらトタン板かtakeHitで被弾脱落。",
   "全員の行動後camp。水→食料の順に生存1人につき各1消費。不足時discussは札で補うか投票。最初からその資源が0ならindividualで個別に札で確保し、confirmで未確保者が断念すると脱落。",
   "秘密投票voteは救われない相手1人を選ぶ（自分以外）。棍棒は2票、水晶玉は他の開票後に投票。同票はリーダーがdecide。指名rescue後も救済可。helpで要請、concedeで断念。足りるまで繰り返す。脱落者の手札は両隣へ、射撃の場合は射手へ。",
@@ -76,7 +76,8 @@ export function packet(m: Match, id: string): Record<string, unknown> {
     ...self, updates, instruction: "全員取材済み。今は全員の本音を知った感想戦。実際の相手に応じ、短いpublicSpeechと任意のemotion。沈黙も可。最大3巡。",
     ...(rounds.at(-1)?.stage === "interview" && { reveal: reveal(m) }),
   };
-  const personal = { ...self, updates, trust: trustAt(rounds, id) };
+  const personal = { ...self, updates, trust: trustAt(rounds, id),
+    ...(b.phase === "dawn" || stage === "interview" ? { role: cast[id] } : {}) };
   if (stage === "interview") return {
     ...personal, outcome: b.outcome, seats: b.seats, questions,
     instruction: "個別インタビュー。仲間に未公開。自分の体験だけから6問それぞれに短く自然な日本語で答え、turnとreview（順に文字列6つ）で送信。",

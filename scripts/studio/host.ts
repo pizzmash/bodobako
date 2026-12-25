@@ -25,7 +25,12 @@ export function recover(path: string, key: Buffer): RecordFile {
   return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString());
 }
 
-export function host(m: Match, key: Buffer, packet: (m: Match, id: string) => unknown, persist: () => void) {
+export function invitations(ids: string[]) {
+  return new Map(ids.map(id => [randomBytes(15).toString("base64url"), id]));
+}
+
+export function host(m: Match, key: Buffer, packet: (m: Match, id: string) => unknown,
+  persist: () => void, invites = invitations(m.table.ids), server = createServer()) {
   const seats = new Map(m.table.ids.map(id => [tokenFor(key, id), id]));
   const requests = new Map<string, ServerResponse>();
   let failed = false;
@@ -45,10 +50,17 @@ export function host(m: Match, key: Buffer, packet: (m: Match, id: string) => un
     }
   }
 
-  return createServer(async (req, res) => {
+  return server.on("request", async (req, res) => {
     if (req.method !== "POST" || req.headers.origin || req.headers["content-type"] !== "application/json")
       return send(res, {}, 403);
-    const id = seats.get(req.headers.authorization?.match(/^Bearer ([\w-]+)$/)?.[1] ?? "");
+    const credential = req.headers.authorization?.match(/^Bearer ([\w-]+)$/)?.[1] ?? "";
+    if (req.url === "/join") {
+      const member = invites.get(credential);
+      if (!member) return send(res, {}, 403);
+      invites.delete(credential);
+      return send(res, { token: tokenFor(key, member) });
+    }
+    const id = seats.get(credential);
     if (!id) return send(res, {}, 403);
     if (failed) return send(res, { error: "保存に失敗したため停止中" }, 503);
     if (req.url === "/next") {

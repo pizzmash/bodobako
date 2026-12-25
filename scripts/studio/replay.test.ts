@@ -1,3 +1,4 @@
+import { summarize } from "./stats.js";
 import { strict as assert } from "node:assert";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -71,4 +72,15 @@ test("オフライン再生で、視点・日付・前後移動・スマホ幅�
   assert.equal(await page.locator("#lens option").count(), 1);
   assert.equal(await page.innerText("#hand"), "非公開");
   assert.deepEqual(errors, []);
+});
+
+test("票を開票時に一度だけ集計し、操作ごとの共有在庫への追加と脱落を数える", () => {
+  const result = summarize(buildReplay(finishedFixture()));
+  assert.equal(result.changes.length, 5);
+  assert.equal(result.ballots.length, 9);
+  assert.equal(result.ballots.filter(b => b.to === "A").length, 3);
+  assert.equal(result.totals.A.water, 2);
+  assert.equal(result.totals.A.waterAdded, 3);
+  assert.equal(result.totals.D.waterAdded, 6);
+  assert.equal(result.trust[0].level, 70);
 });

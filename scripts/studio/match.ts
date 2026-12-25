@@ -87,7 +87,7 @@ export function participants(state: State, stage: Stage | "done") {
   const b = state.board;
   if (stage === "done") return [];
   if (stage === "ready" || b.outcome) return b.seats.map(p => p.id);
-  const onlyTarget = b.interrupt?.type === "shot" || (!b.interrupt && b.phase === "rest");
+  const onlyTarget = b.interrupt?.type === "shot";
   return (onlyTarget ? pending(b) : living(b)).map(i => b.seats[i].id);
 }
 

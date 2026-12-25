@@ -1,3 +1,4 @@
+import { summarize } from "./stats.js";
 import { strict as assert } from "node:assert";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -106,6 +107,7 @@ export function writeReplay(record: RecordFile, folder: string) {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const save = (path: string, data: string) => writeFileSync(folder + "/" + path, data, { mode: 0o600 });
   save("replay.json", JSON.stringify(replay));
+  save("stats.json", JSON.stringify(summarize(replay), null, 2));
   const template = readFileSync("scripts/studio/player.html", "utf8");
   const cards = Object.fromEntries(Object.entries(hellapagosCards).map(([k, v]) => [k, v.name]));
   for (const viewer of ["*", "", ...replay.ids]) {

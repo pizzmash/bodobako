@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { createInterface } from "node:readline/promises";
-import { checkpoint, host, recover, tokenFor } from "./host.js";
+import { checkpoint, host, invitations, recover } from "./host.js";
 import { createRecord, Match, verify, type Cast } from "./match.js";
 import { packet } from "./packet.js";
 
@@ -31,12 +33,23 @@ async function main() {
     return new Match(record);
   }
 
-  const match = op === "new" ? create() : verify(recover(path, key));
   if (op === "export") {
+    const match = verify(recover(path, key));
     if (match.stage !== "done") throw Error("感想戦の完了後に書き出せます");
     writeFileSync(folder + "/record.json", JSON.stringify(match.record), { mode: 0o600, flag: "wx" });
     console.log("非公開の収録データを書き出しました");
     return;
+  }
+  // ポートを確保してから初回の抽選を行い、起動失敗で鍵を失わないようにする。
+  const server = createServer();
+  server.listen(Number(portText), "127.0.0.1");
+  await once(server, "listening");
+  let match: Match;
+  try {
+    match = op === "new" ? create() : verify(recover(path, key));
+  } catch (error) {
+    server.close();
+    throw error;
   }
   let previous = 0;
   function status() {
@@ -46,14 +59,21 @@ async function main() {
     console.log(JSON.stringify({ turn: previous, stage: match.stage, day: b.day, phase: b.phase,
       active: b.seats.filter(p => !p.death).length, pending: match.waitingFor }));
   }
-  const server = host(match, key, packet, () => { checkpoint(path, key, match.record); status(); });
-  server.listen(Number(portText), "127.0.0.1", () => {
+  const invites = invitations(Object.keys(match.record.cast));
+  const codes = () => Object.fromEntries([...invites].map(([code, id]) => [id, code]));
+  host(match, key, packet, () => { checkpoint(path, key, match.record); status(); }, invites, server);
+  {
     const addr = server.address();
     if (!addr || typeof addr === "string") throw Error("ポートを確定できません");
     // 一度だけ進行役の端末に表示。制作物やプレイヤー別の表示に含めない。
-    console.log(JSON.stringify({ port: addr.port, recovery: key.toString("base64url"),
-      seats: Object.fromEntries(Object.keys(match.record.cast).map(id => [id, tokenFor(key, id)])) }));
+    console.log(JSON.stringify({ pid: process.pid, port: addr.port, recovery: key.toString("base64url"),
+      seats: codes() }));
     status();
+  }
+  process.on("SIGUSR2", () => {
+    invites.clear();
+    for (const [code, id] of invitations(match.table.ids)) invites.set(code, id);
+    console.log(JSON.stringify({ seats: codes() }));
   });
   process.on("SIGUSR1", () => { previous = 0; status(); });
 }

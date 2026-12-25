@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fixture, ready, send, toBallot } from "./fixture.js";
 import { game, legal, newDraw, parseAction } from "./game.js";
-import { checkpoint, host, recover, tokenFor } from "./host.js";
+import { checkpoint, host, invitations, recover, tokenFor } from "./host.js";
 import { verify } from "./match.js";
 
 test("席・山・初期状態が再現可能で、部外者、他人の札、重複や手番外の入力は通らない", () => {
@@ -94,15 +94,21 @@ test("ループバックの席認証、本人の視界、別席の指定拒否�
   const m = fixture();
   const key = randomBytes(32);
   let saves = 0;
-  const server = host(m, key, (m, id) => game.getPlayerView(m.state, id), () => { saves++; });
+  const invites = invitations(m.table.ids);
+  const server = host(m, key, (m, id) => game.getPlayerView(m.state, id), () => { saves++; }, invites);
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => { server.close(); server.closeAllConnections(); });
   const addr = server.address();
   assert(addr && typeof addr !== "string");
-  const post = (name: string, route: string, data = {}) => fetch(`http://127.0.0.1:${addr.port}/${route}`, {
-    method: "POST", headers: { Authorization: "Bearer " + tokenFor(key, name), "Content-Type": "application/json" },
+  const post = (name: string, route: string, data = {}, token = tokenFor(key, name)) => fetch(`http://127.0.0.1:${addr.port}/${route}`, {
+    method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
+  const [code, member] = [...invites][0];
+  assert.equal((await post("", "next", {}, code)).status, 403);
+  const access = await (await post("", "join", {}, code)).json();
+  assert.equal(access.token, tokenFor(key, member));
+  assert.equal((await post("", "join", {}, code)).status, 403);
   assert.equal((await post("Z", "next")).status, 403);
   const view = await (await post("C", "next", { id: "A" })).json();
   assert.equal(view.me, 0);
@@ -111,4 +117,22 @@ test("ループバックの席認証、本人の視界、別席の指定拒否�
   const results = await Promise.all([post("C", "decision", data), post("C", "decision", data)]);
   assert.deepEqual(results.map(r => r.status).sort(), [200, 400]);
   assert.equal(saves, 1);
+});
+
+test("手番が終わる直前もコーヒーを譲渡でき、本人だけがもう一度行動を選べる", () => {
+  const m = fixture();
+  ready(m);
+  send(m, { C: { action: "advance" } });
+  send(m);
+  send(m, { C: { action: "water" } });
+  assert.equal(m.state.board.phase, "rest");
+  assert(m.waitingFor.includes("A"));
+  send(m, { A: { action: "give C 19" }, C: { action: "advance" } });
+  assert.equal(m.state.board.phase, "rest");
+  const coffee = game.getPlayerView(m.state, "C").hand.find(c => c.kind === "coffee")!;
+  send(m, { C: { action: "use " + coffee.key + " play" } });
+  assert.equal(m.state.board.phase, "act");
+  assert(legal(m.state, "C").choices.includes("fish"));
+  assert(!legal(m.state, "A").choices.includes("fish"));
+  verify(m.record);
 });

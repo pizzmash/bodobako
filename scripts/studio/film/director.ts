@@ -288,9 +288,11 @@ export class Director extends Paint {
     this.rect(0, 152, W, 668, "#1d1226de");
     this.text(this.c.title ?? (entries.length ? "開票" : "秘密投票"), 424, 351, 102, gold, "center", "Display", 717);
     this.text(this.c.detail ?? "第" + b.round + "回", 422, 490, 56, cream, "center", "Heavy", 731);
-    if (b.nominee !== null) this.text(ja(ids[b.nominee]) + " が指名", 418, 624, 57, "#ff9b85", "center", "Heavy", 717);
+
     const scores = ids.map(() => 0);
     const show = this.c.label === "一斉開票" ? Math.min(entries.length, Math.floor(this.t * 2.3) + 1) : entries.length;
+    if (b.nominee !== null && show === entries.length)
+      this.text(ja(ids[b.nominee]) + " が指名", 418, 624, 57, "#ff9b85", "center", "Heavy", 717);
     entries.slice(0, show).forEach(([from, to]) => { scores[to] += +from === ballot?.double ? 2 : 1; });
     const voters = entries.length ? entries.map(([i]) => +i) : ballot?.voters ?? living(b);
     for (const [i, seat] of voters.entries()) {

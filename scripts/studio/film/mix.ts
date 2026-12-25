@@ -53,7 +53,7 @@ export function mix(clips: Clip[], output: string) {
   for (const c of clips) {
     if (c.effect && c.effect !== "none") {
       const { data, peak, rms } = sound(c.effect);
-      const gain = Math.min(.24 / peak, .045 / rms);
+      const gain = Math.min(.24 / peak, .045 / rms) * (c.effect === "wind" ? .36 : 1);
       for (let i = 0, start = c.start * spf * 2; i < data.length && start + i < master.length; i++)
         master[start + i] += data[i] * gain * clamp((data.length - i) / 2400);
     }
