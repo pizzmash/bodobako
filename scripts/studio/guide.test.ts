@@ -133,6 +133,53 @@ test("比較の画面から引用全文と記録の双方に移動でき、手�
   assert.equal(cut.quote,"緑の公開発言　今日は雨だね。");
 });
 
+test("5人の手札を同時に比較し、日別の結果表とは選択前の時点を区別する", async t=>{
+  const folder=mkdtempSync(join(tmpdir(),"bodo-cards-"));
+  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  const {replay,clips}=await table(folder);
+  const {rows,days}=guideData(replay,clips);
+  writeGuide(replay,clips,folder);
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:844}});
+  page.setDefaultTimeout(4000);
+  await page.goto(pathToFileURL(join(folder,"guide.html")).href);
+  await page.locator("#together summary").click();
+  const live=page.locator("#allHands button");
+  await page.locator("#days button").first().click();
+  await live.nth(1).click();
+  assert.match(await page.innerText("#handtitle"),/緑の手札　4枚/);
+  assert.equal(await page.locator("#allHands .worn").count(),0);
+  assert.equal(await page.locator("#compare").getAttribute("open"),null);
+  await page.click("#compareTitle");
+  const turn=page.locator("#list button").nth(1);
+  assert.equal(await turn.locator(".item:not(.worn)").count(),3);
+  assert.match(await turn.locator(".worn").innerText(),/斧/);
+  await turn.click();
+  assert.match(await live.nth(1).locator(".worn").innerText(),/斧/);
+  for(const day of days){
+    await page.locator("#days button").nth(day.day-1).click();
+    await page.locator("#compare").evaluate(el=>el.setAttribute("open",""));
+    for(const [j,r] of day.report.entries()){
+      const i=replay.ids.indexOf(r.id);
+      const p=day.turns[i].find(t=>t.event===r.event)?.p??day.p;
+      const s=rows[p].seats[i],label=page.locator("#list .holding").nth(j);
+      assert.deepEqual(await label.locator(".item:not(.worn)").allTextContents(),s.cards.map(c=>c.name));
+      if(!r.action)assert.match(await label.innerText(),/朝の手札/);
+    }
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  for(const [p,r] of rows.entries()){
+    const shown=await page.locator("#range").evaluate((el,p)=>{
+      (el as HTMLInputElement).value=String(p);
+      el.dispatchEvent(new Event("input"));
+      return [...document.querySelectorAll("#allHands button")].map(b=>
+        [...b.querySelectorAll(".item:not(.worn)")].map(c=>[c.textContent,c.classList.contains("usable")]));
+    },p);
+    assert.deepEqual(shown,r.seats.map(s=>s.cards.map(c=>[c.name,c.usable])));
+  }
+});
+
 test("手札ガイドで日にち・色・札の効果・手番・手動の局面に移動しモバイル幅でも表示できる", async t=>{
   const folder=mkdtempSync(join(tmpdir(),"bodo-guide-"));
   t.after(()=>rmSync(folder,{recursive:true,force:true}));

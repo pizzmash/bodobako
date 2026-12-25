@@ -30,7 +30,17 @@ h2{font-size:21px;font-weight:850}h3{font-size:17px;margin-bottom:9px}
 #scene{margin-top:13px;line-height:1.6;font-size:18px;font-weight:760;overflow-wrap:anywhere}
 details{border-top:1px solid var(--line);margin-top:12px;padding:12px 2px;font-size:15px}summary{cursor:pointer;font-weight:700;font-size:16px;color:var(--sea)}details div,details p{margin-top:8px}#how li{margin:7px 0}
 #how ul{padding:0 0 0 21px}#how b{color:#ffde70}
-#compare small{display:block;margin:8px 0}
+#compare small,#together small{display:block;margin:8px 0}
+#allHands{display:grid;gap:6px}
+#allHands button{width:100%;display:grid;gap:6px;padding:9px 11px;text-align:left}
+#allHands button[aria-current=true]{border-color:var(--color);background:#1b3044}
+#allHands b{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--color)}
+#allHands img{width:28px}#allHands b span{font-size:13px;color:var(--pale);margin-left:auto}
+.holding{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:13px;line-height:1.45;font-weight:650;color:var(--pale)}
+.holding i{font-style:normal}.holding .item{display:inline-flex;align-items:center;gap:4px;max-width:100%;border:1px solid transparent;border-radius:6px;padding:2px 5px 2px 2px;background:#283e53;color:#fff}
+.holding .art{width:21px;border-radius:4px}.holding .usable{color:var(--sea);background:#163f40}.holding .usable:after{content:"✓";font-size:12px}.holding .marked{border-color:var(--gold);color:var(--gold)}
+.holding .worn{background:transparent;border-color:#66829d;color:#d6e4f2}
+#list .pick .holding{text-align:left;border-top:1px solid #31495f;padding:7px 0 0}
 #list .pick{display:grid;grid-template-columns:minmax(60px,.82fr) repeat(4,minmax(0,1fr));gap:4px;align-items:center;text-align:center;
 width:100%;margin:5px 0;padding:8px 6px;line-height:1.35;color:var(--pale);font-size:14px}
 #list .pick b{color:var(--color);display:flex;align-items:center;justify-content:flex-start;gap:6px}
@@ -110,9 +120,14 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 </div>
 <p id="scene"></p><details id="extra"><summary>公開された処理</summary><div id="logs"></div></details>
 </div>
+<details id="together">
+<summary>いまの５人の手札を比べる</summary>
+<small>✓ は今使える札です。人を選ぶと、札の効果や使える相手を調べられます。</small>
+<div id="allHands"></div>
+</details>
 <details id="compare">
 <summary id="compareTitle">全員の行動を見比べる</summary>
-<small>それぞれの手番で選べた行動です。黄色が選んだ手。行を押すと、選ぶ直前の手札と映像に移動します。</small>
+<small>選ぶ直前の手札と４択です。✓ は使える札、黄色は選んだ手。行を押すとその手番へ移動します。休みや脱落で手番がない人は朝の手札です。</small>
 <div id="list"></div>
 </details>
 <details id="how"><summary>初めて遊ぶ人へ　勝ち方と１日の流れ</summary>
@@ -197,6 +212,45 @@ function jump(i,position){
   if(i<0)stopAt(position);
   else{video.pause();seek(i)}
 }
+function holding(seat,when,marked=""){
+  const group=element("span",undefined,"holding");
+  group.append(element("i",when+seat.cards.length+"枚"));
+  function add(kind,label,style){
+    const info=dictionary[kind];
+    const item=element("i",undefined,"item "+style);
+    item.append(pic(info.i),label+info.short);
+    if(item.classList.contains("usable"))item.setAttribute("aria-label",info.name+" 使用可能");
+    group.append(item);
+  }
+  for(const c of seat.cards)add(c.kind,"",(c.usable?"usable ":"")+(c.kind===marked?"marked":""));
+  for(const k of seat.gear)add(k,"装備　","worn");
+  return group;
+}
+function sameMoment(r,marked){
+  const list=$("allHands");
+  if(!list.parentElement.open)return;
+  const key=[p,selected,marked].join("-");
+  if(list.dataset.moment===key)return;
+  list.dataset.moment=key;
+  list.replaceChildren();
+  for(const s of r.seats){
+    const b=element("button");
+    b.style.setProperty("--color",cast[s.id].color);
+    b.setAttribute("aria-current",String(s.id===selected));
+    b.setAttribute("aria-controls","handtitle");
+    const who=element("b");
+    who.append(face(s.id),name(s.id),element("span",s.status+"　手札へ ›"));
+    b.append(who,holding(s,"手札 ",s.id===selected?marked:""));
+    b.onclick=()=>{
+      fixed=s.id;
+      render();
+      sizePlayer();
+      $("handtitle").scrollIntoView({block:"start"});
+    };
+    list.append(b);
+  }
+}
+$("together").addEventListener("toggle",()=>{last="";render()});
 function daySummary(day){
   const list=$("list");
   if(list.dataset.day===String(day.day))return;
@@ -220,13 +274,13 @@ function daySummary(day){
       }
       const label=element("strong");
       label.append(element("em",actions[r.action]+(r.extra===undefined?"":"（追加"+r.extra+"本）")),"　",element("span",r.status+"　›"));
-      line.append(label);
+      line.append(label,holding(s,"手札 "));
       line.addEventListener("click",()=>{
         fixed=r.id;
         jump(pick.cue,pick.p);
         if(getComputedStyle($("player")).position!=="sticky")video.scrollIntoView({block:"nearest"});
       });
-    }else line.append(element("strong",r.status));
+    }else line.append(element("strong",r.status),holding(rows[day.p].seats[i],"朝の手札 "));
     list.append(line);
   }
 }
@@ -253,6 +307,7 @@ function render(){
   const same=last.split("-")[1]===selected;
   const expanded=same?[...$("cards").querySelectorAll("details[open]")].map(d=>d.dataset.key):[];
   last=key;
+  sameMoment(r,activeCard);
   daySummary(day);
   $("scene").textContent=r.message;
   $("logs").textContent=r.logs;
