@@ -1,0 +1,217 @@
+/* 一直線の橋と、画面幅に合わせて折り返す橋で、同じ板と岩・ゴールを使う。 */
+.ciao-straight-step {
+  position: relative;
+  z-index: 1;
+}
+.ciao-rope {
+  position: absolute;
+  inset: 7px 0 auto;
+  height: 5px;
+  pointer-events: none;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #4a2a08 0, #9c7228 2.5px, #4a2a08 5px);
+  box-shadow: 0 1px 3px #000a, inset 0 1px #ffffff1a;
+}
+.ciao-rope-bottom { top: calc(clamp(64px, 9vw, 112px) - 16px); }
+
+.ciao-walnut { --timber: linear-gradient(#9c6238, #6e3e1c 42%, #5e3016 72%, #7c5028); }
+.ciao-oak { --timber: linear-gradient(#c47c4c, #8e5c32 42%, #7c4c26 72%, #9c6c40); }
+.ciao-deck {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: 8px;
+  width: clamp(48px, 7vw, 80px);
+  height: clamp(64px, 9vw, 112px);
+  border-radius: 3px 3px 2px 2px;
+  background:
+    repeating-linear-gradient(87deg, transparent 0 7px, #0000000a 7px 8px, transparent 8px 16px, #00000006 16px 17px),
+    linear-gradient(#ffffff47, #ffffff0f 6%, transparent 22% 70%, #0000004d),
+    var(--timber);
+  box-shadow: 0 4px 12px #0007, inset 0 1px #ffffff38, inset 0 -2px 5px #0000004d;
+}
+.ciao-stone {
+  border-radius: 4px 4px 3px 3px;
+  background:
+    radial-gradient(ellipse at 30% 22%, #ffffff26, transparent 55%),
+    repeating-linear-gradient(28deg, transparent 0 10px, #00000006 10px 11px),
+    linear-gradient(155deg, #8e7e6e, #695a4e 40%, #736050 72%, #524440);
+  box-shadow: 0 4px 12px #0007, inset 0 1px #ffffff24, inset 0 -1px #0004;
+}
+.ciao-goal {
+  position: relative;
+  width: clamp(64px, 8vw, 100px);
+  height: clamp(64px, 9vw, 112px);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 28% 20%, #fff6, transparent 50%),
+    radial-gradient(ellipse at 72% 78%, #0004, transparent 45%),
+    linear-gradient(155deg, #34b84e, #176a21 46%, #0d4d16 78%, #1e8630);
+  box-shadow: 0 4px 18px #166a1f85, 0 1px 4px #0005, inset 0 1px #fff6, inset 0 -2px 5px #0004;
+  color: #ffd040;
+  text-shadow: 0 1px 3px #000a;
+}
+.ciao-goal > svg { filter: drop-shadow(0 1px 3px #0009); }
+.ciao-inscription {
+  position: absolute;
+  top: 2px;
+  font-size: 24px;
+  line-height: 2rem;
+  font-weight: 900;
+  color: #ffffff1a;
+}
+.ciao-stone .ciao-inscription {
+  color: #ffffff8c;
+  text-shadow: 0 1px 2px #000b;
+  font-size: 0.6rem;
+  line-height: 1.5;
+  font-weight: bold;
+}
+.ciao-pin {
+  position: absolute;
+  top: 7px;
+  left: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #0006;
+  box-shadow: inset 0 1px 2px #0009;
+}
+.ciao-pin + .ciao-pin { left: auto; right: 5px; }
+.ciao-pieces { display: flex; justify-content: center; }
+.ciao-pieces > span + span { margin-left: -4px; }
+.ciao-goal .ciao-pieces { margin-top: 4px; max-width: 100%; flex-wrap: wrap; }
+.ciao-goal .ciao-pieces > span + span { margin-left: 2px; }
+
+/* 折り返しの部分も、隣同士の板の間を二本の綱で結ぶ。 */
+.ciao-path {
+  --gap-x: var(--bridge-spacing, clamp(10px, 3.7vw, 18px));
+  --gap-y: clamp(15px, 2.8dvh, 30px);
+  position: relative;
+  display: grid;
+  align-self: center;
+  width: 100%;
+  height: 100%;
+  max-height: 350px;
+  container-type: size;
+  gap: var(--gap-y) var(--gap-x);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-areas:
+    "step0 step1 step2 step3"
+    "step7 step6 step5 step4"
+    "step8 step9 step10 step10";
+}
+.ciao-step {
+  position: relative;
+  --pin: clamp(6px, 3.4cqh, 14px);
+}
+.ciao-step[data-step="10"] { grid-area: step10; }
+.ciao-step:not(:first-child)::before,
+.ciao-step:not(:first-child)::after {
+  content: "";
+  position: absolute;
+  right: 100%;
+  width: var(--gap-x);
+  height: 5px;
+  top: calc(var(--pin) - 2px);
+  background:
+    linear-gradient(var(--rope-angle, 90deg), #2a140c99, transparent 25% 75%, #2a140ca6),
+    repeating-linear-gradient(calc(var(--rope-angle, 90deg) + 23deg), #583518 0, #edbf77 2px, #9b6436 3px, #543418 4px);
+  box-shadow: inset 0 1px #ffe19270, inset 0 -1px #32180570, 0 2px 3px #24160078;
+}
+.ciao-step:not(:first-child)::after { top: auto; bottom: calc(var(--pin) - 2px); }
+.ciao-step:is([data-step="5"], [data-step="6"], [data-step="7"])::before,
+.ciao-step:is([data-step="5"], [data-step="6"], [data-step="7"])::after { right: auto; left: 100%; }
+.ciao-step:is([data-step="4"], [data-step="8"])::before,
+.ciao-step:is([data-step="4"], [data-step="8"])::after {
+  --rope-angle: 180deg;
+  top: auto;
+  bottom: 100%;
+  height: var(--gap-y);
+  width: 5px;
+  right: 17%;
+}
+.ciao-step:is([data-step="4"], [data-step="8"])::after { right: auto; left: 17%; }
+.ciao-direction {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--gap-x) / 2);
+  transform: translate(-50%, -50%);
+  color: #fff6d1;
+  filter: drop-shadow(0 1px 2px #251500);
+}
+.ciao-step:is([data-step="4"], [data-step="5"], [data-step="6"]) .ciao-direction {
+  left: calc(var(--gap-x) / -2);
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+.ciao-step:is([data-step="3"], [data-step="7"]) .ciao-direction {
+  top: calc(100% + var(--gap-y) / 2);
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.ciao-step .ciao-deck,
+.ciao-step .ciao-goal {
+  width: 100%;
+  height: 100%;
+  box-shadow: 0 3px #492b18, 0 6px 8px #160a0088, inset 0 1px 1px #ffe0b685, inset 0 -2px 3px #2d11076e;
+}
+.ciao-step .ciao-goal {
+  border-radius: 12px;
+  box-shadow: 0 3px #0e421b, 0 6px 8px #0a26088c, inset 0 1px #fff9, inset 0 -3px 5px #001f0e72;
+}
+.ciao-step .ciao-goal > span { font-size: clamp(13px, 5cqh, 18px); letter-spacing: .09em; }
+.ciao-step .ciao-goal > svg { width: clamp(15px, 9cqh, 32px); height: auto; }
+.ciao-step .ciao-pin {
+  top: calc(var(--pin) - 3px);
+  width: 6px;
+  height: 6px;
+  background: #3d200f;
+  box-shadow: inset 0 1px 2px #120900, 0 1px 1px #ffe1a375;
+}
+.ciao-step .ciao-deck:not(.ciao-stone)::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  pointer-events: none;
+  background: url("./grain.svg") center / 100% 100%;
+  mix-blend-mode: soft-light;
+}
+.ciao-step:nth-child(3n) .ciao-deck::after { transform: rotate(180deg); }
+.ciao-step:nth-child(3n + 1) .ciao-deck::after { transform: scaleX(-1); }
+.ciao-step .ciao-inscription {
+  top: 12%;
+  font: 900 clamp(17px, 10cqh, 34px)/1 Georgia, serif;
+  text-shadow: 0 -1px 1px #381a09, 0 1px #fff6;
+  color: #fcd899;
+}
+.ciao-step .ciao-stone .ciao-inscription {
+  font-size: min(4.8cqw, clamp(11px, 4.8cqh, 15px));
+  line-height: 1.25;
+  font-family: inherit;
+  color: #fff6df;
+  top: 16%;
+}
+.ciao-step .ciao-pieces {
+  --piece-size: min(36px, 8.8cqw, 10.5cqh);
+  max-width: 100%;
+  filter: drop-shadow(0 2px 1px #231308aa);
+}
+.ciao-step .ciao-deck { padding-bottom: clamp(2px, 3.5cqh, 13px); }
+/* コマの左右の透明な余白を詰め、同じ板に4人、ゴールに9個まで載せる。 */
+.ciao-step .ciao-pieces > span {
+  display: flex;
+  justify-content: center;
+  width: calc(var(--piece-size) * .56);
+  margin: 0;
+}
+.ciao-step .ciao-pieces svg { flex: none; width: var(--piece-size); height: auto; }
+.ciao-step .ciao-goal .ciao-pieces { --piece-size: min(25px, 7.5cqw, 7cqh); }
+.ciao-step .ciao-tile-glow { outline: 3px solid #fff791; }
+@container (max-height: 210px) {
+  .ciao-step .ciao-inscription { top: 5%; }
+  .ciao-step .ciao-stone .ciao-inscription { top: 9%; }
+  .ciao-step .ciao-goal { flex-flow: row wrap; align-content: center; gap: 0 4px; }
+  .ciao-step .ciao-goal .ciao-pieces { width: 100%; margin-top: 0; }
+}

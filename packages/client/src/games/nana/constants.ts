@@ -10,9 +10,6 @@ export const C = {
 } as const;
 
 export const FONT = `'Spline Sans', 'Hiragino Sans', 'Noto Sans JP', sans-serif`;
-export const APP_HEADER_HEIGHT = 76;
+export { APP_HEADER_HEIGHT } from "../../lib/constants";
 export const NANA_HAND_FOOTER_HEIGHT_DESKTOP = 143;
-export const NANA_HAND_FOOTER_HEIGHT_MOBILE = 121;
-export const NANA_PLAYER_BAR_HEIGHT_MOBILE = 132;
-export const NANA_TAB_HEIGHT_MOBILE = 52;
 export { PLAYER_COLORS } from "../../lib/color";

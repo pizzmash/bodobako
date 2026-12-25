@@ -21,7 +21,7 @@ export function DiceArea({ onRoll }: DiceAreaProps) {
 
   return (
     <div
-      className="backdrop-blur-xl rounded-full p-6 shadow-2xl border border-white/20
+      className="ciao-roll backdrop-blur-xl rounded-full p-6 shadow-2xl border border-white/20
                  flex flex-col items-center gap-3"
       style={{ background: `${CC.surfaceContainer}e6` }}
     >

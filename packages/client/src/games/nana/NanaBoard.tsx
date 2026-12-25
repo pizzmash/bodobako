@@ -1,23 +1,21 @@
-import type { NanaCardView, NanaMove, NanaStateView, RoomInfo } from "@bodobako/shared";
-import { getGameDefinition } from "@bodobako/shared";
+import type { NanaMove, NanaStateView, RoomInfo } from "@bodobako/shared";
 import { MousePointer } from "lucide-react";
-import { memo, useCallback, useMemo, useRef } from "react";
-import { GameResultCard } from "../../components/GameResultCard";
+import { memo, useCallback, useMemo, useRef, type CSSProperties } from "react";
+import { GameResultOverlay } from "../../components/GameResultOverlay";
 import { useRoom } from "../../context/RoomContext";
-import { useIsMobile } from "../../hooks/useIsMobile";
+import { useCompactGame } from "../../hooks/useCompactGame";
 import { useResolvedPlayerColors } from "../../hooks/useResolvedPlayerColors";
 import { withAlpha } from "../../lib/color";
-import { MOBILE_TAB_BAR_HEIGHT } from "../../lib/constants";
-import { Z } from "../../styles/tokens";
+import { CollectedSets, CompactTable } from "./CompactTable";
 import {
     APP_HEADER_HEIGHT,
     C,
     FONT,
     NANA_HAND_FOOTER_HEIGHT_DESKTOP,
-    NANA_HAND_FOOTER_HEIGHT_MOBILE,
     PLAYER_COLORS,
 } from "./constants";
 import { FieldCardView, findVisibleCardNumber } from "./FieldCardView";
+import { Sets, unturnedCards } from "./OpponentArea";
 import { RulesPanel } from "./RulesPanel";
 import { StatusPanel } from "./StatusPanel";
 import { TurnFlipsBar } from "./TurnFlipsBar";
@@ -36,17 +34,8 @@ const TurnFlipsSection = memo(function TurnFlipsSection({
   getPlayerColor: (pid: string) => string;
 }) {
   return (
-    <div className="flex flex-col items-center gap-1.5 min-h-[102px] justify-center">
-      <div
-        style={{
-          fontSize: 11,
-          color: C.muted,
-          fontWeight: 600,
-          textTransform: "uppercase",
-          letterSpacing: "0.06em",
-          opacity: flips.length > 0 ? 1 : 0.65,
-        }}
-      >
+    <div className="nana-history">
+      <div className="nana-history-title" style={{ opacity: flips.length > 0 ? 1 : 0.65 }}>
         今ターンのカード
       </div>
       <TurnFlipsBar
@@ -63,14 +52,16 @@ const GuideBanner = memo(function GuideBanner({
   isMyTurn,
   pendingResult,
   turnFlipsCount,
+  compact,
 }: {
   isMyTurn: boolean;
   pendingResult: "success" | "failure" | null;
   turnFlipsCount: number;
+  compact: boolean;
 }) {
   if (!isMyTurn || pendingResult !== null || turnFlipsCount >= 3) return null;
   const msgs = [
-    "場か誰かの手札からカードを1枚選んでください",
+    compact ? "場札か手札の両端（MIN・MAX）を選択" : "場か誰かの手札からカードを1枚選んでください",
     "もう1枚めくってください！",
     "あと1枚！3枚揃えてセット！",
   ];
@@ -82,10 +73,10 @@ const GuideBanner = memo(function GuideBanner({
           background: C.primary,
           color: "white",
           fontWeight: 700,
-          padding: "10px 24px",
+          padding: "10px var(--nana-banner-px, 24px)",
           borderRadius: 99,
           boxShadow: "0 4px 20px rgba(244,157,37,0.4)",
-          fontSize: 13,
+          fontSize: "var(--nana-banner-font, 13px)",
           fontFamily: FONT,
           display: "inline-flex",
           alignItems: "center",
@@ -115,16 +106,17 @@ const ConfirmBanner = memo(function ConfirmBanner({
   return (
     <div style={{ display: "flex", justifyContent: "center" }}>
       <button
+        className="nana-confirm"
         onClick={onConfirm}
         style={{
           border: "none",
           background: bg,
           color: "white",
           fontWeight: 800,
-          padding: "10px 20px",
+          padding: "var(--nana-confirm-padding, 10px 20px)",
           borderRadius: 999,
           boxShadow: `0 6px 16px ${withAlpha(bg, 0.35)}`,
-          fontSize: 13,
+          fontSize: "var(--nana-banner-font, 13px)",
           fontFamily: FONT,
           cursor: "pointer",
         }}
@@ -136,6 +128,7 @@ const ConfirmBanner = memo(function ConfirmBanner({
 });
 
 const FieldGrid = memo(function FieldGrid({
+  compact = false,
   cardW,
   cardH,
   fieldCards,
@@ -145,6 +138,7 @@ const FieldGrid = memo(function FieldGrid({
   displayTurnFlipNumbers,
   onFlipField,
 }: {
+  compact?: boolean;
   cardW: number;
   cardH: number;
   fieldCards: NanaStateView["fieldCards"];
@@ -159,10 +153,11 @@ const FieldGrid = memo(function FieldGrid({
     <div
       style={{
         display: "grid",
-        gridTemplateColumns: `repeat(${cols}, ${cardW}px)`,
-        gap: 10,
+        "--nana-cols": cols,
+        gridTemplateColumns: `repeat(${cols}, ${compact ? "var(--nana-card-width)" : `${cardW}px`})`,
+        gap: compact ? 6 : 10,
         justifyContent: "center",
-      }}
+      } as CSSProperties}
     >
       {fieldCards.map((card, i) => {
         const clickable =
@@ -174,6 +169,7 @@ const FieldGrid = memo(function FieldGrid({
         return (
           <FieldCardView
             key={card ? card.id : `empty-${i}`}
+            index={i}
             card={displayCard}
             clickable={clickable}
             w={cardW}
@@ -187,164 +183,55 @@ const FieldGrid = memo(function FieldGrid({
 });
 
 const HandFooter = memo(function HandFooter({
-  cardW,
-  cardH,
-  myHand,
-  displayTurnFlipIds,
-  displayTurnFlipNumbers,
-  isMyTurn,
-  pendingResult,
-  myMinId,
-  myMaxId,
-  playerId,
-  myColor,
-  onFlipHand,
+  state, playerId, myColor, isMyTurn, onFlipHand,
 }: {
-  cardW: number;
-  cardH: number;
-  myHand: NanaCardView[];
-  displayTurnFlipIds: Set<number>;
-  displayTurnFlipNumbers: Record<number, number | null>;
-  isMyTurn: boolean;
-  pendingResult: "success" | "failure" | null;
-  myMinId: number | undefined;
-  myMaxId: number | undefined;
+  state: NanaStateView;
   playerId: string;
   myColor: string;
+  isMyTurn: boolean;
   onFlipHand: (targetPlayerId: string, position: "min" | "max") => void;
 }) {
+  const cards = state.hands[playerId] ?? [];
+  const active = unturnedCards(state, playerId);
   return (
-    <div
-      style={{
-        height: cardH + 52,
-        background: "white",
-        borderTop: `1px solid ${C.border}`,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        flexShrink: 0,
-        justifyContent: "flex-start",
-        padding: "4px 0 0",
-      }}
+    <section
+      className="nana-my-hand"
+      aria-label="あなたの手札"
+      style={{ "--nana-color": myColor, fontFamily: FONT } as CSSProperties}
     >
-      <div
-        style={{
-          background: "white",
-          border: `1px solid ${C.border}`,
-          padding: "1px 10px",
-          borderRadius: 99,
-          fontSize: 10,
-          fontWeight: 700,
-          fontFamily: FONT,
-          color: C.text,
-          whiteSpace: "nowrap",
-          marginBottom: 4,
-        }}
-      >
+      <div className="nana-hand-title">
         あなたの手札
+        <Sets numbers={state.collectedSets[playerId]} />
       </div>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          overflowX: "auto",
-          overflowY: "visible",
-          padding: "8px 8px 14px",
-          maxWidth: "100%",
-          minHeight: cardH + 14,
-        }}
-      >
-        {myHand.map((card) => {
-          const isFlipped = displayTurnFlipIds.has(card.id);
-          const isMin = myMinId === card.id && !isFlipped;
-          const isMax = myMaxId === card.id && !isFlipped && myMinId !== myMaxId;
-          const canClick = isMyTurn && pendingResult === null && (isMin || isMax);
+      <div className="nana-hand-row" data-count={cards.length}>
+        {!cards.length && <span className="text-sm text-slate-600">手札なし</span>}
+        {cards.map(card => {
+          const isFlipped = !active.includes(card);
+          const edge = active[0] === card ? "min" : active.at(-1) === card ? "max" : null;
+          const face = <span className="nana-face">{card.number}</span>;
+          if (!edge) {
+            return (
+              <div key={card.id} className="nana-hand-card" data-flipped={isFlipped || undefined}>
+                {face}
+              </div>
+            );
+          }
+          const canClick = isMyTurn && !state.pendingResult;
           return (
-            <div
+            <button
               key={card.id}
               className={`nana-hand-card${canClick ? " clickable" : ""}`}
-              style={{ position: "relative", flexShrink: 0 }}
-              onClick={
-                canClick
-                  ? () => onFlipHand(playerId, isMin ? "min" : "max")
-                  : undefined
-              }
+              aria-label={`自分の${edge === "min" ? "最小" : "最大"} ${card.number} をめくる`}
+              disabled={!canClick}
+              onClick={() => onFlipHand(playerId, edge)}
             >
-              <div
-                style={{
-                  width: cardW,
-                  height: cardH,
-                  background: isFlipped ? "#e2e8f0" : "#f8f7f5",
-                  borderRadius: 8,
-                  border: `2px solid ${isMin || isMax ? myColor : C.border}`,
-                  boxShadow:
-                    isMin || isMax
-                      ? `0 0 0 4px ${withAlpha(myColor, 0.2)}`
-                      : "0 2px 6px rgba(0,0,0,0.08)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: canClick ? "pointer" : "default",
-                  opacity: isFlipped ? 0.5 : 1,
-                }}
-              >
-                <span
-                  style={{
-                    fontFamily: FONT,
-                    fontSize: Math.round(cardH * 0.36),
-                    fontWeight: 900,
-                    color: isMin || isMax ? myColor : C.text,
-                  }}
-                >
-                  {card.number}
-                </span>
-              </div>
-              {isMin && (
-                <div
-                  style={{
-                    position: "absolute",
-                    bottom: -8,
-                    left: "50%",
-                    transform: "translateX(-50%)",
-                    background: myColor,
-                    color: "white",
-                    fontSize: 8,
-                    fontWeight: 900,
-                    padding: "1px 5px",
-                    borderRadius: 4,
-                    fontFamily: FONT,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  MIN
-                </div>
-              )}
-              {isMax && (
-                <div
-                  style={{
-                    position: "absolute",
-                    bottom: -8,
-                    left: "50%",
-                    transform: "translateX(-50%)",
-                    background: myColor,
-                    color: "white",
-                    fontSize: 8,
-                    fontWeight: 900,
-                    padding: "1px 5px",
-                    borderRadius: 4,
-                    fontFamily: FONT,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  MAX
-                </div>
-              )}
-            </div>
+              {face}
+              <span className="nana-tag">{edge.toUpperCase()}</span>
+            </button>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 });
 
@@ -357,8 +244,8 @@ export function NanaBoard() {
 }
 
 function NanaTable({ state, playerId, room }: { state: NanaStateView; playerId: string; room: RoomInfo }) {
-  const { sendMove, gameResult, startGame, leaveRoom, resultPlayers, rematchRequests, requestRematch } = useRoom();
-  const isMobile = useIsMobile();
+  const { sendMove, gameResult } = useRoom();
+  const compact = useCompactGame(720);
   const playersRef = useRef(room.players);
   playersRef.current = room.players;
 
@@ -375,48 +262,9 @@ function NanaTable({ state, playerId, room }: { state: NanaStateView; playerId: 
     return resolveColor(pid, fallback);
   }, [resolveColor]);
 
-  // ── ゲーム結果オーバーレイ ───────────────────────────────────────
-  let resultOverlay = null;
-  if (gameResult) {
-    const winnerId = gameResult.ranking?.[0] ?? null;
-    const myResult = winnerId === playerId ? "win" : "lose";
-    const winnerName = (resultPlayers ?? room.players).find((p) => p.id === winnerId)?.name;
-    resultOverlay = (
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: Z.overlay,
-          background: "rgba(15,23,42,0.34)",
-          backdropFilter: "blur(2px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 16,
-          paddingRight: "calc(16px + var(--sidebar-right-offset, 0px))",
-        }}
-      >
-        <div style={{ maxWidth: 420, width: "100%" }}>
-          <GameResultCard
-            result={myResult}
-            winnerName={winnerName}
-            isHost={room.hostId === playerId}
-            onRematch={startGame}
-            onLeave={leaveRoom}
-            playerId={playerId}
-            rematchRequests={rematchRequests}
-            resultPlayers={resultPlayers ?? room.players}
-            minPlayers={getGameDefinition(room.gameId)?.minPlayers ?? 2}
-            onRematchRequest={requestRematch}
-          />
-        </div>
-      </div>
-    );
-  }
-
   // ── 計算 ──────────────────────────────────────────────────────────
   const pendingResult = state.pendingResult ?? null;
-  const isMyTurn = state.playerIds[state.currentPlayerIndex] === playerId;
+  const isMyTurn = state.playerIds[state.currentPlayerIndex] === playerId && !state.finished && !gameResult;
   const displayFlipEntries = useMemo(
     () => state.turnFlips.map((flip) => ({
       flip,
@@ -436,17 +284,6 @@ function NanaTable({ state, playerId, room }: { state: NanaStateView; playerId: 
     () => new Set(displayTurnFlips.map((f) => f.cardId)),
     [displayTurnFlips]
   );
-  const turnFlipIds = useMemo(
-    () => new Set(state.turnFlips.map((f) => f.cardId)),
-    [state.turnFlips]
-  );
-  const myHand = state.hands[playerId] ?? [];
-  const myActiveCards = useMemo(
-    () => myHand.filter((c) => !turnFlipIds.has(c.id)),
-    [myHand, turnFlipIds]
-  );
-  const myMinId = myActiveCards[0]?.id;
-  const myMaxId = myActiveCards[myActiveCards.length - 1]?.id;
   const myColor = useMemo(() => getPlayerColor(playerId), [getPlayerColor, playerId]);
   const currentPlayerName = getName(state.playerIds[state.currentPlayerIndex]);
 
@@ -461,10 +298,46 @@ function NanaTable({ state, playerId, room }: { state: NanaStateView; playerId: 
     sendMove({ type: "confirm" } as NanaMove);
   }, [sendMove]);
 
-  const hasBottomAction = isMyTurn && (pendingResult !== null || state.turnFlips.length < 3);
+  const field = (
+    <FieldGrid
+      compact={compact}
+      cardW={76}
+      cardH={101}
+      fieldCards={state.fieldCards}
+      isMyTurn={isMyTurn}
+      pendingResult={pendingResult}
+      displayTurnFlipIds={displayTurnFlipIds}
+      displayTurnFlipNumbers={displayTurnFlipNumbers}
+      onFlipField={handleFlipField}
+    />
+  );
+
+  const history = (
+    <TurnFlipsSection
+      flips={displayTurnFlips}
+      state={state}
+      resolvedNumbers={displayTurnFlipNumbers}
+      getPlayerColor={getPlayerColor}
+    />
+  );
+  const hand = (
+    <HandFooter
+      state={state}
+      playerId={playerId}
+      myColor={myColor}
+      isMyTurn={isMyTurn}
+      onFlipHand={handleFlipHand}
+    />
+  );
+  const prompt = (
+    <>
+      <ConfirmBanner isMyTurn={isMyTurn} pendingResult={pendingResult} onConfirm={handleConfirm} />
+      <GuideBanner isMyTurn={isMyTurn} pendingResult={pendingResult} turnFlipsCount={state.turnFlips.length} compact={compact} />
+    </>
+  );
 
   // ── デスクトップレイアウト ──────────────────────────────────────────
-  if (!isMobile) {
+  if (!compact) {
     return (
       <>
         <main
@@ -536,19 +409,14 @@ function NanaTable({ state, playerId, room }: { state: NanaStateView; playerId: 
               background: C.bg,
               padding: 20,
               display: "grid",
-              gridTemplateRows: "102px minmax(0, 1fr) 84px",
+              gridTemplateRows: "102px minmax(212px, 1fr) 84px",
               rowGap: 16,
-              overflow: "hidden",
+              overflowY: "auto",
               minHeight: 0,
               height: "auto",
             }}
           >
-            <TurnFlipsSection
-              flips={displayTurnFlips}
-              state={state}
-              resolvedNumbers={displayTurnFlipNumbers}
-              getPlayerColor={getPlayerColor}
-            />
+            {history}
             <div
               style={{
                 flex: 1,
@@ -557,16 +425,7 @@ function NanaTable({ state, playerId, room }: { state: NanaStateView; playerId: 
                 justifyContent: "center",
               }}
             >
-              <FieldGrid
-                cardW={76}
-                cardH={101}
-                fieldCards={state.fieldCards}
-                isMyTurn={isMyTurn}
-                pendingResult={pendingResult}
-                displayTurnFlipIds={displayTurnFlipIds}
-                displayTurnFlipNumbers={displayTurnFlipNumbers}
-                onFlipField={handleFlipField}
-              />
+              {field}
             </div>
             <div
               style={{
@@ -577,8 +436,7 @@ function NanaTable({ state, playerId, room }: { state: NanaStateView; playerId: 
                 gap: 8,
               }}
             >
-              <ConfirmBanner isMyTurn={isMyTurn} pendingResult={pendingResult} onConfirm={handleConfirm} />
-              <GuideBanner isMyTurn={isMyTurn} pendingResult={pendingResult} turnFlipsCount={state.turnFlips.length} />
+              {prompt}
             </div>
           </section>
         </main>
@@ -590,128 +448,36 @@ function NanaTable({ state, playerId, room }: { state: NanaStateView; playerId: 
             left: 0,
             right: "var(--sidebar-right-offset, 0px)",
             bottom: 0,
-            zIndex: 10,
+            height: NANA_HAND_FOOTER_HEIGHT_DESKTOP,
             background: "white",
           }}
         >
-          <HandFooter
-          cardW={68}
-          cardH={91}
-          myHand={myHand}
-          displayTurnFlipIds={displayTurnFlipIds}
-          displayTurnFlipNumbers={displayTurnFlipNumbers}
-          isMyTurn={isMyTurn}
-          pendingResult={pendingResult}
-          myMinId={myMinId}
-          myMaxId={myMaxId}
-          playerId={playerId}
-          myColor={myColor}
-          onFlipHand={handleFlipHand}
-        />
+          {hand}
         </div>
-        {resultOverlay}
+        {gameResult && <GameResultOverlay />}
       </>
     );
   }
 
-  // ── モバイルレイアウト ─────────────────────────────────────────────
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        paddingBottom: NANA_HAND_FOOTER_HEIGHT_MOBILE + MOBILE_TAB_BAR_HEIGHT,
-        background: C.bg,
-        fontFamily: FONT,
-      }}
-    >
-      {/* ゲームコンテンツ */}
-      <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
-        <div
-          style={{
-            height: "100%",
-            minHeight: 0,
-            overflow: "hidden",
-            padding: "8px",
-            display: "grid",
-            gridTemplateRows: hasBottomAction
-              ? "102px minmax(0, 1fr) 72px"
-              : "102px minmax(0, 1fr)",
-            rowGap: 10,
-          }}
-        >
-          <TurnFlipsSection
-            flips={displayTurnFlips}
-            state={state}
-            resolvedNumbers={displayTurnFlipNumbers}
-            getPlayerColor={getPlayerColor}
-          />
-          <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <FieldGrid
-              cardW={55}
-              cardH={73}
-              fieldCards={state.fieldCards}
-              isMyTurn={isMyTurn}
-              pendingResult={pendingResult}
-              displayTurnFlipIds={displayTurnFlipIds}
-              displayTurnFlipNumbers={displayTurnFlipNumbers}
-              onFlipField={handleFlipField}
-            />
-          </div>
-          {hasBottomAction && (
-            <div
-              style={{
-                height: 72,
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "center",
-                gap: 6,
-              }}
-            >
-              <ConfirmBanner isMyTurn={isMyTurn} pendingResult={pendingResult} onConfirm={handleConfirm} />
-              <GuideBanner isMyTurn={isMyTurn} pendingResult={pendingResult} turnFlipsCount={state.turnFlips.length} />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 手札フッター */}
-      <div
-        style={{
-          position: "fixed",
-          left: 0,
-          right: 0,
-          bottom: MOBILE_TAB_BAR_HEIGHT,
-          zIndex: Z.nanaHandFooter,
-          background: "white",
-        }}
-      >
-        <HandFooter
-          cardW={52}
-          cardH={69}
-          myHand={myHand}
-          displayTurnFlipIds={displayTurnFlipIds}
-          displayTurnFlipNumbers={displayTurnFlipNumbers}
-          isMyTurn={isMyTurn}
-          pendingResult={pendingResult}
-          myMinId={myMinId}
-          myMaxId={myMaxId}
-          playerId={playerId}
-          myColor={myColor}
-          onFlipHand={handleFlipHand}
-        />
-      </div>
-
-      {resultOverlay}
-    </div>
+    <>
+      <CompactTable
+        state={state}
+        finished={state.finished || !!gameResult}
+        playerId={playerId}
+        getName={getName}
+        getPlayerColor={getPlayerColor}
+        onFlipHand={handleFlipHand}
+        history={history}
+        field={field}
+        prompt={prompt}
+        hand={hand}
+      />
+      {gameResult && (
+        <GameResultOverlay>
+          {state.finished && <CollectedSets state={state} playerId={playerId} getName={getName} getPlayerColor={getPlayerColor} />}
+        </GameResultOverlay>
+      )}
+    </>
   );
 }

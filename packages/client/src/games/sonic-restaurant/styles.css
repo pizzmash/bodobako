@@ -1,0 +1,420 @@
+/* Sonic Restaurant */
+@keyframes sr-dish-complete {
+  0% { transform: translateX(-50%) scale(0.8) rotate(-5deg); opacity: 0; }
+  50% { transform: translateX(-50%) scale(1.1) rotate(2deg); }
+  100% { transform: translateX(-50%) scale(1) rotate(0); opacity: 1; }
+}
+@keyframes sr-new-card-flash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,204,0,0.7); }
+  50% { box-shadow: 0 0 0 8px rgba(255,204,0,0); }
+}
+@keyframes sr-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+@keyframes sr-card-shake {
+  0%, 100%                    { transform: translateY(-15px) translateX(0); }
+  10%, 30%, 50%, 70%, 90%    { transform: translateY(-15px) translateX(-10px); }
+  20%, 40%, 60%, 80%         { transform: translateY(-15px) translateX(10px); }
+}
+@keyframes sr-pulse-burst {
+  0%, 100% { transform: scale(1);   opacity: 0.6; }
+  50%       { transform: scale(1.2); opacity: 0.8; }
+}
+
+/* ---- Sonic Restaurant ---- */
+.sr-hand-card:hover {
+  transform: translateY(-15px) !important;
+  border-color: #ffd700 !important;
+  border-width: 8px !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.2) !important;
+  z-index: 10 !important;
+}
+.sr-shaking {
+  animation: sr-card-shake 0.5s ease-in-out !important;
+  border-color: #ffd700 !important;
+  border-width: 8px !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.2) !important;
+  z-index: 10 !important;
+}
+.sr-hand-scroll::-webkit-scrollbar { display: none; }
+.sr-chinese-pattern {
+  background-color: #d74242;
+  background-image: radial-gradient(#b53333 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.sr-burst-effect {
+  position: absolute;
+  width: 80%;
+  height: 80%;
+  background: radial-gradient(circle, #ff4400 0%, transparent 80%);
+  filter: blur(8px);
+  z-index: 0;
+  animation: sr-pulse-burst 2s infinite ease-in-out;
+}
+
+/* ---- OrderStartCountdown (音速飯点 カウントダウン) ---- */
+@keyframes sr-countdown-sparkle {
+  0%, 100% { opacity: 0; transform: scale(0) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1) rotate(180deg); }
+}
+
+.sr-countdown-number {
+  font-family: 'M PLUS Rounded 1c', sans-serif;
+  font-size: 10rem;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow:
+    0 0 20px rgba(255, 255, 255, 0.8),
+    0 0 40px rgba(255, 255, 255, 0.6),
+    0 4px 8px rgba(0, 0, 0, 0.8);
+  margin: 0;
+  padding: 0;
+}
+
+.sr-impact-text {
+  font-family: 'M PLUS Rounded 1c', sans-serif;
+  background: linear-gradient(to bottom, #ff5f6d, #b91c1c, #7f1d1d);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 0 #450a0a) drop-shadow(0 8px 15px rgba(0,0,0,0.6));
+  letter-spacing: 0.05em;
+  position: relative;
+  font-size: 6rem;
+  font-weight: 900;
+  white-space: nowrap;
+  z-index: 20;
+  margin: 0;
+  padding: 0;
+}
+
+.sr-jaggy-burst {
+  background: #fdd835;
+  clip-path: polygon(
+    50% 0%, 63% 18%, 78% 7%, 81% 25%, 98% 18%, 91% 38%, 100% 50%,
+    91% 62%, 98% 82%, 81% 75%, 78% 93%, 63% 82%, 50% 100%, 37% 82%,
+    22% 93%, 19% 75%, 2% 82%, 9% 62%, 0% 50%, 9% 38%, 2% 18%,
+    19% 25%, 22% 7%, 37% 18%
+  );
+  filter:
+    drop-shadow(4px 0 0 #b91c1c)
+    drop-shadow(-4px 0 0 #b91c1c)
+    drop-shadow(0 4px 0 #b91c1c)
+    drop-shadow(0 -4px 0 #b91c1c)
+    drop-shadow(0 15px 25px rgba(0,0,0,0.6))
+    drop-shadow(0 0 30px rgba(255, 215, 0, 0.6));
+  padding: 4rem 5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 550px;
+  min-height: 300px;
+  position: relative;
+}
+
+.sr-jaggy-burst::before {
+  content: '';
+  position: absolute;
+  top: 10%;
+  right: 15%;
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(45deg, #fff 0%, #ffeb3b 100%);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  animation: sr-countdown-sparkle 0.8s ease-in-out;
+  pointer-events: none;
+}
+
+.sr-jaggy-burst::after {
+  content: '';
+  position: absolute;
+  bottom: 15%;
+  left: 20%;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(45deg, #fff 0%, #ffeb3b 100%);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  animation: sr-countdown-sparkle 0.8s ease-in-out 0.15s;
+  pointer-events: none;
+}
+
+.sr-scroll-btn {
+  border: 2px solid #d74242;
+  background: rgba(255, 255, 255, 0.95);
+  color: #d74242;
+  transition: background 0.2s, color 0.2s;
+}
+
+.sr-scroll-btn:hover {
+  background: #d74242;
+  color: #ffffff;
+}
+
+/* 画面端から注文の文字が切れないよう、吹き出しごと縮める。 */
+@media (max-width: 639px), (max-height: 359px) {
+  .sr-impact-text { font-size: min(14vw, 26dvh); }
+  .sr-jaggy-burst {
+    padding: 0;
+    width: min(90vw, 165dvh);
+    min-width: 0;
+    min-height: 0;
+    aspect-ratio: 1.8;
+  }
+}
+
+/* 手札と進行中の注文が、狭い盤面でも同時に見える配置。 */
+.sr-compact {
+  container: sr-table / size;
+  height: var(--game-height);
+  display: grid;
+  grid-template-rows: auto minmax(44px, 1fr) auto;
+  color: #492222;
+  background: #fff;
+}
+/* 看板の隣は一枚の伝票。相手の札は裏面と残数だけを載せる。 */
+.sr-counter {
+  display: grid;
+  grid-template-columns: clamp(94px, 27cqw, 120px) minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px;
+  box-shadow: 0 2px 6px #4712121a;
+  z-index: 1;
+}
+.sr-sign button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.sr-sign button > span { height: 100%; justify-content: center; }
+.sr-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #fff1ab;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.sr-other-hands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
+  column-gap: 10px;
+  background: #fffdf6;
+  border-block: 1px solid #ce8170;
+  color: #492222;
+}
+.sr-other-hands li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 23px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sr-other-hands li::before { content: ""; order: 1; flex: 1 0 0; border-bottom: 1px dotted #cca38d; }
+.sr-other-hands b {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-weight: 900;
+  color: #a62727;
+  font-variant-numeric: tabular-nums;
+}
+.sr-other-hands i {
+  display: block;
+  width: 10px;
+  height: 14px;
+  background-size: 4px 4px;
+  border: 1px solid white;
+  border-radius: 2px;
+  outline: 1px solid #be3434;
+  box-shadow: -2px 0 white, -3px 0 #be3434;
+  transform: rotate(9deg);
+}
+.sr-order {
+  container: sr-order / size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.sr-order .sr-center {
+  height: 100%;
+  isolation: isolate;
+  --sr-diameter: min(92cqw, 90cqh, 500px);
+}
+.sr-order .sr-empty-plate { font-size: clamp(13px, 4cqw, 16px); }
+.sr-order .sr-pile {
+  position: relative;
+  width: min(112px, var(--sr-diameter) * .36);
+  aspect-ratio: 112 / 160;
+  --sr-face-size: min(30px, var(--sr-diameter) * .096);
+  --sr-cancel-size: min(20px, var(--sr-diameter) * .072);
+  --sr-logo-size: min(8px, var(--sr-diameter) * .032);
+  --sr-card-border: min(4px, var(--sr-diameter) * .013);
+  --sr-card-radius: min(16px, var(--sr-diameter) * .05);
+}
+.sr-order-info {
+  position: absolute;
+  inset: 3cqh 0 auto;
+  text-align: center;
+  text-wrap: balance;
+  font-weight: 700;
+  font-size: clamp(14px, 4cqw, 18px);
+}
+.sr-order-info strong { display: none; }
+.sr-order-info p {
+  display: inline-flex; flex-wrap: wrap; justify-content: center; column-gap: 12px;
+  max-width: 95%;
+  color: #ae2929;
+  background: #fffdf5;
+  padding: 3px 12px;
+  border-block: 1px solid #cf7c70;
+  box-shadow: 0 3px 8px #5e242424;
+}
+.sr-order-info p span { white-space: nowrap; }
+.sr-compact-dish { font-size: clamp(14px, 4.4cqw, 22px); }
+@container sr-order (max-height: 225px) {
+  .sr-order .sr-center { --sr-diameter: min(40cqw, 90cqh); }
+  .sr-order .sr-plate { left: -27cqw; }
+  .sr-order .sr-empty-plate { display: none; }
+  .sr-order-info { inset: 0 2cqw 0 46cqw; display: grid; align-content: center; justify-items: center; gap: 2px; }
+  .sr-order-info strong { display: block; font-size: clamp(13px, 3.8cqw, 18px); }
+  .sr-order-info p { padding: 2px; background: transparent; border: 0; box-shadow: none; font-size: clamp(12px, 3.6cqw, 16px); }
+}
+.sr-recipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 2px;
+  padding: 4px 6px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sr-recipes li {
+  display: flex;
+  flex-direction: column;
+  padding: 3px 10px;
+  font-size: 14px;
+  color: #646464;
+  background: #f9fafb;
+  border: 1px solid transparent;
+}
+.sr-recipes li[data-possible="true"] { border-color: #d7424233; background: #d742420d; color: #bc3232; }
+.sr-recipes b { font-style: italic; }
+.sr-recipes span { font-size: 12px; }
+.sr-stock {
+  padding: 0 8px 10px;
+  border-top: 4px solid #d74242;
+}
+.sr-stock-label {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #824444;
+  margin: -11px 0 5px;
+}
+.sr-stock-label b { background: white; padding: 2px 6px; }
+.sr-stock-grid {
+  display: grid;
+  gap: 8px 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: clamp(58px, 12.5cqh, 108px);
+  --sr-face-size: clamp(15px, 4.8cqw, 23px);
+  --sr-cancel-size: clamp(16px, 4.6cqw, 22px);
+  --sr-logo-size: clamp(6px, 1.65cqw, 8px);
+}
+.sr-stock-grid button {
+  touch-action: manipulation;
+  user-select: none;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+.sr-card-count {
+  position: absolute;
+  right: 7%;
+  bottom: 4%;
+  color: #9e2727;
+  font-weight: 800;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sr-stock-grid .sr-cancel-card { grid-column: span 2; }
+.sr-stock-grid button:enabled { outline: 1px solid #d74242; }
+.sr-stock-grid button[data-stack] { filter: drop-shadow(0 2px #fff) drop-shadow(0 1px #c0b7b7); }
+.sr-stock-grid button:disabled { filter: grayscale(1); }
+.sr-stock-grid button[data-empty="true"] { opacity: .46; }
+.sr-stock-grid button:enabled:active { transform: translateY(2px); }
+.sr-stock-grid button:focus-visible { outline: 3px solid #89211a; }
+@container sr-table (min-width: 460px) {
+  .sr-stock-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    --sr-face-size: clamp(15px, 3.6cqw, 24px);
+    --sr-cancel-size: clamp(13px, 2.7cqw, 19px);
+  }
+  .sr-stock-grid .sr-cancel-card { grid-column: auto; }
+}
+
+/* 横持ちは皿と手札を左右に分け、札を縮めすぎない。 */
+@media (orientation: landscape) and (min-width: 420px) and (max-height: 540px) {
+  .sr-compact {
+    grid-template-columns: 32% minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .sr-counter {
+    --sr-sign-size: 15px;
+    grid-column: 1 / -1;
+    grid-template-columns: 92px minmax(0, 1fr);
+    padding: 2px 6px;
+  }
+  .sr-sign button > span { line-height: 1.1; }
+  .sr-other-hands { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); column-gap: 6px; }
+  .sr-other-hands li { font-size: 12px; min-height: 21px; }
+  .sr-stock {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    --sr-label-padding: 0 8px;
+    padding: 0 6px 5px;
+    border-top: none;
+    border-left: 2px solid #d74242;
+  }
+  .sr-stock-label { line-height: 1.1; margin: 2px 0; }
+  .sr-stock-label b { padding-block: 0; }
+  .sr-recipes { grid-template-columns: 1fr; padding: 2px; }
+  .sr-recipes li { padding: 2px 4px; line-height: 1.25; font-size: 12px; }
+  .sr-recipes span { font-size: 11px; }
+  .sr-stock-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(44px, 1fr));
+    gap: 5px;
+    --sr-face-size: clamp(15px, 3.3cqw, 23px);
+    --sr-cancel-size: clamp(15px, 3cqw, 19px);
+    --sr-logo-size: 6px;
+  }
+  .sr-stock-grid .sr-cancel-card { grid-column: span 2; }
+}
+@container sr-table (min-width: 448px) and (max-width: 647px) {
+  .sr-other-hands:has(li:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container sr-table (max-height: 250px) {
+  .sr-stock-grid { row-gap: 3px; }
+  .sr-stock { padding-bottom: 2px; }
+  .sr-stock-grid button .sr-card-logo { display: none; }
+  .sr-stock-grid button span { transform: translateY(-5px); }
+  .sr-card-count { font-size: 12px; bottom: 3%; right: auto; }
+}
+@container sr-order (max-width: 310px) {
+  .sr-order .sr-center { --sr-diameter: min(92cqw, 67cqh); padding-bottom: min(29cqh, 64px); }
+  .sr-order .sr-plate { left: 0; }
+  .sr-order .sr-empty-plate { display: none; }
+  .sr-order-info { inset: auto 2px 4px; display: grid; place-items: center; min-height: min(25cqh, 58px); }
+  .sr-order-info strong { display: block; font-size: 13px; }
+  .sr-order-info strong:has(+ p) { display: none; }
+  .sr-order-info p { font-size: 13px; line-height: 1.3; padding: 2px; background: transparent; border: 0; box-shadow: none; }
+  .sr-compact-dish { font-size: 13px; }
+}

@@ -2,5 +2,6 @@
 @import './styles/global.css';
 @import './games/blokus/board.css';
 @import './games/blokus-trigon/board.css';
+@import './games/nana/styles.css';
 @import './games/coyote/styles.css';
 @import './games/bluffit/styles.css';

@@ -10,6 +10,9 @@ import type {
 import { buildMenuTree, getGameDefinition } from "@bodobako/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRoom } from "../../context/RoomContext";
+import { useCompactGame } from "../../hooks/useCompactGame";
+import { APP_HEADER_HEIGHT } from "../../lib/constants";
+import { CompactTable } from "./CompactTable";
 import { CenterTable } from "./CenterTable";
 import { CompletedDishBanner } from "./CompletedDishBanner";
 import { LAYOUT } from "./constants";
@@ -17,8 +20,11 @@ import { HandCards } from "./HandCards";
 import { MenuSidebar } from "./MenuSidebar";
 import { OrderStartCountdown } from "./OrderStartCountdown";
 import { SonicRestaurantResult } from "./SonicRestaurantResult";
+import "./styles.css";
+
 export function SonicRestaurantBoard() {
   const { gameState, playerId, sendMove, room, gameResult, startGame, leaveRoom, resultPlayers, rematchRequests, requestRematch } = useRoom();
+  const compact = useCompactGame(LAYOUT.sidebarWidth + LAYOUT.tableSize);
   const rawState = gameState?.gameId === "sonic-restaurant" ? gameState.state : null;
 
   // WebSocket で届いた現在のパスからメニュー木を復元
@@ -74,7 +80,7 @@ export function SonicRestaurantBoard() {
       // カードを出す
       sendTypedMove({ type: "play-card", card, handIndex });
 
-      // アニメーション用に記録
+      // 回転テーブルのアニメーション用に記録
       setLastPlayedCard(card);
 
       // 800ms後にリセット
@@ -96,7 +102,8 @@ export function SonicRestaurantBoard() {
     );
   }
 
-  const isCountdown = state.phase === "countdown";
+  // 開始前の退出でもタイマーを止め、結果や再戦ボタンに数字が重ならないようにする。
+  const isCountdown = !gameResult && state.phase === "countdown";
 
   return (
     <>
@@ -119,40 +126,44 @@ export function SonicRestaurantBoard() {
         />
       )}
 
-      {/* メインエリア */}
-      {/* top: 76px = AppHeaderの高さ分（padding 14px×2 + pill minHeight 32px + padding 6px×2 + border 1px + margin） */}
-      <main
-        className="fixed left-0 flex transition-opacity duration-300"
-        style={{
-          top: "76px",
-          right: "var(--sidebar-right-offset, 0px)",
-          bottom: `${LAYOUT.handHeight}px`,
-          pointerEvents: isCountdown ? "none" : "auto",
-          opacity: isCountdown ? 0.6 : 1,
-        }}
-      >
-        {/* 左サイドバー: お品書き */}
-        <MenuSidebar state={state} />
+      {compact ? (
+        <CompactTable state={state} players={room.players} playerId={playerId} onCardPlay={handleCardPlay} lastPlayedCard={lastPlayedCard} />
+      ) : (
+        <>
+          <main
+            className="fixed left-0 flex transition-opacity duration-300"
+            style={{
+              top: APP_HEADER_HEIGHT,
+              right: "var(--sidebar-right-offset, 0px)",
+              bottom: `${LAYOUT.handHeight}px`,
+              pointerEvents: isCountdown ? "none" : "auto",
+              opacity: isCountdown ? 0.6 : 1,
+            }}
+          >
+            {/* 左サイドバー: お品書き */}
+            <MenuSidebar state={state} />
 
-        {/* 中央エリア: 回転テーブル */}
-        <div className="relative flex-1 flex flex-col">
-          {/* 完成バナー */}
-          <CompletedDishBanner dishName={state.lastCompletedMenu?.name || null} />
-          <CenterTable state={state} lastPlayedCard={lastPlayedCard} />
-        </div>
+            {/* 中央エリア: 回転テーブル */}
+            <div className="relative flex-1 flex flex-col">
+              {/* 完成バナー */}
+              <CompletedDishBanner dishName={state.lastCompletedMenu?.name || null} />
+              <CenterTable state={state} lastPlayedCard={lastPlayedCard} />
+            </div>
 
-      </main>
+          </main>
 
-      {/* 下部: 自分の手札 */}
-      <div
-        className="transition-opacity duration-300"
-        style={{
-          pointerEvents: isCountdown ? "none" : "auto",
-          opacity: isCountdown ? 0.6 : 1,
-        }}
-      >
-        <HandCards state={state} playerId={playerId} onCardPlay={handleCardPlay} />
-      </div>
+          {/* 下部: 自分の手札 */}
+          <div
+            className="transition-opacity duration-300"
+            style={{
+              pointerEvents: isCountdown ? "none" : "auto",
+              opacity: isCountdown ? 0.6 : 1,
+            }}
+          >
+            <HandCards state={state} playerId={playerId} onCardPlay={handleCardPlay} />
+          </div>
+        </>
+      )}
     </>
   );
 }
