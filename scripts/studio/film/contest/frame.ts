@@ -7,6 +7,7 @@ import { cast, finalBoard, finish, opening, rules } from "./intro.js";
 import { duet, interview, table, cardPlay } from "./talk.js";
 import { exit, exchange, shot, spoils, vote } from "./conflict.js";
 import { armory, comparison, rescue, trustMatrix } from "./evidence.js";
+import { ammunition, collision } from "./shots.js";
 
 export function contestFrame(d: Director) {
   const { c, replay, t, stats } = d;
@@ -22,6 +23,8 @@ export function contestFrame(d: Director) {
     case "card": note = cardPlay(d); break;
     case "vote": note = vote(d); break;
     case "shoot": note = shot(d); break;
+    case "collision": collision(d); break;
+    case "ammunition": ammunition(d); break;
     case "spoils": spoils(d); break;
     case "exit": note = exit(d); break;
     case "exchange": note = exchange(d); break;

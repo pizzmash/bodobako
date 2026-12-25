@@ -7,8 +7,10 @@ import { colorFixture, finishedFixture } from "./fixture.js";
 import { atSeat } from "./decisions.js";
 import { groups } from "./film/contest/deck.js";
 import { receipts } from "./film/contest/conflict.js";
+import { attemptedReturn, bulletHistory } from "./film/contest/shots.js";
 import { contestCover, proofs } from "./film/contest/cover.js";
 import { buildReplay } from "./replay.js";
+import { game, parseAction, runtime } from "./game.js";
 import { traces } from "./film/charts.js";
 import { alignment, checkChapters, checkTimeline } from "./film/inspect.js";
 import { effectTimes } from "./film/mix.js";
@@ -111,6 +113,38 @@ test("脱落者の札を通し番号で追い、手札キーが変わったあ�
   assert.throws(()=>effectTimes(r,{event:36,scene:"shoot",text:"",effect:"report"}));
   const [sound]=effectTimes(r,{event:6,scene:"action",text:"",effect:"splash"});
   assert.equal(Math.round((sound+.061)*1000),840);
+});
+
+test("同じ巡の発砲で保留になった弾の譲渡と、実際に消費した弾の来歴を区別する", () => {
+  const r = buildReplay(colorFixture());
+  const rng = runtime(r.draw);
+  r.timeline.length = 2;
+  r.positions.length = 2;
+  const [first, victim, donor] = r.ids;
+  r.positions[1].state.hands[0] = [{ kind:"gun", key:61, serial:61 }];
+  const act = (id: string, turn: number, text: string) => {
+    const before = r.positions.at(-1)!.state;
+    const move = parseAction(before,id,text);
+    assert(move);
+    const state = game.applyMove(before,move,id,rng);
+    const position = r.positions.push({ state, views:{} }) - 1;
+    return r.timeline.push({ stage:"play", turn, position, id, move, messages:[], trust:{} }) - 1;
+  };
+  act(donor,3,"give "+first+" 10");
+  const reply = { id:victim, action:"give "+first+" 7", publicSpeech:"返すよ。", at:4 };
+  r.timeline.push({ stage:"play", turn:4, position:2, id:victim, reply, messages:[], trust:{} });
+  const shot = act(first,4,"use 61 shoot "+victim);
+  act(victim,5,"takeHit");
+  assert.deepEqual(attemptedReturn(r,shot),{from:victim,to:first,turn:4});
+  assert.deepEqual(bulletHistory(r,shot-1),[]);
+  assert.deepEqual(bulletHistory(r,shot),[{event:shot,route:[donor,first],obtained:0,target:victim,result:"判定前"}]);
+  assert.equal(bulletHistory(r,shot+1)[0].result,"脱落");
+  reply.action = "give "+first+" 8";
+  assert.throws(()=>attemptedReturn(r,shot),/未実行/);
+  reply.action = "give "+first+" 7";
+  r.timeline[shot-1].turn--;
+  assert.throws(()=>attemptedReturn(r,shot),/未実行/);
+  assert.throws(()=>attemptedReturn(r,shot+1),/発砲/);
 });
 
 test("水晶玉の人が投じた最後の票にだけ音を付け、既に見た他の人の票は読み直さない",()=>{
