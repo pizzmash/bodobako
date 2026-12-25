@@ -67,3 +67,12 @@ export function toInterview() {
   send(m, { B: { action: "concede" }, E: { action: "concede" }, D: { action: "concede" } });
   return m;
 }
+
+export function finishedFixture() {
+  const m = toInterview();
+  for (const id of m.waitingFor) m.submit(id, m.turn, { review:
+    [id + "の振り返り", "C", "B", "試写", "食料不足", "次回"] }, m.turn);
+  send(m, { D: { publicSpeech: "あのときは驚いたよ。" } });
+  send(m);
+  return m.record;
+}
