@@ -19,16 +19,12 @@ export const Z = {
   invite: 1200,
   inviteModal: 1300,
   roomError: 2000,
-  scanlines: 9999,
 
   cyLandscape: -1, // コヨーテ背景装飾
   cyStickyStatus: 1, // コヨーテのスクロール領域内の現在の宣言
 
   // モバイルタブバー用
   gameMobileTab: 25,
-
-  // ナナゲーム内 z-index
-  nanaHandFooter: 22,  // モバイル手札フッター（gameMobileTab=25 より下）
 
   // 音速飯点ゲーム内 z-index
   srGameSidebar: 40,

@@ -66,15 +66,6 @@ const config: Config = {
           "20%, 60%": { transform: "translateX(-5px)" },
           "40%, 80%": { transform: "translateX(5px)" },
         },
-        // === AiueBattle ===
-        "ab-fadeIn": {
-          from: { opacity: "0", transform: "translateY(4px)" },
-          to: { opacity: "1", transform: "none" },
-        },
-        "ab-pulse": {
-          "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.6" },
-        },
         "icon-float": {
           "0%, 100%": { transform: "translateY(0)" },
           "50%": { transform: "translateY(-8px)" },
@@ -99,36 +90,6 @@ const config: Config = {
           from: { transform: "translateX(100%)", opacity: "0" },
           to: { transform: "translateX(0)", opacity: "1" },
         },
-        // === City Chase ===
-        "cc-pulse": {
-          "0%": { transform: "scale(0.95)", boxShadow: "0 0 0 0 rgba(37,140,244,0.7)" },
-          "70%": { transform: "scale(1)", boxShadow: "0 0 0 10px rgba(37,140,244,0)" },
-          "100%": { transform: "scale(0.95)", boxShadow: "0 0 0 0 rgba(37,140,244,0)" },
-        },
-        "cc-pulse-danger": {
-          "0%, 100%": { boxShadow: "0 0 0 0 rgba(220,38,38,0.6)" },
-          "50%": { boxShadow: "0 0 0 8px rgba(220,38,38,0)" },
-        },
-        "cc-criminal-glow": {
-          "0%, 100%": { boxShadow: "0 0 4px 2px rgba(220,38,38,0.3)" },
-          "50%": { boxShadow: "0 0 10px 4px rgba(220,38,38,0.5)" },
-        },
-        "cc-heli-pulse": {
-          "0%, 100%": { boxShadow: "0 0 0 0 rgba(37,140,244,0.4)" },
-          "50%": { boxShadow: "0 0 0 5px rgba(37,140,244,0)" },
-        },
-        "cc-highlight-green": {
-          "0%, 100%": { boxShadow: "0 0 0 3px rgba(34,197,94,0), 0 0 6px 2px rgba(34,197,94,0)" },
-          "50%": { boxShadow: "0 0 0 3px rgba(34,197,94,.6), 0 0 6px 2px rgba(34,197,94,.3)" },
-        },
-        "cc-highlight-amber": {
-          "0%, 100%": { boxShadow: "0 0 0 3px rgba(245,158,11,0), 0 0 6px 2px rgba(245,158,11,0)" },
-          "50%": { boxShadow: "0 0 0 3px rgba(245,158,11,.6), 0 0 6px 2px rgba(245,158,11,.3)" },
-        },
-        "cc-highlight-intersection": {
-          "0%, 100%": { boxShadow: "0 0 0 2px rgba(34,197,94,0), 0 0 4px 1px rgba(34,197,94,0)" },
-          "50%": { boxShadow: "0 0 0 2px rgba(34,197,94,.7), 0 0 4px 1px rgba(34,197,94,.4)" },
-        },
       },
       animation: {
         // Shared
@@ -144,17 +105,6 @@ const config: Config = {
         "modal-appear": "modal-appear .4s ease both",
         "pill-in": "pill-in .35s ease both",
         "slide-in-right": "slide-in-right .3s ease",
-        // AiueBattle
-        "ab-fadeIn": "ab-fadeIn .4s ease-out",
-        "ab-pulse": "ab-pulse 1.5s ease-in-out infinite",
-        // Citychase
-        "cc-pulse": "cc-pulse 2s infinite",
-        "cc-pulse-danger": "cc-pulse-danger 2s infinite",
-        "cc-criminal-glow": "cc-criminal-glow 2s ease-in-out infinite",
-        "cc-heli-pulse": "cc-heli-pulse 1.5s ease-in-out infinite",
-        "cc-highlight-green": "cc-highlight-green 1.2s ease-in-out infinite",
-        "cc-highlight-amber": "cc-highlight-amber 1.2s ease-in-out infinite",
-        "cc-highlight-intersection": "cc-highlight-intersection 1.2s ease-in-out infinite",
       },
       zIndex: {
         header: "971",
@@ -165,11 +115,9 @@ const config: Config = {
         invite: "1200",
         "invite-modal": "1300",
         "room-error": "2000",
-        scanlines: "9999",
       },
     },
   },
-  safelist: [{ pattern: /^nya-dice-rolling-[1-6]$/ }],
   plugins: [],
 };
 
