@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { digest } from "../match.js";
 import type { Replay } from "../replay.js";
-import { actor, captionLines, display, fps, sourceText, type Clip, type Shot } from "./script.js";
+import { actor, captionLines, display, fps, revealAfter, sourceText, type Clip, type Shot } from "./script.js";
 
 export const rate = 48000;
 export const samplesPerFrame = rate / fps;
@@ -147,6 +147,11 @@ export async function timeline(replay: Replay, edit: Shot[], engine: SpeechEngin
     if (!Number.isFinite(pause) || pause < 0 || !Number.isFinite(shot.hold ?? 0) || (shot.hold ?? 0) < 0)
       throw Error("カットの長さが不正です " + i);
     const frames = Math.max(Math.round((shot.hold ?? 0) * fps), lead + amplitude.length + Math.round(pause * fps));
+    if (shot.chooseAt !== undefined) {
+      const result = replay.positions[replay.timeline[shot.event].position].state.board.actionResult;
+      const finish = shot.chooseAt + revealAfter(result?.balls.length ?? 0);
+      if (frames/fps < finish+.5) throw Error("選択の結果を表示する時間が足りません " + i);
+    }
     clips.push({ ...shot, mood, speaker, start: cursor, frames, lead, voiceFrames: amplitude.length, amplitude,
       audio, second, music: shot.music ?? clips.at(-1)?.music ?? "island" });
     cursor += frames;

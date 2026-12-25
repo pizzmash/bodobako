@@ -3,16 +3,17 @@ import type { HellapagosAction as Action } from "../../../../packages/shared/src
 import { actionOrder, actionsSoFar, atSeat, decisionAt, phaseLabel, weather, type SeatInfo } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
-import { ja, palette, ballDelay, choiceDelay, fallTime } from "../script.js";
+import { ja, palette, ballDelay, choiceDelay, fallTime, revealAfter } from "../script.js";
 import { deck, heading } from "./deck.js";
 import { actionPicture, aqua, edge, floor, header, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, top, white } from "./skin.js";
 
 function menu(d: Director, items: SeatInfo["actions"], y: number, choice?: Action, extra = 0) {
+  const since = d.t - (choiceDelay(d.c)-.15);
   for (const [i, option] of items.entries()) {
-    const selected = choice === option.action, live = selected && d.t >= .34;
+    const selected = choice === option.action, live = selected && since >= 0;
     const w = 445, h = 158;
     const x = 43 + i*463;
-    const dy = y + (live ? -8*pop((d.t-.34)/.31) : 0);
+    const dy = y + (live ? -8*pop(since/.31) : 0);
     const color = live ? sun : option.ok ? paper : "#728399";
     plate(d,x,dy,w,h,color,20);
     if (live) d.rect(x-3,dy-3,w+6,h+6,"#00000000",20,sun,6);
@@ -52,8 +53,8 @@ export function turn(d: Director) {
   const pick = decisionAt(d.replay,d.c.event);
   const { before, after, id, seat, result, action, extra, outcome, snake, card } = pick;
   const accent = palette[player(id)].color;
-  const since = d.t - choiceDelay;
-  const reveal = result.balls.length ? fallTime + ballDelay*(result.balls.length-1)+.16 : .35;
+  const since = d.t - choiceDelay(d.c);
+  const reveal = revealAfter(result.balls.length);
   const ready = since >= reveal;
   header(d,ready ? after : before,"手番",ready ? before : undefined);
   d.rect(0,top,W,floor-top,"#08182fbb");
@@ -69,8 +70,8 @@ export function turn(d: Director) {
     d.item(card.kind,369,347+dy,173);
     tab(d,288,433+dy,161,51,"入手",sun,.72);
   }
-  heading(d,seat,581,176,1263,!!card);
-  if(card)tab(d,975,176,175,56,"行動前",aqua);
+  heading(d,seat,581,176,1263,true);
+  tab(d,975,176,175,56,"行動前",aqua);
   deck(d,seat,579,237,1268,309);
   if (showBalls) balls(d,result.balls,action === "fish",since);
   if (!showBalls || ready) {

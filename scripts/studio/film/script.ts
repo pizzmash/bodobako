@@ -5,7 +5,9 @@ export const fps = 30;
 export const votesPerSecond = 2.3;
 export const ballDelay = .15;
 export const fallTime = .38;
-export const choiceDelay = .49;
+// 選択肢を読むための時間。絵と効果音は同じ起点にそろえる。
+export const choiceDelay = (c: Shot) => c.chooseAt ?? .49;
+export const revealAfter = (n: number) => n ? fallTime + ballDelay*(n-1) + .16 : .35;
 export const muzzleTime = 19 / fps;
 export const crystalDelay = 36 / fps;
 export const actors = ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"] as const;
@@ -62,6 +64,7 @@ export interface Shot {
   effect?: Effect;
   mood?: Mood;
   hold?: number;
+  chooseAt?: number;
   pause?: number;
   transition?: boolean;
   // 実際の記録から抽出するルール解説の主題。
@@ -123,6 +126,10 @@ export function sourceText(replay: Replay, shot: Shot) {
   const e = replay.timeline[shot.event];
   if (!e) throw Error(`イベント #${shot.event} がありません`);
   if (!scenes.includes(shot.scene)) throw Error("画面名が不正です " + shot.scene);
+  if (shot.chooseAt !== undefined && (!colorTable(replay.ids) ||
+      (shot.scene !== "roll" && shot.scene !== "action") || e.move?.type !== "act" ||
+      !Number.isFinite(shot.chooseAt) || shot.chooseAt < .15))
+    throw Error("手番の選択時刻を確認してください " + shot.event);
   if ((shot.scene === "compare") !== !!shot.statement) throw Error("発言を対比する画面を指定してください " + shot.event);
   if (shot.change) trustChange(replay, shot);
   if (shot.scene === "memento") {

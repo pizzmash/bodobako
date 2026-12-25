@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Replay } from "../replay.js";
 import { clamp } from "./paint.js";
 import { drawing } from "./props.js";
-import { ballDelay, choiceDelay, colorTable, crystalDelay, fallTime, fps, lastVoter, muzzleTime, votesPerSecond, type Clip, type Shot } from "./script.js";
+import { ballDelay, choiceDelay, colorTable, crystalDelay, fallTime, fps, lastVoter, muzzleTime, revealAfter, votesPerSecond, type Clip, type Shot } from "./script.js";
 import { rate, samplesPerFrame as spf, waveform } from "./voice.js";
 
 function source(name: string) {
@@ -35,11 +35,11 @@ export function effectTimes(replay: Replay, c: Shot) {
   }
   if (c.scene === "roll" && (c.effect === "wood" || c.effect === "splash")) {
     const onset = c.effect === "wood" ? .038 : .061;
-    const delay = colorTable(replay.ids) ? choiceDelay : 0;
+    const delay = colorTable(replay.ids) ? choiceDelay(c) : 0;
     return drawing(replay, c.event).balls.map((_, i) => delay + fallTime + i * ballDelay - onset);
   }
   if (c.scene === "action" && colorTable(replay.ids))
-    return [choiceDelay + .35 - (c.effect === "card" ? .267 : .061)];
+    return [choiceDelay(c) + revealAfter(0) - (c.effect === "card" ? .267 : .061)];
   return [0];
 }
 

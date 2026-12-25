@@ -67,6 +67,18 @@ test("公開・非公開の取り違えと、実際にない引用を検出", ()
   assert.equal(subtitleLines(line).join(""), line);
 });
 
+test("４択を読む時間を変えると効果音も移動し、結果の前に終わるカットは拒否する",async () => {
+  const r = buildReplay(colorFixture(true));
+  const shot: Shot = { event:6, scene:"action", effect:"card", text:"", chooseAt:1.85, hold:3.5 };
+  assert.equal(Math.round((effectTimes(r,shot)[0]+.267)*1000),2200);
+  const engine = {version:"no-voice",synthesize:async () => Buffer.alloc(0)};
+  assert.equal((await timeline(r,[shot],engine))[0].frames,105);
+  await assert.rejects(timeline(r,[{...shot,hold:2}],engine),/結果を表示/);
+  assert.throws(()=>sourceText(r,{...shot,scene:"table"}),/選択時刻/);
+  const roll: Shot = {event:4,scene:"roll",effect:"wood",text:"",chooseAt:1.3};
+  assert.equal(Math.round((effectTimes(r,roll)[0]+.038)*1000),1680);
+});
+
 test("２人分の手札を並べる場合も、長い札に広い幅を割き、重複と折り返しで順番を保つ", () => {
   const seat = atSeat(buildReplay(colorFixture()),0,"GREEN");
   const [c] = seat.cards;
