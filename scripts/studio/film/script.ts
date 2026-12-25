@@ -13,7 +13,7 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
 };
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
-  "ledger", "history", "roll", "card", "harbor"] as const;
+  "ledger", "history", "roll", "card", "harbor", "polls"] as const;
 export type Scene = typeof scenes[number];
 export type Music = "island" | "huddle" | "tide" | "tension" | "sunset" | "none";
 export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "surf" | "toast" | "none";
@@ -28,6 +28,7 @@ export interface Shot {
   detail?: string;
   label?: string;
   items?: string[];
+  page?: number;
   chapter?: string;
   source?: "publicSpeech" | "privateComment" | "review";
   together?: number;
@@ -71,7 +72,7 @@ export function sourceText(replay: Replay, shot: Shot) {
   const e = replay.timeline[shot.event];
   if (!e) throw Error(`イベント #${shot.event} がありません`);
   if (!scenes.includes(shot.scene)) throw Error("画面名が不正です " + shot.scene);
-  if (shot.scene === "ledger" && !replay.positions[e.position].state.board.outcome)
+  if ((shot.scene === "ledger" || shot.scene === "polls") && !replay.positions[e.position].state.board.outcome)
     throw Error("最終集計は終局後に表示してください");
   if ((shot.source === "privateComment") !== (shot.scene === "aside") ||
       (shot.source === "review") !== (shot.scene === "interview"))

@@ -33,6 +33,7 @@ test("収録時の誤読を避け、任意の改行指定でも字幕原文を�
   assert.equal(captionLines({ text, breakAfter: "信頼度は、" }).join(""), text);
   assert.throws(() => captionLines({ text, breakAfter: "信頼は" }));
   assert.equal(readingFor("７日目に得た分と、水２。"), "なのかめに得たぶんと、水2。");
+  assert.equal(readingFor("明後日の山札からトタン板。丁か半か。"), "あさってのやまふだからトタンいた。ちょうか、はんか。");
 });
 
 test("札の使用前の手札と、伐採後の玉の記録からだけ演出を作る", () => {
@@ -105,5 +106,6 @@ test("信頼度は本人が申告した時だけ記録し、将来の更新や�
   assert.equal(now.find(row => row.id === "A")?.values.at(-1)?.value, 0);
   assert.equal(now.find(row => row.id === "B")?.values.at(-1)?.value, 48);
   assert.throws(() => sourceText(r, { event, scene: "ledger", text: "まだ途中" }));
+  assert.throws(() => sourceText(r, { event, scene: "polls", text: "開票前" }));
   assert.throws(() => sourceText(r, { event, scene: "aside", text: "無出典" }));
 });

@@ -21,7 +21,10 @@ export function readingFor(text: string) {
     .replace(/Astra/gi, "アストラ").replace(/[ＡA][ＩI]/g, "エーアイ")
     .replaceAll("伐採", "ばっさい").replaceAll("水汲み", "みずくみ").replaceAll("船あさり", "ふねあさり")
     .replaceAll("黒玉", "くろだま").replaceAll("白玉", "しろだま").replaceAll("毒ヘビ", "どくへび")
-    .replaceAll("Anti-venom", "解毒剤").replaceAll("手札", "てふだ").replaceAll("食料", "しょくりょう")
+    .replaceAll("Anti-venom", "解毒剤").replaceAll("手札", "てふだ").replaceAll("山札", "やまふだ")
+    .replaceAll("トタン板", "トタンいた").replaceAll("食料", "しょくりょう")
+    .replaceAll("明後日", "あさって").replaceAll("丁か半か", "ちょうか、はんか")
+    .replaceAll("一足遅", "ひとあしおそ").replaceAll("気が合", "きがあ").replaceAll("大食い", "おおぐい")
     .replace(/(得た|増やした|集めた|使った|渡した|足りない)分/g, "$1ぶん")
     .replace(/(\d+)日目/g, (_, n: string) => (["", "いちにち", "ふつか", "みっか", "よっか", "いつか",
       "むいか", "なのか", "ようか", "ここのか", "とおか", "じゅういちにち", "じゅうににち"][+n] || n + "日") + "め")

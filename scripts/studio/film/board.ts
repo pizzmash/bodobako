@@ -57,7 +57,7 @@ export async function captureBoards(replay: Replay, edit: Shot[], folder: string
     try {
       for (const [file, { scene, view, counts }] of pending) {
         const page = await browser.newPage({ viewport: { width: 1040, height: 835 }, deviceScaleFactor: 2.5,
-          locale: "ja-JP", reducedMotion: "reduce", serviceWorkers: "block" });
+          locale: "ja-JP", reducedMotion: "no-preference", serviceWorkers: "block" });
         await page.route("**/*", route => {
           const url = new URL(route.request().url());
           if (url.origin !== origin) return route.abort();
@@ -70,14 +70,32 @@ export async function captureBoards(replay: Replay, edit: Shot[], folder: string
         });
         await page.goto(origin + "/__dev/games/hellapagos/initial?board=1");
         await page.locator(".hp-stores").waitFor({ timeout: 20000 });
-        await page.evaluate(async () => { await document.fonts.ready; });
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          // 無限アニメーションをキャンセルすると hp-lightning の不透明な下地だけが残る。
+          // 通常の演出が終わった状態で、雨や稲光は開始時点をそのまま撮影する。
+          for (const animation of document.getAnimations()) {
+            const end = animation.effect?.getComputedTiming().endTime;
+            if (typeof end !== "number") continue;
+            animation.pause();
+            animation.currentTime = Number.isFinite(end) ? end : 0;
+          }
+          const flash = document.querySelector(".hp-storm .hp-light");
+          if (flash && +getComputedStyle(flash).opacity !== 0) throw Error("稲光が盤面に重なっています");
+          const picture = document.querySelector(".hp-hero .hp-picture")!;
+          const path = getComputedStyle(picture).backgroundImage.match(/url\("([^"]+)"\)/)?.[1];
+          if (!path) throw Error("島の背景がありません");
+          const image = new Image();
+          image.src = path;
+          await image.decode();
+        });
         const actual = (await page.locator(".hp-stock b").allTextContents()).map(Number);
         if (actual.join() !== counts.join()) throw Error("画面の在庫が記録と一致しません");
         const hero = (await page.locator(".hp-hero").boundingBox())!;
         const stores = (await page.locator(".hp-stores").boundingBox())!;
         const clip = { ...hero, height: Math.ceil(stores.y + stores.height - hero.y + 14) };
         const tmp = file + ".tmp.png";
-        await page.screenshot({ path: tmp, clip, animations: "disabled" });
+        await page.screenshot({ path: tmp, clip, animations: "allow" });
         await page.close();
         renameSync(tmp, file);
       }

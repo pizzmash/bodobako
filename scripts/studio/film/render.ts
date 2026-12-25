@@ -73,7 +73,7 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   for (const [i, c] of clips.entries()) {
     const moment = replay.timeline[c.event];
     const file = digest([version, c, c.scene === "board" ? boards.get(c.event) : null,
-      ["ledger", "history"].includes(c.scene) || c.echo ? logVersion : null, moment, replay.ids, replay.positions[moment.position],
+      ["ledger", "history", "polls"].includes(c.scene) || c.echo ? logVersion : null, moment, replay.ids, replay.positions[moment.position],
       moment.position ? replay.positions[moment.position - 1].state.hands : []]) + ".mp4";
     const path = cache + "/" + file;
     if (!existsSync(path)) {

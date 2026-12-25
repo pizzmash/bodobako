@@ -4,7 +4,7 @@ import { actionNames, living, weatherName } from "../../../packages/shared/src/g
 import type { HellapagosBoard } from "../../../packages/shared/src/games/hellapagos/types.js";
 import type { Moment, Replay } from "../replay.js";
 import { summarize } from "../stats.js";
-import { ledger, trustHistory } from "./charts.js";
+import { ledger, polls, trustHistory } from "./charts.js";
 import { drawBag, drawCard, drawing, landed } from "./props.js";
 import { Paint, W, H, cream, dark, gold, ink, mint, ease, pop } from "./paint.js";
 import { actor, actors, ja, display, fps, palette, subtitleLines, captionLines, type Clip, type Mood } from "./script.js";
@@ -63,6 +63,7 @@ export class Director extends Paint {
       case "table": this.table(false); break;
       case "board": this.board(); break;
       case "ledger": ledger(this, this.replay.ids, this.stats.totals, c, this.t); break;
+      case "polls": polls(this, this.replay.ids, this.stats.ballots, c, this.t); break;
       case "history": trustHistory(this, this.replay, c, this.focus, this.t); break;
       case "roll": case "card": {
         this.rect(0, 153, W, 682, "#021e32df");
@@ -281,17 +282,26 @@ export class Director extends Paint {
 
   hand() {
     const color = this.look.color;
-    this.text(this.look.ja + "の手札", 1065, 216, 41, cream, "left");
     const cards = this.state.hands[this.replay.ids.indexOf(this.focus)];
-    const n = Math.min(cards.length, 6);
+    this.text(this.look.ja + "の手札　" + cards.length + "枚", 1065, 216, 41, cream, "left");
+    const kinds = [...new Set(cards.map(c => c.kind))];
+    const n = Math.min(kinds.length, 6);
     const w = Math.min(219, 1070 / Math.max(n, 1));
-    for (const [i, card] of cards.slice(0, 6).entries()) {
+    for (const [i, kind] of kinds.slice(0, 6).entries()) {
       const x = 814 + i * w, y = 279 + 38 * (1 - pop((this.t - i * .04) / .4));
       this.rect(x, y, w - 13, 221, cream, 18, color, 4);
-      this.item(card.kind, x + (w - 13) / 2, y + 86, Math.min(w - 24, 146));
-      this.text(hellapagosCards[card.kind].name, x + (w - 13) / 2, y + 181, 29, ink, "center", "Heavy", w - 24);
+      const count = cards.filter(c => c.kind === kind).length;
+      const name = kind === "venom" ? "解毒剤" : hellapagosCards[kind].name;
+      const lines = name.length > 6 ? subtitleLines(name, 5) : [name];
+      this.item(kind, x + (w - 13) / 2, y + (lines[1] ? 73 : 86), lines[1] ? 126 : 146);
+      if (count > 1) {
+        this.rect(x + w - 87, y - 6, 81, 50, color, 13);
+        this.text("×" + count, x + w - 47, y + 18, 39, dark, "center", "Heavy", 75);
+      }
+      lines.forEach((line, k) => this.text(line, x + (w - 13) / 2, y + (lines[1] ? 157 + k * 38 : 181),
+        34, ink, "center", "Heavy", w - 21));
     }
-    if (cards.length > n) this.text("ほか" + (cards.length - n) + "枚", 1825, 540, 29, cream, "right");
+    if (kinds.length > n) this.text("ほか" + kinds.slice(n).length + "種類", 1825, 540, 29, cream, "right");
     if (!n) this.text("手札なし", 1260, 388, 66, cream);
   }
 

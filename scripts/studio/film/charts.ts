@@ -114,3 +114,40 @@ export function trustHistory(d: Paint, replay: Replay, c: Shot, from: string, t:
     d.text(current?.value ?? "—", 1721, y, 57, gold, "center", "Digits");
   }
 }
+
+// 左の人物が、各投票で誰の名前を書いたか。開票は水晶玉の有無により複数のイベントに分かれる。
+export function polls(d: Paint, ids: string[], votes: ReturnType<typeof summarize>["ballots"], c: Shot, t: number) {
+  const rounds = [...new Set(votes.map(vote => vote.round))];
+  const start = c.page ?? 0;
+  const cols = rounds.slice(start * 5, start * 5 + 5);
+  if (!cols.length) throw Error("開票の記録がありません");
+  d.rect(0, 0, W, H, "#031e33ee");
+  d.text(c.title ?? "誰が、誰に投票した？", 95, 98, 73, cream, "left", "Display", 1228);
+  d.text("― は投票なし", 1817, 105, 41, mint, "right", "Heavy");
+  const x = (i: number) => 520 + (i + .5) * 1300 / cols.length;
+  const cell = 1300 / cols.length;
+  const y = (i: number) => 337 + i * 93;
+  for (const [i, id] of ids.entries()) {
+    const color = palette[actor(id)].color;
+    d.rect(95, y(i) - 42, 1722, 84, c.items?.includes(id) ? "#8e793388" : i % 2 ? "#b9deee22" : "#021628aa", 11);
+    d.portrait(id, 157, y(i), 74, color);
+    d.text(ja(id), 231, y(i), 43, color, "left", "Heavy", 244);
+    d.text("→", 480, y(i), 38, mint);
+  }
+  d.text("投票した人", 112, 243, 42, gold, "left");
+  for (const [j, round] of cols.entries()) {
+    const group = votes.filter(row => row.round === round);
+    const { day, resource } = group[0];
+    const what = resource === "water" ? "水" : resource === "food" ? "食料" : "いかだ";
+    d.text("第" + round + "回", x(j), 197, 43, gold);
+    d.text(day + "日目・" + what, x(j), 253, 37, cream, "center", "Heavy", cell - 14);
+    for (const [i, id] of ids.entries()) {
+      const row = group.find(vote => vote.from === id);
+      const name = row ? ja(row.to) + (row.votes === 2 ? " ×2" : "") : "―";
+      d.group(() => {
+        d.g.globalAlpha *= c.items ? 1 : ease((t - j * .18) / .45);
+        d.text(name, x(j), y(i), 42, row ? palette[actor(row.to)].color : "#7895a6", "center", "Heavy", cell - 17);
+      });
+    }
+  }
+}
