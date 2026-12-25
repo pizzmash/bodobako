@@ -68,6 +68,8 @@ interface RoomContextValue {
   isConnected: () => boolean;
   clearError: () => void;
   gameStartCount: number;
+  /** 表示中の自分用データを受け取った接続が、今も有効か。 */
+  isSessionCurrent: () => boolean;
   /** game:ended 時点のプレイヤースナップショット（退出後も名前を保持） */
   resultPlayers: Player[] | null;
   /** 退出強制終了の通知メッセージ（5秒後に自動クリア） */
@@ -100,6 +102,11 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const [gameState, setGameState] = useState<GameStateEntry | null>(null);
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [gameStartCount, setGameStartCount] = useState(0);
+  const [sessionConnection, setSessionConnection] = useState(0);
+  const isSessionCurrent = useCallback(
+    () => wsClient.connected && wsClient.connectionId === sessionConnection,
+    [sessionConnection],
+  );
   const [resultPlayers, setResultPlayers] = useState<Player[] | null>(null);
   const [forfeitNotification, setForfeitNotification] = useState<string | null>(null);
   const [rematchRequests, setRematchRequests] = useState<string[]>([]);
@@ -161,6 +168,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (previous && sync && !sameGame) setGameStartCount((count) => count + 1);
+    setSessionConnection(wsClient.connectionId);
     syncRef.current = sync ?? null;
     roomRef.current = room;
     setRoom(room);
@@ -285,6 +293,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         saveRoomSession(code, pid);
         // WebSocket接続（セッションは既にDO側で作成済み）
         wsClient.connect(code, sessionToken);
+        setSessionConnection(wsClient.connectionId);
         // navigate は room:updated 受信後に行う（ロビーでロード中モーダルを表示したままにする）
         pendingNavigateRef.current = code;
       })
@@ -475,6 +484,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         isConnected,
         clearError,
         gameStartCount,
+        isSessionCurrent,
         resultPlayers,
         forfeitNotification,
         clearForfeitNotification,

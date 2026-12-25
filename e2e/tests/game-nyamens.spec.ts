@@ -1,5 +1,6 @@
 import { expect, test as labTest, type Page } from "@playwright/test";
-import { pairTest } from "../fixtures/room";
+import { controlConnection, networkTest } from "../fixtures/network";
+import { pairTest, startMatch } from "../fixtures/room";
 
 const test = pairTest("ニャーメンズ");
 const ready = (page: Page) => page.getByRole("button", { name: "準備完了" });
@@ -54,6 +55,52 @@ test.describe("ニャーメンズゲーム", () => {
       await expect(other.getByText("23枚", { exact: true })).toBeVisible();
     }
   });
+});
+
+networkTest("ニャーメンズで最後の補充通知を切断中に閉じても、復帰後に次の手番へ進む", async ({ network }) => {
+  const pages = await Promise.all(["a", "b"].map(network.seat));
+  const connections = await Promise.all(pages.map(controlConnection));
+  await startMatch(pages, "ニャーメンズ", ["Alice", "Bob"]);
+  const { duty, other } = await readyBoth(pages[0], pages[1]);
+  const connection = connections[pages.indexOf(duty)];
+  await roll(duty).click();
+  await expect(selection(duty).or(draw(duty))).toBeVisible();
+  if (await selection(duty).isVisible()) {
+    // 全て当番が提出し、小さい順にアップへ置けば、出目や配札にかかわらず当番だけが補充する。
+    const count = Number((await selection(duty).innerText()).match(/必要: (\d)枚/)![1]);
+    const hand = duty.getByRole("group", { name: "自分の手札" }).getByRole("button");
+    for (let i = 0; i < count; i++) await hand.nth(i).click();
+    await duty.getByRole("button", { name: "修理を確定する" }).click();
+    const cards = duty.getByRole("group", { name: "公開カード" }).getByRole("button");
+    await expect(cards).toHaveCount(count);
+    for (const n of (await cards.allTextContents()).map(Number).sort((a, b) => a - b)) {
+      await duty.getByRole("group", { name: "公開カード" }).getByRole("button", { name: String(n), exact: true }).click();
+      await duty.getByRole("button", { name: /アップに置く/ }).click();
+    }
+  }
+  const notice = duty.getByRole("dialog");
+  const close = notice.getByRole("button", { name: "閉じる" });
+  const last = duty.getByText("最後のカードを確認中");
+  // 初手の補充は数字札が最大5枚、イベントが最大6枚。
+  for (let i = 0; i < 11; i++) {
+    await duty.getByRole("button", { name: "1枚引く" }).click();
+    await expect(notice).toBeVisible();
+    if (await last.isVisible()) break;
+    await close.click();
+  }
+  await expect(last).toBeVisible();
+  await connection.disconnect();
+  const beforeClose = network.events.length;
+  await close.click();
+  await expect(other.getByText("最後のカードを確認中")).toBeVisible();
+  connection.restore();
+  for (const page of pages) {
+    await expect(page.locator(".nya-play")).toHaveAttribute("data-phase", /^(dice-roll|card-selection|event-tuning|event-shirokuma|vote)$/, { timeout: 10_000 });
+  }
+  const resumed = network.events.slice(beforeClose);
+  expect(resumed.filter(e => (e.event === "send" && e.type === "game:move") ||
+    (e.event === "restore" && e.type === "session:reconnect")).map(e => e.type)).toEqual(["session:reconnect", "game:move"]);
+  expect(resumed.filter(e => e.type === "error")).toHaveLength(0);
 });
 
 labTest("ニャーメンズの5人卓で修理台と手札を見ながら当番がサイコロを振れる", async ({ page }) => {

@@ -1,6 +1,7 @@
 import type { NyaCard } from "@bodobako/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { GameDialog } from "../../components/ui/GameDialog";
+import { useRoom } from "../../context/RoomContext";
 import { CardRow, Die, Part } from "./CardButton";
 import { eventInfo, nameOf, type TableProps } from "./nyaUtils";
 import { EventBadge } from "./WorkshopArt";
@@ -12,19 +13,20 @@ interface NoticeProps {
 }
 
 function DrawNotice({ card, drawer, acknowledge }: NoticeProps) {
+  const { isSessionCurrent } = useRoom();
   const [closed, setClosed] = useState(false);
-  const done = useRef(false);
-  const close = useCallback(() => {
-    if (done.current) return;
-    done.current = true;
-    setClosed(true);
-    acknowledge?.({ type: "draw-card" });
-  }, [acknowledge]);
+  const close = () => setClosed(true);
 
   useEffect(() => {
-    const timer = setTimeout(close, 2000);
+    if (closed) return;
+    const timer = setTimeout(() => setClosed(true), 2000);
     return () => clearTimeout(timer);
-  }, [close]);
+  }, [closed]);
+
+  // 通信再開時は自分用の局面が復元されるまで待つ。同じ確認待ちなら新しい接続で1度だけ送る。
+  useEffect(() => {
+    if (closed && acknowledge && isSessionCurrent()) acknowledge({ type: "draw-card" });
+  }, [closed, acknowledge, isSessionCurrent]);
 
   if (closed) return null;
   return (
@@ -43,6 +45,7 @@ function DrawNotice({ card, drawer, acknowledge }: NoticeProps) {
 }
 
 export function DrawCardsView({ state, myId, players, onMove }: TableProps) {
+  const { isSessionCurrent } = useRoom();
   const { drawQueue, drawPileCount, drawnCard, myHand, handSize, lastDrawer, diceResult } = state;
   const current = drawQueue[0];
   const mine = current === myId;
@@ -50,10 +53,12 @@ export function DrawCardsView({ state, myId, players, onMove }: TableProps) {
   const special = diceResult === 1 || diceResult === 6;
   useEffect(() => {
     if (!mine || drawPileCount) return;
-    // 山札切れの席も、通常の補充と同じ手で次の人へ進める。
-    const timer = setTimeout(() => onMove({ type: "draw-card" }), 300);
+    // 旧形式で山札切れのまま補充待ちになっていた席を進める。
+    const timer = setTimeout(() => {
+      if (isSessionCurrent()) onMove({ type: "draw-card" });
+    }, 300);
     return () => clearTimeout(timer);
-  }, [mine, drawPileCount, onMove]);
+  }, [mine, drawPileCount, onMove, isSessionCurrent]);
 
   return (
     <>
