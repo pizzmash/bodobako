@@ -5,7 +5,7 @@ import { lineBand, wipe } from "./skin.js";
 import { day, roundup, supplyCheck, turn } from "./turn.js";
 import { cast, finalBoard, finish, opening, rules } from "./intro.js";
 import { duet, interview, table, cardPlay } from "./talk.js";
-import { exit, exchange, shot, vote } from "./conflict.js";
+import { exit, exchange, shot, spoils, vote } from "./conflict.js";
 import { armory, comparison, rescue, trustMatrix } from "./evidence.js";
 
 export function contestFrame(d: Director) {
@@ -22,6 +22,7 @@ export function contestFrame(d: Director) {
     case "card": note = cardPlay(d); break;
     case "vote": note = vote(d); break;
     case "shoot": note = shot(d); break;
+    case "spoils": spoils(d); break;
     case "exit": note = exit(d); break;
     case "exchange": note = exchange(d); break;
     case "armory": armory(d); break;

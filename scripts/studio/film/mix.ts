@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Replay } from "../replay.js";
 import { clamp } from "./paint.js";
 import { drawing } from "./props.js";
-import { ballDelay, choiceDelay, colorTable, fallTime, fps, votesPerSecond, type Clip, type Shot } from "./script.js";
+import { ballDelay, choiceDelay, colorTable, fallTime, fps, muzzleTime, votesPerSecond, type Clip, type Shot } from "./script.js";
 import { rate, samplesPerFrame as spf, waveform } from "./voice.js";
 
 function source(name: string) {
@@ -20,6 +20,12 @@ function source(name: string) {
 // 秒数はカットの先頭基準。負のときは素材側の冒頭を切り詰める。
 export function effectTimes(replay: Replay, c: Shot) {
   if (!c.effect || c.effect === "none") return [];
+  if (c.effect === "report") {
+    const move = replay.timeline[c.event]?.move;
+    if (c.scene !== "shoot" || move?.type !== "use" || move.mode !== "shoot")
+      throw Error("発砲が確定した局面にのみ発射音を付けられます");
+    return [muzzleTime - .225];
+  }
   if (c.scene === "vote" && c.effect === "vote" && c.label === "一斉開票") {
     const board = replay.positions[replay.timeline[c.event].position].state.board;
     const votes = Object.keys(board.ballot?.revealed ?? {});
@@ -31,7 +37,8 @@ export function effectTimes(replay: Replay, c: Shot) {
     const delay = colorTable(replay.ids) ? choiceDelay : 0;
     return drawing(replay, c.event).balls.map((_, i) => delay + fallTime + i * ballDelay - onset);
   }
-  if (c.scene === "action" && colorTable(replay.ids)) return [choiceDelay + .25];
+  if (c.scene === "action" && colorTable(replay.ids))
+    return [choiceDelay + .35 - (c.effect === "card" ? .267 : .061)];
   return [0];
 }
 

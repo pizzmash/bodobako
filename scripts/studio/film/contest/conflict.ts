@@ -1,11 +1,12 @@
 import { living, shortage, supplyNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
 import type { HellapagosBoard } from "../../../../packages/shared/src/games/hellapagos/types.js";
 import { atSeat, cardName } from "../../decisions.js";
+import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
-import { ja, palette, votesPerSecond } from "../script.js";
-import { strip } from "./deck.js";
-import { aqua, edge, floor, header, label, pale, paper, pawn, player, red, sun, top, white } from "./skin.js";
+import { ja, muzzleTime, palette, votesPerSecond } from "../script.js";
+import { gearLine, strip } from "./deck.js";
+import { aqua, edge, floor, header, label, navy, pale, paper, pawn, player, red, sun, tab, top, white } from "./skin.js";
 
 // 投票先の列は開票された分のみ。棍棒を途中で装備しても、その時の投票記録の票数で扱う。
 export function revealedVotes(b: HellapagosBoard) {
@@ -113,8 +114,8 @@ export function shot(d: Director) {
   const from=replay.ids[q.by],to=replay.ids[q.target];
   const seat=atSeat(replay,e.position,to);
   const shield=seat.cards.some(v=>v.modes.includes("block"));
-  const start=.62;
-  const kick=d.t>start?Math.exp(-7*(d.t-start)):0;
+  const start=muzzleTime;
+  const kick=d.t>=start?Math.exp(-7*(d.t-start)):0;
   header(d,b,"射撃");
   d.rect(0,top,W,floor-top,"#240e1fde");
   d.shape([0,top,1030,top,868,615,0,615],palette[player(from)].dark+"ae");
@@ -133,7 +134,61 @@ export function shot(d: Director) {
   d.text(ja(to)+"の手札",74,692,48,white,"left","Display",330);
   d.text(shield?"防御できる":"防御できない",76,765,39,shield?aqua:red,"left","Heavy",316);
   strip(d,seat,419,711,1437,202);
-  return c.detail ?? "トタン板を持っていれば、１発を防げる";
+  return c.detail ?? "マヒしていなければ、トタン板で１発を防げる";
+}
+
+// 手札キーは持ち主が変わるたびに更新される。収録後に実物の通し番号で移動先を確かめる。
+export function receipts(r: Replay, event: number) {
+  const e=r.timeline[event];
+  if(!e?.move || !e.position)throw Error("手札が移動した局面を指定してください");
+  const was=r.positions[e.position-1].state,now=r.positions[e.position].state;
+  const source=new Map<number,string>();
+  r.ids.forEach((id,i)=>{
+    for(const c of [...was.hands[i],...was.gear[i]])source.set(c.serial,id);
+  });
+  return r.ids.flatMap((to,i)=>{
+    const seat=atSeat(r,e.position,to);
+    return r.ids.flatMap(from=>{
+      if(from===to)return [];
+      const cards=seat.cards.filter((_,j)=>source.get(now.hands[i][j].serial)===from);
+      if(!cards.length)return [];
+      return [{from,to,seat,acquired:{...seat,cards},previous:was.hands[i].length}];
+    });
+  });
+}
+
+export function spoils(d: Director) {
+  const {b,c}=d;
+  const list=receipts(d.replay,c.event);
+  if(!list.length)throw Error("他人に渡ったカードがありません "+c.event);
+  header(d,b,"札の移動");
+  d.rect(0,top,W,floor-top,"#091427ed");
+  d.text(c.title??"誰の手に渡った？",70,204,65,white,"left","Display",1032);
+  d.text(c.detail??"手札と、装備していた銃の移動先",1833,207,38,aqua,"right","Heavy",708);
+  const one=list.length===1;
+  const height=one?271:Math.min(244,544/list.length);
+  list.forEach(({from,to,acquired,seat,previous},i)=>{
+    const y=287+(i+.5)*height;
+    const dy=49*(1-ease((d.t-.08*i)/.45));
+    const size=Math.min(height-27,175);
+    d.rect(63,y-height*.47,1796,.94*height,"#142b42",18);
+    const dead=!!b.seats[d.replay.ids.indexOf(from)].death;
+    pawn(d,from,172,y+size*.31,size,.72,{mute:true,out:dead});
+    pawn(d,to,546+dy*.5,y+size*.31,size,-.7,{mute:true,signal:true});
+    label(d,from,95,y+size*.32,156,Math.min(69,height*.31),"",dead);
+    label(d,to,466+dy*.5,y+size*.32,156,Math.min(69,height*.31));
+    d.text("→",358-dy,y,99,sun);
+    tab(d,690,y-37,180,64,acquired.cards.length+"枚",sun);
+    d.text(previous+" → "+seat.cards.length+" 枚",781,y+49,37,pale,"center","Heavy",194);
+    strip(d,acquired,916+dy,y,903,height-22);
+  });
+  if(one){
+    const {seat,to}=list[0];
+    d.rect(64,582,1792,227,navy,21);
+    d.text(ja(to)+"の手札　"+seat.cards.length+"枚",96,627,42,white,"left","Display",581);
+    d.text(gearLine(seat),1820,627,37,aqua,"right","Heavy",1062);
+    strip(d,seat,93,730,1730,140);
+  }
 }
 
 export function exchange(d: Director) {

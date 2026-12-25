@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { colorFixture, finishedFixture } from "./fixture.js";
 import { atSeat } from "./decisions.js";
 import { groups } from "./film/contest/deck.js";
+import { receipts } from "./film/contest/conflict.js";
 import { contestCover, proofs } from "./film/contest/cover.js";
 import { buildReplay } from "./replay.js";
 import { traces } from "./film/charts.js";
@@ -97,6 +98,19 @@ test("実際の票数と玉の数だけ効果音を置き、非公開の票は�
   const drop = effectTimes(replay, { event: chop, scene: "roll", text: "", effect: "wood" });
   assert.deepEqual(drop.map(t => Math.round((t + .038) * 1000)), [380, 530, 680, 830, 980]);
   assert.deepEqual(effectTimes(replay, { ...shot, effect: "none" }), []);
+});
+
+test("脱落者の札を通し番号で追い、手札キーが変わったあとの受取人・枚数を確かめる",()=>{
+  const r=buildReplay(colorFixture());
+  assert.deepEqual(receipts(r,35),[]);
+  const gain=receipts(r,36);
+  assert.deepEqual(gain.map(g=>[g.from,g.to,g.previous,g.acquired.cards.length,g.seat.cards.length]),[
+    ["RED","YELLOW",4,2,6],["RED","PURPLE",4,2,6],
+  ]);
+  assert.deepEqual(gain.flatMap(g=>g.acquired.cards.map(c=>c.kind)).sort(),["coffee","key","pants","sandwich"]);
+  assert.throws(()=>effectTimes(r,{event:36,scene:"shoot",text:"",effect:"report"}));
+  const [sound]=effectTimes(r,{event:6,scene:"action",text:"",effect:"splash"});
+  assert.equal(Math.round((sound+.061)*1000),840);
 });
 
 test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声の間隔", async t => {
