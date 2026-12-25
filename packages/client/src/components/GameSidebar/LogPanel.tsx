@@ -37,15 +37,15 @@ export function LogPanel({
       {logs.map((entry) => (
         <div
           key={entry.id}
-          className="nana-log-entry flex gap-1.5 mb-2 text-xs"
+          className="game-log-entry flex gap-1.5 mb-2 text-xs"
         >
           <span
-            className="font-bold flex-shrink-0"
+            className="font-bold shrink-0 max-w-[45%] [overflow-wrap:anywhere]"
             style={{ color: getPlayerColor(entry.playerId, players, playerColorMap) }}
           >
             {entry.playerName}:
           </span>
-          <span className="text-slate-500 leading-[1.4] flex items-center gap-1 flex-wrap">
+          <span className="min-w-0 text-slate-500 leading-[1.4] flex items-center gap-1 flex-wrap [overflow-wrap:anywhere]">
             {entry.tag && (
               <span
                 className="font-extrabold mr-1.5"

@@ -1,9 +1,10 @@
 import { getGameDefinition } from "@bodobako/shared";
 import clsx from "clsx";
 import { Volume2, VolumeX } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useRoom } from "../context/RoomContext";
+import { useIsMobile } from "../hooks/useIsMobile";
 import { useSoundSettings } from "../hooks/useSoundSettings";
 import { MAX_PLAYER_NAME_LENGTH } from "../lib/constants";
 import { Z } from "../styles/tokens";
@@ -29,8 +30,25 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { muted, toggleMute } = useSoundSettings();
 
+  // 画面回転時に盤面と同じ幅判定でルーム情報と余白を切り替える。
+  const mobile = useIsMobile();
   const gameDef = room ? getGameDefinition(room.gameId) : null;
   const isPlaying = room?.status === "playing";
+
+  // 日本語フォントや部屋情報によってヘッダーの実寸が変わる。回転時も盤面全体で共有する。
+  const headerRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const header = headerRef.current!;
+    const style = document.documentElement.style;
+    const measure = () => style.setProperty("--app-header-height", `${header.getBoundingClientRect().height}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      style.removeProperty("--app-header-height");
+    };
+  }, []);
 
   const canEdit = !room && !firebaseUser;
 
@@ -59,11 +77,12 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
 
   return (
     <header
+      ref={headerRef}
       className="sticky top-0 z-header w-full border-b border-indigo-300/20 bg-white/75 font-poppins shadow-[0_4px_16px_rgba(99,102,241,0.08)] backdrop-blur-xl animate-slide-down"
       style={{ zIndex: Z.header }}
     >
       <div className="relative mx-auto max-w-full">
-        <div className="flex items-center justify-between gap-2 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3.5">
+        <div className={clsx("flex items-center justify-between", mobile ? "gap-2 px-4 py-2.5" : "gap-4 px-6 py-3.5")}>
           {/* Brand */}
           <div className="flex shrink-0 select-none items-center gap-2.5 whitespace-nowrap" role="heading" aria-level={1}>
             <GameIcon />
@@ -75,8 +94,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
           {/* Right side */}
           <div className="flex min-w-0 items-center gap-2">
           {/* Room context pills - モバイルでは非表示 */}
-          {room && (
-            <div className="hidden sm:flex items-center gap-2.5 animate-slide-down">
+          {room && !mobile && (
+            <div className="flex items-center gap-2.5 animate-slide-down">
               {gameDef && (
                 <span
                   className="px-3.5 py-1.5 text-[0.85rem] font-semibold rounded-full text-white whitespace-nowrap min-h-[32px] flex items-center shadow-[0_2px_8px_rgba(99,102,241,0.25),0_0_0_1px_rgba(255,255,255,0.2)_inset] bg-indigo-gradient"
