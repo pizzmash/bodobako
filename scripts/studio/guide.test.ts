@@ -10,6 +10,7 @@ import { buildReplay } from "./replay.js";
 import { dailyTurns } from "./decisions.js";
 import { guideData, writeGuide } from "./film/contest/guide.js";
 import { revealedVotes } from "./film/contest/conflict.js";
+import { contrast, weaponsAt } from "./film/contest/evidence.js";
 import { contestCoverage } from "./film/contest/coverage.js";
 import { timeline } from "./film/voice.js";
 import type { Shot } from "./film/script.js";
@@ -67,6 +68,24 @@ test("未開票の投票先を出さず、天候・全員の手札・各手番�
   assert.deepEqual([...final.missingDays,...final.missingActions,...final.missingVotes,...final.omittedExits],[]);
   assert.deepEqual(contestCoverage(replay,all.filter(c=>c.event!==4)).summary.missingActions,[4]);
   assert.throws(()=>contestCoverage(replay,[{...clips[0],scene:"exit",event:1}]));
+});
+
+test("発言の対比は本人の公開した言葉と実際の行動・開票済みの票だけを使う",()=>{
+  const r=buildReplay(colorFixture());
+  const quote={event:2,text:"今日は雨だね。"};
+  const shot:Shot={scene:"compare",event:6,text:"",statement:{...quote,fact:"play"}};
+  assert.equal(contrast(r,shot).id,"GREEN");
+  assert.match(contrast(r,shot).result,/水/);
+  assert.match(contrast(r,{...shot,event:3}).result,/斧.*装備/);
+  assert.throws(()=>contrast(r,{...shot,event:4}));
+  assert.throws(()=>contrast(r,{...shot,event:1}));
+  assert.throws(()=>contrast(r,{...shot,statement:{event:2,text:"実は斧がある。",fact:"hand"}}));
+  const vote:Shot={...shot,event:35,statement:{...quote,fact:"vote"}};
+  assert.throws(()=>contrast(r,{...vote,event:34}));
+  assert.equal(contrast(r,vote).result,"緑 → 赤 に１票");
+  const weapons=weaponsAt(r,r.timeline[6].position);
+  assert.equal(weapons.filter(s=>s.bullets>0).length,3);
+  assert.equal(weapons.filter(s=>s.canShoot).length,0);
 });
 
 test("手札ガイドで日にち・色・札の効果・手番・手動の局面に移動しモバイル幅でも表示できる", async t=>{

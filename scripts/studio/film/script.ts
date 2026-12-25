@@ -26,7 +26,8 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
 };
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
-  "ledger", "history", "roll", "card", "harbor", "polls", "memento", "inventory", "supply", "shoot", "exchange"] as const;
+  "ledger", "history", "roll", "card", "harbor", "polls", "memento", "inventory", "supply", "shoot", "exchange",
+  "armory", "compare"] as const;
 export const illustrations = ["RIBBON", "KEY", "LEAVES"] as const;
 export type Scene = typeof scenes[number];
 export type Music = "island" | "huddle" | "duel" | "reckoning" | "tide" | "tension" | "sunset" | "surf" | "none";
@@ -48,6 +49,7 @@ export interface Shot {
   source?: "publicSpeech" | "privateComment" | "review";
   together?: number;
   echo?: { event: number; text: string };
+  statement?: { event: number; text: string; fact: "hand" | "vote" | "play" };
   change?: { event: number; target: string; label: string };
   reviewIndex?: number;
   text: string;
@@ -104,6 +106,7 @@ export function sourceText(replay: Replay, shot: Shot) {
   const e = replay.timeline[shot.event];
   if (!e) throw Error(`イベント #${shot.event} がありません`);
   if (!scenes.includes(shot.scene)) throw Error("画面名が不正です " + shot.scene);
+  if ((shot.scene === "compare") !== !!shot.statement) throw Error("発言を対比する画面を指定してください " + shot.event);
   if (shot.change) trustChange(replay, shot);
   if (shot.scene === "memento") {
     if (!shot.image || !illustrations.includes(shot.image) || shot.source !== "publicSpeech")

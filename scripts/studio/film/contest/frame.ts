@@ -6,6 +6,7 @@ import { day, supplyCheck, turn } from "./turn.js";
 import { cast, finalBoard, finish, opening, rules } from "./intro.js";
 import { duet, interview, table, cardPlay } from "./talk.js";
 import { exit, exchange, shot, vote } from "./conflict.js";
+import { armory, comparison, trustMatrix } from "./evidence.js";
 
 export function contestFrame(d: Director) {
   const { c, replay, t, stats } = d;
@@ -23,6 +24,9 @@ export function contestFrame(d: Director) {
     case "shoot": note = shot(d); break;
     case "exit": note = exit(d); break;
     case "exchange": note = exchange(d); break;
+    case "armory": armory(d); break;
+    case "compare": comparison(d); break;
+    case "trust": trustMatrix(d); break;
     case "result": finalBoard(d); break;
     case "credits": case "ending": finish(d); break;
     case "profile": case "aside": focusHand(d); break;

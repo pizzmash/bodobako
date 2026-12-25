@@ -4,6 +4,7 @@ import type { Replay } from "../../replay.js";
 import type { Clip } from "../script.js";
 import { colorTable, fps } from "../script.js";
 import { revealedVotes } from "./conflict.js";
+import { contrast } from "./evidence.js";
 
 // 編集時の省略を検査。対局が済んだ後にだけ実行する。台詞や選択をモデルに送り返さない。
 export function contestCoverage(replay: Replay, clips: Clip[]) {
@@ -34,6 +35,7 @@ export function contestCoverage(replay: Replay, clips: Clip[]) {
   }
   for(const [index,c] of clips.entries()){
     const e=replay.timeline[c.event],b=replay.positions[e.position].state.board;
+    if(c.scene==="compare"||c.statement)contrast(replay,c);
     if(c.source&&e.id) {
       const s=cast[e.id];
       if(c.source==="review")s.interview++;

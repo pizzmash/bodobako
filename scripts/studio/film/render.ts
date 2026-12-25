@@ -6,6 +6,7 @@ import { clearAllCache, loadImage } from "@napi-rs/canvas";
 import { captureBoards } from "./board.js";
 import { writeDesk } from "./review.js";
 import { writeGuide } from "./contest/guide.js";
+import { contrast } from "./contest/evidence.js";
 import { metadata, mp3 } from "./metadata.js";
 import { digest } from "../match.js";
 import { type Replay } from "../replay.js";
@@ -58,6 +59,7 @@ export function visualKey(c: Clip) {
 }
 
 export async function render(replay: Replay, edit: Shot[], folder: string, mode: "prepare" | "render" | "mix" = "render") {
+  for (const c of edit) if (c.scene === "compare" || c.statement) contrast(replay,c);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const save = (name: string, value: string) => writeFileSync(folder + "/" + name, value, { mode: 0o600 });
   const clips = await timeline(replay, edit, nemo());
@@ -88,7 +90,7 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   for (const [i, c] of clips.entries()) {
     const moment = replay.timeline[c.event];
     const file = digest([version, visualKey(c), c.scene === "board" ? boards.get(c.event) : null,
-      ["ledger", "history", "polls"].includes(c.scene) || c.echo ? logVersion : null, moment, replay.ids, replay.positions[moment.position],
+      ["ledger", "history", "polls"].includes(c.scene) || c.echo || c.statement ? logVersion : null, moment, replay.ids, replay.positions[moment.position],
       contest && moment.position ? replay.positions[moment.position - 1].state : null,
       dir.expressions[c.event],
       moment.position ? replay.positions[moment.position - 1].state.hands : []]) + ".mp4";
