@@ -33,6 +33,9 @@ test("手札ガイドは選択前を基準にし、全手番を収録時刻と�
   assert.equal(rows.length,replay.positions.length);
   assert.equal(days.length,3);
   assert.equal(days.flatMap(d=>d.turns.flat()).length,13);
+  assert.equal(days.flatMap(d=>d.report).filter(v=>v.action).length,13);
+  assert.deepEqual(days[0].report[0],{id:"YELLOW",status:"木 ＋6　いかだ ＋1",action:"chop",event:4,extra:5});
+  assert.equal(days[2].report.filter(e=>!e.action).length,2);
   for (const d of days) for (const [i,list] of d.turns.entries()) for (const {p,event,cue} of list) {
     assert.equal(p,replay.timeline[event].position-1);
     assert.equal(rows[p].seats[i].hasTurn,true);
@@ -102,6 +105,13 @@ test("手札ガイドで日にち・色・札の効果・手番・手動の局�
   await page.goto(pathToFileURL(join(folder,"guide.html")).href);
   assert.equal(await page.locator("#person button").count(),5);
   await page.locator("#days button").first().click();
+  await page.click("#compareTitle");
+  assert.equal(await page.locator("#list button").count(),5);
+  assert.equal(await page.locator("#list .chosen").count(),5);
+  assert.match(await page.locator("#list button").first().innerText(),/追加5本/);
+  await page.locator("#list button").nth(1).click();
+  assert.match(await page.innerText("#handtitle"),/緑の手札　3枚/);
+  await page.locator("#days button").first().click();
   await page.locator("#person button").nth(1).click();
   assert.match(await page.innerText("#handtitle"),/緑の手札　4枚/);
   await page.locator("#cards summary").last().click();
@@ -114,6 +124,9 @@ test("手札ガイドで日にち・色・札の効果・手番・手動の局�
   await page.click("#auto");
   await page.locator("#range").fill(String(replay.positions.length-1));
   assert.match(await page.innerText("#place"),/決着/);
+  assert.equal(await page.locator("#compare").getAttribute("open"),null);
+  await page.click("#compareTitle");
+  assert.equal(await page.locator("#list button").count(),3);
   for(const width of [320,390,580,1000,1001,1440]) {
     await page.setViewportSize({width,height:900});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width));

@@ -2,7 +2,7 @@ import type { Director } from "../director.js";
 import { ledger, polls, trustHistory } from "../charts.js";
 import { focusHand, inventory } from "./deck.js";
 import { lineBand, wipe } from "./skin.js";
-import { day, supplyCheck, turn } from "./turn.js";
+import { day, roundup, supplyCheck, turn } from "./turn.js";
 import { cast, finalBoard, finish, opening, rules } from "./intro.js";
 import { duet, interview, table, cardPlay } from "./talk.js";
 import { exit, exchange, shot, vote } from "./conflict.js";
@@ -31,6 +31,7 @@ export function contestFrame(d: Director) {
     case "credits": case "ending": finish(d); break;
     case "profile": case "aside": focusHand(d); break;
     case "inventory": inventory(d); break;
+    case "roundup": roundup(d); break;
     case "day": note = day(d); break;
     case "supply": note = supplyCheck(d); break;
     case "action": case "roll": note = turn(d); break;

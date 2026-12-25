@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import { hellapagosCards, hellapagosKinds } from "../../../../packages/shared/src/games/hellapagos/cards.js";
 import { actionNames, living, supplyNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
-import { atSeat, dailyTurns, decisionAt, modeNames, phaseLabel, weather } from "../../decisions.js";
+import { actionsSoFar, atSeat, dailyTurns, decisionAt, modeNames, phaseLabel, weather } from "../../decisions.js";
 import type { Replay } from "../../replay.js";
 import { Paint } from "../paint.js";
 import { piece } from "../piece.js";
@@ -47,6 +47,9 @@ export function guideData(replay: Replay, clips: Clip[]) {
   const days = dailyTurns(replay).map(day => ({
     day:day.day, p:timeline[day.start].position, dawn:timeline[day.dawn].position, end:timeline[day.end].position,
     cue:cues.findIndex((_,i)=>clips[i].scene === "day" && clips[i].event === day.start),
+    report:actionsSoFar(replay,day.end).map(({id,pick,status})=>({
+      id, status, action:pick?.action, event:pick?.event, extra:pick?.action==="chop" ? pick.extra : undefined,
+    })),
     turns:day.turns.map(list=>list.map(event=>({
       p:timeline[event].position-1, event, cue:cues.findIndex(c=>c.event===event && c.before),
     }))),

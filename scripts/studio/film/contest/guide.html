@@ -30,6 +30,17 @@ h2{font-size:21px;font-weight:850}h3{font-size:17px;margin-bottom:9px}
 #scene{margin-top:13px;line-height:1.6;font-size:18px;font-weight:760;overflow-wrap:anywhere}
 details{border-top:1px solid var(--line);margin-top:12px;padding:12px 2px;font-size:15px}summary{cursor:pointer;font-weight:700;font-size:16px;color:var(--sea)}details div,details p{margin-top:8px}#how li{margin:7px 0}
 #how ul{padding:0 0 0 21px}#how b{color:#ffde70}
+#compare small{display:block;margin:8px 0}
+#list .pick{display:grid;grid-template-columns:minmax(60px,.82fr) repeat(4,minmax(0,1fr));gap:4px;align-items:center;text-align:center;
+width:100%;margin:5px 0;padding:8px 6px;line-height:1.35;color:var(--pale);font-size:14px}
+#list .pick b{color:var(--color);display:flex;align-items:center;justify-content:flex-start;gap:6px}
+#list .pick img{width:33px}#list .pick span{padding:6px 2px;border-radius:5px}
+#list .pick strong{grid-column:2/-1;color:#eefafa;text-align:left;font-size:14px;padding-left:6px}
+#list .pick strong em{color:var(--sea);font-style:normal}
+#list .pick strong span{display:inline-block;padding:0}
+#list .pick .chosen{background:var(--gold);color:var(--dark)}
+@media(max-width:540px){#list .pick{font-size:12px;padding:6px 3px;grid-template-columns:38px repeat(4,minmax(0,1fr));gap:4px}
+#list .pick b{justify-content:center}#list .pick img{display:none}#list .pick strong{font-size:13px}}
 #person{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:15px 0}
 #person button{padding:7px 0;display:grid;place-items:center;gap:1px;border:2px solid #263b4e;color:var(--color)}
 #person img{display:block;width:clamp(44px,4.7vw,76px);height:auto}#person button[aria-pressed=true]{background:var(--color);border-color:var(--color);color:var(--dark)}
@@ -84,6 +95,11 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 </div>
 <p id="scene"></p><details id="extra"><summary>公開された処理</summary><div id="logs"></div></details>
 </div>
+<details id="compare">
+<summary id="compareTitle">全員の行動を見比べる</summary>
+<small>それぞれの手番で選べた行動です。黄色が選んだ手。行を押すと、選ぶ直前の手札と映像に移動します。</small>
+<div id="list"></div>
+</details>
 <details id="how"><summary>初めて遊ぶ人へ　勝ち方と１日の流れ</summary>
 <ul>
 <li><b>勝利</b>　島を出られた全員が勝ち。生きていても島に残れば負け。今回は5人とも自分の勝利だけが目的です。</li>
@@ -157,6 +173,35 @@ function jump(i,position){
   if(i<0)stopAt(position);
   else{video.pause();seek(i)}
 }
+function daySummary(day){
+  const list=$("list");
+  if(list.dataset.day===String(day.day))return;
+  if(list.dataset.day)$("compare").open=false;
+  list.dataset.day=String(day.day);
+  $("compareTitle").textContent=day.day+"日目の全員の手番と結果を見る";
+  const head=element("div",undefined,"pick");
+  head.append(element("b","色"),...rows[day.p].seats[0].actions.map(a=>element("span",a.name)));
+  list.replaceChildren(head);
+  for (const r of day.report){
+    const i=ids.indexOf(r.id);
+    const pick=day.turns[i].find(t=>t.event===r.event);
+    const line=element(pick?"button":"div",undefined,"pick");
+    line.style.setProperty("--color",cast[r.id].color);
+    const who=element("b");who.append(face(r.id),name(r.id));line.append(who);
+    if(pick){
+      const s=rows[pick.p].seats[i];
+      for(const a of s.actions){
+        const value=a.ok?a.value.replace(/^\S+ /,""):"不可";
+        line.append(element("span",value,a.action===r.action?"chosen":""));
+      }
+      const label=element("strong");
+      label.append(element("em",actions[r.action]+(r.extra===undefined?"":"（追加"+r.extra+"本）")),"　",element("span",r.status+"　›"));
+      line.append(label);
+      line.addEventListener("click",()=>{fixed=r.id;jump(pick.cue,pick.p);$("video").scrollIntoView({block:"nearest"})});
+    }else line.append(element("strong",r.status));
+    list.append(line);
+  }
+}
 function render(){
   const cue=cues[index];
   if(sync)p=cue.p;
@@ -177,6 +222,7 @@ function render(){
   const same=last.split("-")[1]===selected;
   const expanded=same?[...$("cards").querySelectorAll("details[open]")].map(d=>d.dataset.key):[];
   last=key;
+  daySummary(day);
   $("scene").textContent=r.message;
   $("logs").textContent=r.logs;
   $("extra").hidden=!r.logs||r.logs===r.message;

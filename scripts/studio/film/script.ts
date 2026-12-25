@@ -27,7 +27,7 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
   "ledger", "history", "roll", "card", "harbor", "polls", "memento", "inventory", "supply", "shoot", "exchange",
-  "armory", "compare"] as const;
+  "armory", "compare", "roundup"] as const;
 export const illustrations = ["RIBBON", "KEY", "LEAVES"] as const;
 export type Scene = typeof scenes[number];
 export type Music = "island" | "huddle" | "duel" | "reckoning" | "tide" | "tension" | "sunset" | "surf" | "none";

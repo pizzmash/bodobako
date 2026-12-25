@@ -135,3 +135,29 @@ export function dailyTurns(replay: Replay) {
   }
   return [...days.values()];
 }
+
+// 日内の比較で、全員の装備を日末の状態にそろえてしまわない。
+// それぞれが実際に選んだ瞬間で比較し、その時点より後の行動は含めない。
+export function actionsSoFar(r: Replay, event: number) {
+  const current = r.positions[r.timeline[event].position].state.board;
+  const rows: { id:string; pick?:ReturnType<typeof decisionAt>; status:string }[] = [];
+  let first = event;
+  for (let i = event; i >= 0; --i) {
+    const e = r.timeline[i];
+    const b = r.positions[e.position].state.board;
+    if (b.day !== current.day || b.skies.length < b.day) break;
+    first = i;
+    if (e.move?.type !== "act") continue;
+    const pick = decisionAt(r, i);
+    rows.unshift({ id:pick.id, pick, status:pick.outcome });
+  }
+  const morning = r.positions[r.timeline[first].position].state.board;
+  for (const [i,id] of r.ids.entries()) {
+    if (rows.some(row => row.id === id)) continue;
+    const p = current.seats[i];
+    const status = p.death ? p.death.reason + "で脱落" : morning.seats[i].recoverDay || p.recoverDay ?
+      "マヒで休み" : current.turns.includes(i) ? "手番待ち" : "行動なし";
+    rows.push({ id, status });
+  }
+  return rows;
+}

@@ -1,6 +1,6 @@
 import { actionNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
 import type { HellapagosAction as Action } from "../../../../packages/shared/src/games/hellapagos/types.js";
-import { atSeat, decisionAt, phaseLabel, weather, type SeatInfo } from "../../decisions.js";
+import { actionOrder, actionsSoFar, atSeat, decisionAt, phaseLabel, weather, type SeatInfo } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
 import { ja, palette, ballDelay, choiceDelay, fallTime } from "../script.js";
@@ -127,6 +127,41 @@ export function day(d: Director) {
     d.text(action,x+44,dy-31,35,edge,"center","Heavy",184);
   }
   return "天候と行動順";
+}
+
+export function roundup(d: Director) {
+  const rows=actionsSoFar(d.replay,d.c.event);
+  header(d,d.b,"行動一覧");
+  d.rect(0,top,W,floor-top,"#03172bf2");
+  d.text(d.c.title??"今日、何を選んだ？",66,188,58,white,"left","Display",875);
+  tab(d,997,189,271,58,"選択した手",sun);
+  d.text("各自の手番直前の選択肢",1839,188,38,pale,"right","Heavy",520);
+  const x=(i:number)=>410+267*i;
+  d.text("行動順",163,278,41,aqua);
+  actionOrder.forEach((a,i)=>d.text(actionNames[a],x(i),278,43,white));
+  d.text("行動の結果",1605,278,41,aqua);
+  const spacing=497/rows.length;
+  rows.forEach(({id,pick,status},j)=>{
+    const y=318+(j+.5)*spacing;
+    const hue=palette[player(id)].color;
+    d.rect(57,y-spacing*.46,1808,spacing*.92,j%2?"#142942":"#102036",13);
+    const h=Math.min(87,spacing-9);
+    pawn(d,id,119,y+h*.44,h,.48,{mute:true,out:!pick&&status.includes("脱落")});
+    d.text(ja(id),211,y,45,hue,"center","Display");
+    if (!pick) {
+      d.text(status,1058,y,39,pale);
+      return;
+    }
+    for (const [i,act] of pick.seat.actions.entries()) {
+      const chosen=act.action===pick.action;
+      const mark=chosen&&d.t>=.18+j*.071;
+      if(mark)d.rect(x(i)-124,y-h*.41,248,h*.82,sun,12);
+      const value=!act.ok?"不可":act.value;
+      d.text(value,x(i),y,39,mark?navy:act.ok?white:"#788b9f","center","Heavy",224);
+    }
+    const delay=41*(1-ease((d.t-.21-j*.071)/.36));
+    d.text(status,1605+delay,y,44,pick.snake?red:aqua,"center","Heavy",459);
+  });
 }
 
 export function supplyCheck(d: Director) {

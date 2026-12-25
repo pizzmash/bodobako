@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { dailyTurns, decisionAt, describeSeat, weather } from "./decisions.js";
+import { actionsSoFar, dailyTurns, decisionAt, describeSeat, weather } from "./decisions.js";
 import { colorFixture, finishedFixture, fixture, ready, send } from "./fixture.js";
 import { legal } from "./game.js";
 import { buildReplay } from "./replay.js";
@@ -62,6 +62,21 @@ test("銃、弾、トタン板は組み合わせ、割り込みとマヒを考�
   s.board.seats[1].recoverDay = 2;
   assert.deepEqual(info().cards.map(c => c.usable), [false,false,false]);
   assert(!info().canShoot);
+});
+
+test("行動一覧は各手番の時点の装備を使い、未行動の席と脱落した席を区別する",()=>{
+  const r=buildReplay(colorFixture(true));
+  const morning=actionsSoFar(r,1);
+  assert(morning.every(row=>!row.pick && row.status==="手番待ち"));
+  const afterTwo=actionsSoFar(r,6);
+  assert.deepEqual(afterTwo.filter(t=>t.pick).map(t=>t.id),["YELLOW","GREEN"]);
+  assert.equal(afterTwo[0].pick?.seat.safe,1);
+  assert.equal(afterTwo[1].pick?.seat.safe,2);
+  assert.match(afterTwo[1].status,/水筒/);
+  const last=actionsSoFar(r,53);
+  assert.equal(last.length,5);
+  assert.equal(last.filter(t=>t.pick).length,3);
+  assert.equal(last.filter(t=>t.status.includes("脱落")).length,2);
 });
 
 test("朝と手番直前、行動後を取り違えず、選択可能な使用先を全席・全局面で検算", () => {
