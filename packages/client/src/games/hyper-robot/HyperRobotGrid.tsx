@@ -1,48 +1,44 @@
-import type { Direction, HyperRobotState, Position, RobotColor, TargetMark } from "@bodobako/shared";
-import { simulateRobotMove } from "@bodobako/shared";
+import type { HyperRobotState, Position, RobotColor, TargetMark } from "@bodobako/shared";
 import type { LucideIcon } from "lucide-react";
 import { Bot, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BOARD_SIZE, C, RAINBOW_COIN_BG, ROBOT_COLORS, TARGET_COLORS } from "./constants";
+import { BOARD_SIZE, C, RAINBOW_COIN_BG, ROBOT_COLORS, ROBOT_ORDER, TARGET_COLORS } from "./constants";
+import type { RobotInput } from "./RobotControls";
 
-interface HyperRobotGridProps {
+interface HyperRobotGridProps extends RobotInput {
   state: HyperRobotState;
-  selectedRobot: RobotColor | null;
-  onSelectRobot?: (color: RobotColor) => void;
-  onMoveRobot?: (direction: Direction) => void;
   displayRobots?: Record<RobotColor, Position>;
-  isMobile: boolean;
+  compact: boolean;
   targetIconMap: Map<number, LucideIcon>;
 }
-
-const ROBOT_ORDER: RobotColor[] = ["red", "yellow", "green", "blue", "silver"];
 
 export function HyperRobotGrid({
   state,
   selectedRobot,
+  validDirs,
   onSelectRobot,
   onMoveRobot,
   displayRobots,
-  isMobile,
+  compact,
   targetIconMap,
 }: HyperRobotGridProps) {
   const prefersReducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const containerRef = useRef<HTMLDivElement>(null);
-  const [cellSize, setCellSize] = useState(isMobile ? 18 : 28);
+  const [cellSize, setCellSize] = useState(compact ? 18 : 28);
 
   useEffect(() => {
     const update = () => {
       if (!containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
       const available = Math.min(rect.width, rect.height);
-      const size = Math.max(14, Math.floor((available - 4) / BOARD_SIZE));
+      const size = Math.max(compact ? 10 : 14, Math.floor((available - 4) / BOARD_SIZE));
       setCellSize(size);
     };
     update();
     const ro = new ResizeObserver(update);
     if (containerRef.current) ro.observe(containerRef.current);
     return () => ro.disconnect();
-  }, []);
+  }, [compact]);
 
   const boardPx = cellSize * BOARD_SIZE;
   const wallThick = Math.max(2, Math.round(cellSize * 0.12));
@@ -61,19 +57,6 @@ export function HyperRobotGrid({
     return m;
   }, [state.allTargets]);
 
-  // ターゲットIDごとのアイコンマップ
-  // (targetIconMap は props 経由で受け取る)
-
-  // 有効な移動方向
-  const validDirs = useMemo(() => {
-    if (!selectedRobot || !onMoveRobot) return new Set<Direction>();
-    const dirs: Direction[] = ["up", "down", "left", "right"];
-    return new Set(dirs.filter(d => {
-      const newPos = simulateRobotMove(state.robots, state.rightWalls, state.bottomWalls, selectedRobot, d);
-      return newPos.row !== state.robots[selectedRobot].row || newPos.col !== state.robots[selectedRobot].col;
-    }));
-  }, [selectedRobot, state.robots, state.rightWalls, state.bottomWalls, onMoveRobot]);
-
   const selectedRobotPos = selectedRobot ? (effectiveRobots[selectedRobot] ?? null) : null;
   const targetPos = state.currentTarget?.position ?? null;
 
@@ -84,6 +67,8 @@ export function HyperRobotGrid({
   return (
     <div
       ref={containerRef}
+      role="group"
+      aria-label="ロボットの盤面"
       className="flex items-center justify-center w-full h-full"
     >
       <style>{`
@@ -146,6 +131,7 @@ export function HyperRobotGrid({
                   top: row * cellSize,
                   width: cellSize,
                   height: cellSize,
+                  boxShadow: compact && isCurrentTarget ? "inset 0 0 0 2px #fde68a, 0 0 8px 2px #fbbf24" : undefined,
                   background: isCenter
                     ? "transparent"
                     : isCurrentTarget
@@ -165,8 +151,8 @@ export function HyperRobotGrid({
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      animation: (isCurrentTarget && !prefersReducedMotion) ? "hr-target-pulse 1.4s ease-in-out infinite" : undefined,
-                      opacity: isCurrentTarget ? 1 : 0.72,
+                      animation: (isCurrentTarget && !compact && !prefersReducedMotion) ? "hr-target-pulse 1.4s ease-in-out infinite" : undefined,
+                      opacity: isCurrentTarget ? 1 : compact ? 0.62 : 0.72,
                       pointerEvents: "none",
                       zIndex: 1,
                       filter: isCurrentTarget
@@ -176,7 +162,7 @@ export function HyperRobotGrid({
                     }}
                   >
                     <TargetIcon
-                      size={Math.max(8, Math.round(cellSize * 0.55))}
+                      size={Math.max(8, Math.round(cellSize * (compact ? 0.68 : 0.55)))}
                       color={targetColor}
                       strokeWidth={isCurrentTarget ? 2.2 : 1.5}
                     />
@@ -441,7 +427,7 @@ export function HyperRobotGrid({
                 width: cellSize,
                 height: cellSize,
                 transform: `translate(${pos.col * cellSize}px, ${pos.row * cellSize}px)`,
-                transition: "transform 0.26s cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+                transition: prefersReducedMotion ? undefined : "transform 0.26s cubic-bezier(0.25, 0.46, 0.45, 0.94)",
                 willChange: "transform",
                 zIndex: 5,
                 display: "flex",
@@ -458,7 +444,7 @@ export function HyperRobotGrid({
                   width: robotSize,
                   height: robotSize,
                   borderRadius: "50%",
-                  background: `radial-gradient(circle at 38% 32%, ${robotColorHex}2e, ${robotColorHex}12 55%, transparent)`,
+                  background: compact ? robotColorHex : `radial-gradient(circle at 38% 32%, ${robotColorHex}2e, ${robotColorHex}12 55%, transparent)`,
                   border: isSelected
                     ? `2px solid rgba(255,255,255,0.88)`
                     : isAtTarget
@@ -495,9 +481,9 @@ export function HyperRobotGrid({
                   }}
                 >
                   <Bot
-                    size={Math.max(7, Math.round(cellSize * 0.5))}
-                    color={robotColorHex}
-                    strokeWidth={isAtTarget ? 2.2 : 1.8}
+                    size={Math.max(7, Math.round(cellSize * (compact ? 0.73 : 0.5)))}
+                    color={compact ? "#0f172a" : robotColorHex}
+                    strokeWidth={compact ? 2.5 : isAtTarget ? 2.2 : 1.8}
                   />
                 </div>
                 {/* 選択リング */}
@@ -520,8 +506,7 @@ export function HyperRobotGrid({
         {/* 方向矢印オーバーレイ */}
         {selectedRobotPos && onMoveRobot && (
           <>
-            {(["up", "down", "left", "right"] as Direction[]).map(dir => {
-              if (!validDirs.has(dir)) return null;
+            {validDirs.map(dir => {
               const arrowRow = dir === "up" ? selectedRobotPos.row - 1
                 : dir === "down" ? selectedRobotPos.row + 1
                 : selectedRobotPos.row;

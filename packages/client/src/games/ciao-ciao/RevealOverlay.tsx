@@ -22,11 +22,13 @@ export function RevealOverlay({
 
   return (
     <div
+      role="dialog"
+      aria-label="宣言の結果"
       className="absolute inset-0 flex flex-col items-center justify-center bg-black/30 backdrop-blur-sm"
       style={{ zIndex: Z.gameModal }}
     >
       <div
-        className="backdrop-blur-xl rounded-3xl px-8 py-7 text-center max-w-[380px] shadow-2xl"
+        className="ciao-verdict backdrop-blur-xl rounded-3xl px-8 py-7 text-center max-w-[380px] shadow-2xl"
         style={{ background: `${CC.surfaceLow}f2` }}
       >
         <DiceFace value={result.actualRoll} size="lg" animate />
@@ -57,7 +59,7 @@ export function RevealOverlay({
           </>
         )}
 
-        {isMyTurn && (
+        {isMyTurn ? (
           <button
             onClick={onAck}
             className="mt-4 px-6 py-2.5 rounded-full font-bold text-sm
@@ -66,6 +68,8 @@ export function RevealOverlay({
           >
             OK
           </button>
+        ) : (
+          <p className="mt-3 text-xs text-stone-600">{declarerName} の確認待ち</p>
         )}
       </div>
     </div>

@@ -22,5 +22,8 @@ export const ROOM_HOST_COLOR = "#4a6fa5";
 /** モバイルタブバーの高さ (px) */
 export const MOBILE_TAB_BAR_HEIGHT = 52;
 
+/** 横持ちのモバイルタブバーの幅 (px) */
+export const MOBILE_TAB_BAR_WIDTH = 60;
+
 /** ゲームサイドバーの幅 (px) */
 export const GAME_SIDEBAR_WIDTH = 280;

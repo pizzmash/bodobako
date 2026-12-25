@@ -16,12 +16,14 @@ export function findVisibleCardNumber(state: NanaStateView, cardId: number): num
 
 export function FieldCardView({
   card,
+  index,
   clickable,
   w,
   h,
   onClick,
 }: {
   card: CardView | null;
+  index: number;
   clickable: boolean;
   w: number;
   h: number;
@@ -58,14 +60,19 @@ export function FieldCardView({
   }
 
   return (
-    <PlayingCard
+    <button
+      aria-label={`場札${index + 1}をめくる`}
       className={`nana-field-card${clickable ? " clickable" : ""}`}
-      faceDown
-      backColor={C.primary}
-      width={w}
-      height={h}
-      clickable={clickable}
+      disabled={!clickable}
       onClick={onClick}
-    />
+    >
+      <PlayingCard
+        faceDown
+        backColor={C.primary}
+        width={w}
+        height={h}
+        style={{ pointerEvents: "none" }}
+      />
+    </button>
   );
 }

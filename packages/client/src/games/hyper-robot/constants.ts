@@ -1,4 +1,4 @@
-import type { RobotColor, TargetColor } from "@bodobako/shared";
+import type { Direction, RobotColor, TargetColor } from "@bodobako/shared";
 import type { LucideIcon } from "lucide-react";
 import {
     Anchor,
@@ -71,6 +71,8 @@ export const BIDDING_TIME_SEC = 60;
 
 /** ボードのセル数 */
 export const BOARD_SIZE = 16;
+export const ROBOT_ORDER: RobotColor[] = ["red", "yellow", "green", "blue", "silver"];
+export const DIRECTIONS: Direction[] = ["left", "up", "down", "right"];
 
 /** ターゲット色ごとのアイコン（色内で一意） */
 export const TARGET_ICONS: Record<TargetColor, LucideIcon[]> = {

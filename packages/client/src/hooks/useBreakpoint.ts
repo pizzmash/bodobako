@@ -1,24 +1,21 @@
-import { useEffect, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
-/**
- * MediaQueryList ベースのブレークポイントフック。
- * `minWidth` (px) 以上の場合に true を返す。
- *
- * @example
- * const isWide = useBreakpoint(760); // ≥760px で true
- */
+/** 回転時に同じレンダーで新しい画面条件を参照する。 */
+export function useMediaQuery(query: string): boolean {
+  const media = useMemo(() => {
+    const matcher = window.matchMedia(query);
+    return {
+      matches: () => matcher.matches,
+      subscribe: (notify: () => void) => {
+        matcher.addEventListener("change", notify);
+        return () => matcher.removeEventListener("change", notify);
+      },
+    };
+  }, [query]);
+  return useSyncExternalStore(media.subscribe, media.matches);
+}
+
+/** minWidth (px) 以上なら true。 */
 export function useBreakpoint(minWidth: number): boolean {
-  const [matches, setMatches] = useState(
-    () => typeof window !== "undefined" && window.innerWidth >= minWidth,
-  );
-
-  useEffect(() => {
-    const mql = window.matchMedia(`(min-width: ${minWidth}px)`);
-    const handler = (e: MediaQueryListEvent) => setMatches(e.matches);
-    setMatches(mql.matches);
-    mql.addEventListener("change", handler);
-    return () => mql.removeEventListener("change", handler);
-  }, [minWidth]);
-
-  return matches;
+  return useMediaQuery(`(min-width: ${minWidth}px)`);
 }

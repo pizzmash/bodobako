@@ -55,9 +55,9 @@ export function NyaMensPlayerSlot({ playerId: slotPlayerId, isMe }: PlayerSlotPr
           <Wrench size={12} /> 当番
         </span>
       )}
-      {/* 自分のみ役割表示（アサシンの場合） */}
+      {/* 自分と、自分に公開された仲間の印 */}
       {isKnownAssassin && (
-        <span className="text-xs text-red-500 inline-flex items-center">
+        <span role="img" aria-label="アサシンの印" className="nya-role-mark text-xs text-red-500 inline-flex items-center">
           <Sword size={12} />
         </span>
       )}

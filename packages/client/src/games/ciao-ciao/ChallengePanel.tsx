@@ -17,7 +17,7 @@ export function ChallengePanel({
 }: ChallengePanelProps) {
   return (
     <div
-      className="backdrop-blur-xl rounded-3xl px-6 py-5 text-center
+      className="ciao-challenge backdrop-blur-xl rounded-3xl px-6 py-5 text-center
                  shadow-2xl border border-white/10 max-w-[360px] w-full"
       style={{ background: `${CC.surfaceLow}cc` }}
     >

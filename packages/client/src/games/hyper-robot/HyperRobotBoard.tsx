@@ -1,22 +1,25 @@
 import type { HyperRobotMove, HyperRobotState, Position, RobotColor, TargetMark } from "@bodobako/shared";
-import { getGameDefinition } from "@bodobako/shared";
+import { simulateRobotMove } from "@bodobako/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParticipantProfiles } from "../../components/AppHeader/hooks/useParticipantProfiles";
-import { GameResultCard } from "../../components/GameResultCard";
+import { GameResultOverlay } from "../../components/GameResultOverlay";
 import { Avatar } from "../../components/ui/Avatar";
 import { useAuth } from "../../context/AuthContext";
 import { useRoom } from "../../context/RoomContext";
-import { useIsMobile } from "../../hooks/useIsMobile";
+import { useCompactGame } from "../../hooks/useCompactGame";
 import { Z } from "../../styles/tokens";
 import { BiddingPanel } from "./BiddingPanel";
+import { CompactScores, FinalChipCounts } from "./CompactScores";
 import { ConfiguringPanel } from "./ConfiguringPanel";
-import { C, FONT, RAINBOW_COIN_BG, ROBOT_COLORS, TARGET_COLORS } from "./constants";
+import { C, DIRECTIONS, FONT, RAINBOW_COIN_BG, ROBOT_COLORS, ROBOT_LABELS, TARGET_COLORS } from "./constants";
 import { useBiddingTimer } from "./hooks/useBiddingTimer";
 import { useTargetIconMap } from "./hooks/useTargetIconMap";
 import { HyperRobotGrid } from "./HyperRobotGrid";
 import { RobotBadge } from "./RobotBadge";
+import type { RobotInput } from "./RobotControls";
 import { SolvingPanel } from "./SolvingPanel";
 import { TargetChip } from "./TargetChip";
+import "./compact.css";
 
 const EMPTY_TARGETS: TargetMark[] = [];
 
@@ -25,21 +28,23 @@ export function HyperRobotBoard() {
     gameState,
     playerId,
     sendMove,
+    errorMsg,
     room,
     gameResult,
-    startGame,
-    leaveRoom,
-    resultPlayers,
-    rematchRequests,
-    requestRematch,
   } = useRoom();
   const { firebaseUser } = useAuth();
-  const isMobile = useIsMobile();
+  const compact = useCompactGame(740);
 
   const state = gameState?.gameId === "hyper-robot" ? gameState.state : null;
 
   // 選択中ロボット
   const [selectedRobot, setSelectedRobot] = useState<RobotColor | null>(null);
+  const [movePending, setMovePending] = useState(false);
+
+  // 通信中の連続タップで、壁に着いた後も同じ方向に手数を使わないようにする。
+  useEffect(() => {
+    setMovePending(false);
+  }, [state, errorMsg]);
 
   const timeLeft = useBiddingTimer(state, sendMove);
 
@@ -154,11 +159,12 @@ export function HyperRobotBoard() {
 
   const handleMoveRobot = useCallback(
     (direction: "up" | "down" | "left" | "right") => {
-      if (!selectedRobot) return;
+      if (!selectedRobot || movePending) return;
       const move: HyperRobotMove = { type: "move-robot", color: selectedRobot, direction };
+      if (compact) setMovePending(true);
       sendMove(move);
     },
-    [selectedRobot, sendMove],
+    [selectedRobot, movePending, compact, sendMove],
   );
 
   const handleBid = useCallback(
@@ -199,7 +205,7 @@ export function HyperRobotBoard() {
 
   // revealing フェーズで5秒後に自動的に次のターゲットへ
   useEffect(() => {
-    if (state?.phase !== "revealing") {
+    if (gameResult || state?.phase !== "revealing") {
       if (revealingTimeoutRef.current) {
         clearTimeout(revealingTimeoutRef.current);
         revealingTimeoutRef.current = null;
@@ -216,7 +222,7 @@ export function HyperRobotBoard() {
         revealingTimeoutRef.current = null;
       }
     };
-  }, [state?.phase, sendMove]);
+  }, [state?.phase, gameResult, sendMove]);
 
   if (gameState !== null && gameState.gameId !== "hyper-robot") return null;
   if (!state || !playerId || !room) return null;
@@ -226,39 +232,21 @@ export function HyperRobotBoard() {
       ? state.bids[state.currentBidIndex].playerId
       : null;
   const isMyTurn = currentSolver === playerId;
-
-  // ゲーム結果オーバーレイ
-  let resultOverlay = null;
-  if (gameResult) {
-    const winnerId = gameResult.ranking?.[0] ?? null;
-    const myResult = winnerId === playerId ? "win" : "lose";
-    const winnerName = (resultPlayers ?? room.players).find((p) => p.id === winnerId)?.name;
-    resultOverlay = (
-      <div
-        className="fixed inset-0 flex items-center justify-center p-4 backdrop-blur-sm"
-        style={{
-          zIndex: Z.overlay,
-          background: "rgba(15,23,42,0.55)",
-          paddingRight: `calc(16px + var(--sidebar-right-offset, 0px))`,
-        }}
-      >
-        <div style={{ maxWidth: 420, width: "100%" }}>
-          <GameResultCard
-            result={myResult}
-            winnerName={winnerName}
-            isHost={room.hostId === playerId}
-            onRematch={startGame}
-            onLeave={leaveRoom}
-            playerId={playerId}
-            rematchRequests={rematchRequests}
-            resultPlayers={resultPlayers ?? room.players}
-            minPlayers={getGameDefinition(room.gameId)?.minPlayers ?? 2}
-            onRematchRequest={requestRematch}
-          />
-        </div>
-      </div>
-    );
-  }
+  // 直前の失敗位置を表示している間は、リセット済みの盤面に対する操作を受け付けない。
+  const canPlay = isMyTurn && !gameResult && !popupRobots;
+  const validDirs = selectedRobot && canPlay && !movePending ? DIRECTIONS.filter(direction => {
+    const before = state.robots[selectedRobot];
+    const after = simulateRobotMove(state.robots, state.rightWalls, state.bottomWalls, selectedRobot, direction);
+    return after.row !== before.row || after.col !== before.col;
+  }) : [];
+  const input: RobotInput = {
+    selectedRobot,
+    validDirs,
+    onSelectRobot: canPlay
+      ? color => setSelectedRobot(prev => prev === color ? null : color)
+      : undefined,
+    onMoveRobot: canPlay ? handleMoveRobot : undefined,
+  };
 
   // 残り手数表示
   const movesUsed = state.phase === "solving" ? state.moveCount : 0;
@@ -292,6 +280,20 @@ export function HyperRobotBoard() {
     </div>
   ) : null;
 
+  const grid = (
+    <HyperRobotGrid
+      state={state}
+      {...input}
+      displayRobots={popupRobots ?? undefined}
+      compact={compact}
+      targetIconMap={targetIconMap}
+    />
+  );
+  const remaining = (
+    <div className="text-xs" style={{ color: C.muted, fontFamily: FONT }}>
+      残り目標: {state.remainingTargets.length} / {state.allTargets.length}
+    </div>
+  );
   const boardSection = (
     <div className="flex flex-col items-center justify-center w-full h-full gap-2 py-2">
       {/* 現在のターゲット */}
@@ -299,35 +301,19 @@ export function HyperRobotBoard() {
 
       {/* ボードグリッド */}
       <div className="flex-1 min-h-0 w-full flex items-center justify-center">
-        <HyperRobotGrid
-          state={state}
-          selectedRobot={selectedRobot}
-          onSelectRobot={
-            state.phase === "solving" && isMyTurn
-              ? (color) => setSelectedRobot((prev) => prev === color ? null : color)
-              : undefined
-          }
-          onMoveRobot={state.phase === "solving" && isMyTurn ? handleMoveRobot : undefined}
-          displayRobots={popupRobots ?? undefined}
-          isMobile={isMobile}
-          targetIconMap={targetIconMap}
-        />
+        {grid}
       </div>
 
       {/* 残り目標チップ数 */}
-      <div
-        className="text-xs"
-        style={{ color: C.muted, fontFamily: FONT }}
-      >
-        残り目標: {state.remainingTargets.length} / {state.allTargets.length}
-      </div>
+      {remaining}
     </div>
   );
 
-  const panelSection = (
+  const panelSection = !gameResult && (
     <>
       {state.phase === "configuring" && (
         <ConfiguringPanel
+          compact={compact}
           state={state}
           isHost={playerId === room?.hostId}
           onStartGame={handleStartGame}
@@ -336,18 +322,22 @@ export function HyperRobotBoard() {
       )}
       {state.phase === "bidding" && (
         <BiddingPanel
+          key={state.currentTarget?.id}
+          compact={compact}
           state={state}
           playerId={playerId}
           timeLeft={timeLeft}
           getName={getName}
           onBid={handleBid}
           onConfirmBid={handleConfirmBid}
+          onSkipTarget={() => sendMove({ type: "skip-target" } satisfies HyperRobotMove)}
           onUnconfirmBid={handleUnconfirmBid}
           isRetry={state.isRetry}
         />
       )}
       {state.phase === "solving" && (
         <SolvingPanel
+          compactInput={compact ? input : undefined}
           state={state}
           onGiveUp={handleGiveUp}
           getName={getName}
@@ -361,14 +351,9 @@ export function HyperRobotBoard() {
 
   return (
     <div
-      ref={(el) => {
-        if (el) {
-          const top = el.getBoundingClientRect().top;
-          el.style.height = `calc(100dvh - ${top}px)`;
-        }
-      }}
-      className="relative overflow-hidden"
+      className={compact ? "hr-compact relative" : "relative overflow-hidden"}
       style={{
+        height: "var(--game-height)",
         background: [
           "radial-gradient(ellipse at 12% 18%, rgba(99,102,241,0.28) 0%, transparent 44%)",
           "radial-gradient(ellipse at 88% 10%, rgba(139,92,246,0.22) 0%, transparent 40%)",
@@ -394,16 +379,21 @@ export function HyperRobotBoard() {
         }
       `}</style>
 
-      {isMobile ? (
-        /* モバイルレイアウト: ボード上 + パネル下 */
-        <div className="relative flex flex-col h-full">
-          <div className="flex-1 min-h-0">{boardSection}</div>
-          <div
-            className="shrink-0 px-3 pb-3"
-            style={{ maxHeight: "44vh", overflowY: "auto" }}
-          >
-            {panelSection}
+      {compact ? (
+        <div className="hr-compact-layout mx-auto grid h-full">
+          <div className="hr-target flex items-center justify-between gap-1 text-xs font-semibold text-slate-100">
+            {t && TargetIcon ? (
+              <span className="inline-flex items-center gap-1 py-1">
+                <RobotBadge color={rColor!} size={20} />
+                {t.color === "rainbow" ? "どの色でも" : `${ROBOT_LABELS[t.color]}を`}
+                <TargetIcon size={16} color={tColor!} aria-label={`目標 ${t.position.row + 1}行${t.position.col + 1}列`} />へ
+              </span>
+            ) : <span>ハイパーロボット</span>}
+            {remaining}
           </div>
+          {!gameResult && <CompactScores state={state} playerId={playerId} getName={getName} targetIconMap={targetIconMap} />}
+          <div className="hr-grid min-h-0 min-w-0">{grid}</div>
+          <div className="hr-panel min-w-0">{panelSection}</div>
         </div>
       ) : (
         /* デスクトップレイアウト: ボード左 + パネル右 */
@@ -419,7 +409,7 @@ export function HyperRobotBoard() {
       )}
 
       {/* 解決結果ポップアップ */}
-      {solveResult && (
+      {solveResult && (!compact || solveResult.type === "failure") && (
         <div
           className="fixed inset-0 flex items-center justify-center pointer-events-none"
           style={{ zIndex: Z.overlay - 1 }}
@@ -460,11 +450,11 @@ export function HyperRobotBoard() {
         const winnerPhotoURL = getPhotoURL(state.revealingPlayer ?? "");
         return (
           <div
-            className="fixed inset-0 flex items-center justify-center backdrop-blur-sm"
-            style={{ zIndex: Z.overlay - 1, background: "rgba(15,23,42,0.6)" }}
+            className="fixed inset-0 flex justify-center overflow-y-auto p-3 backdrop-blur-sm"
+            style={{ inset: "var(--game-overlay-inset, 0)", zIndex: Z.overlay - 1, background: "rgba(15,23,42,0.6)" }}
           >
             <div
-              className="flex flex-col items-center gap-5 px-10 py-8 rounded-3xl"
+              className="my-auto flex max-w-full flex-col items-center gap-5 px-6 py-6 rounded-3xl"
               style={{
                 background: C.card,
                 border: `1px solid ${C.cardBorder}`,
@@ -541,7 +531,7 @@ export function HyperRobotBoard() {
               })()}
               <div className="flex flex-col items-center gap-2">
                 <Avatar displayName={winnerName} photoURL={winnerPhotoURL} size={40} />
-                <span className="text-lg font-black" style={{ color: C.text }}>
+                <span className="text-lg font-black break-all" style={{ color: C.text }}>
                   {winnerName}
                 </span>
                 <span className="text-sm font-semibold" style={{ color: C.success }}>
@@ -561,7 +551,7 @@ export function HyperRobotBoard() {
       })()}
 
       {/* 新ターゲットアナウンスモーダル */}
-      {newTargetModal && (() => {
+      {!compact && newTargetModal && (() => {
         const t = newTargetModal;
         const AnnounceIcon = targetIconMap.get(t.id) ?? null;
         const tColor = TARGET_COLORS[t.color];
@@ -603,7 +593,11 @@ export function HyperRobotBoard() {
         );
       })()}
 
-      {resultOverlay}
+      {gameResult && (
+        <GameResultOverlay background="rgba(15,23,42,0.55)">
+          {compact && state.phase === "finished" && <FinalChipCounts state={state} playerId={playerId} getName={getName} />}
+        </GameResultOverlay>
+      )}
     </div>
   );
 }

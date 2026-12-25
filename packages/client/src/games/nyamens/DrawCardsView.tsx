@@ -1,328 +1,83 @@
-import type { NyaCard, NyaEventCard, NyaMensPlayerView } from "@bodobako/shared";
-import { CreditCard, Music, PawPrint } from "lucide-react";
-import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
-import { PlayingCard } from "../../components/PlayingCard";
-import { Z } from "../../styles/tokens";
-import { cardColor } from "./nyaUtils";
+import type { NyaCard } from "@bodobako/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { GameDialog } from "../../components/ui/GameDialog";
+import { CardRow, Die, Part } from "./CardButton";
+import { eventInfo, nameOf, type TableProps } from "./nyaUtils";
+import { EventBadge } from "./WorkshopArt";
 
-// ---- イベントカード情報 ----
-function eventInfo(ev: NyaEventCard): { icon: ReactNode; name: string; desc: string; bg: string } {
-  switch (ev) {
-    case "okami":
-      return {
-        icon: <PawPrint size={64} />,
-        name: "オオカミ",
-        desc: "全員から強制的にカードを1枚ずつ公開させます",
-        bg: "linear-gradient(135deg, #7c3aed, #4c1d95)",
-      };
-    case "shirokuma":
-      return {
-        icon: <PawPrint size={64} className="text-blue-200" />,
-        name: "シロクマ",
-        desc: "誰かの手札を1枚ランダムで強制公開します",
-        bg: "linear-gradient(135deg, #0369a1, #0c4a6e)",
-      };
-    case "tuning":
-      return {
-        icon: <Music size={64} />,
-        name: "チューニング",
-        desc: "トラックのカードと手札を交換します",
-        bg: "linear-gradient(135deg, #7e22ce, #3b0764)",
-      };
-  }
+interface NoticeProps {
+  card: NyaCard;
+  drawer: string;
+  acknowledge?: TableProps["onMove"];
 }
 
-// ---- イベントカードオーバーレイ ----
-function EventCardOverlay({
-  card,
-  drawerName,
-  isMe,
-  onDismiss,
-}: {
-  card: NyaEventCard;
-  drawerName: string;
-  isMe: boolean;
-  onDismiss: () => void;
-}) {
-  const info = eventInfo(card);
+function DrawNotice({ card, drawer, acknowledge }: NoticeProps) {
+  const [closed, setClosed] = useState(false);
+  const done = useRef(false);
+  const close = useCallback(() => {
+    if (done.current) return;
+    done.current = true;
+    setClosed(true);
+    acknowledge?.({ type: "draw-card" });
+  }, [acknowledge]);
+
+  useEffect(() => {
+    const timer = setTimeout(close, 2000);
+    return () => clearTimeout(timer);
+  }, [close]);
+
+  if (closed) return null;
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.7)",
-        zIndex: Z.gameModal,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 24,
-        paddingRight: "calc(24px + var(--sidebar-right-offset, 0px))",
-      }}
-      onClick={onDismiss}
-    >
-      <div
-        style={{
-          background: info.bg,
-          borderRadius: 24,
-          padding: "36px 40px",
-          maxWidth: 360,
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 16,
-          textAlign: "center",
-          boxShadow: "0 8px 48px rgba(0,0,0,0.6)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div style={{ lineHeight: 1 }}>{info.icon}</div>
-        <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#fff" }}>{info.name}</div>
-        <div style={{ color: "rgba(255,255,255,0.8)", fontSize: "0.9rem", lineHeight: 1.5 }}>
-          {isMe ? info.desc : `${drawerName} が ${info.name} を引きました`}
-        </div>
+    <GameDialog title={typeof card === "number" ? "カードを引きました！" : drawer + "がイベントを引きました"} onClose={close}>
+      <div className="nya-notice">
+        {typeof card === "number" ? <Part card={card} /> : (
+          <>
+            <EventBadge event={card} />
+            <p><b>{eventInfo[card].title}</b>{eventInfo[card].text}</p>
+          </>
+        )}
       </div>
-    </div>
+      <button className="nya-primary mt-3" onClick={close}>閉じる</button>
+    </GameDialog>
   );
 }
 
-// ---- 数字カードオーバーレイ ----
-function NumberCardOverlay({
-  card,
-  onDismiss,
-}: {
-  card: number;
-  onDismiss: () => void;
-}) {
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.65)",
-        zIndex: Z.gameModal,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "column",
-        gap: 20,
-        paddingRight: "var(--sidebar-right-offset, 0px)",
-      }}
-      onClick={onDismiss}
-    >
-      <div style={{ color: "#fff", fontSize: "1rem", fontWeight: 600 }}>
-        カードを引きました！
-      </div>
-      <PlayingCard
-        label={card}
-        width={100}
-        height={130}
-        faceBackground={cardColor(card)}
-        textColor="#1a1a2e"
-        borderColor="transparent"
-        style={{ fontSize: "2.8rem", boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}
-      />
-    </div>
-  );
-}
-
-// ---- メインコンポーネント ----
-interface DrawCardsViewProps {
-  state: NyaMensPlayerView;
-  myId: string;
-  playerNames: Record<string, string>;
-  onDraw: () => void;
-}
-
-export function DrawCardsView({ state, myId, playerNames, onDraw }: DrawCardsViewProps) {
-  const { drawQueue, drawnCard, myHand, handSize, playerOrder } = state;
-  const lastDrawer = state.lastDrawer ?? null;
-  const currentDrawer = drawQueue[0] ?? null;
-  // ACK待ち状態: 最後のカードを引いた後、キューが空になりオーバーレイ閉幕を待っている
-  const isAckMode = drawQueue.length === 0 && lastDrawer === myId && drawnCard != null;
-  // 自分の番 = currentDrawer一致 OR ACKモード OR 途中キューから外れたが自分が引いたカードを表示中
-  const isMyTurn = currentDrawer === myId || isAckMode || (lastDrawer === myId && drawnCard != null);
-  const myHandSize = myHand.length;
-  // Roll 1/6 の補償ドローでは手札が満杯でも 1 枚引く
-  const isDiceCompensation = state.diceResult === 1 || state.diceResult === 6;
-  const needCount = isDiceCompensation && myHandSize >= handSize ? 1 : handSize - myHandSize;
-
-  // オーバーレイ管理
-  const [overlayCard, setOverlayCard] = useState<NyaCard | null>(null);
-  const [overlayDrawerName, setOverlayDrawerName] = useState<string>("");
-  // ACK二重送防止用 ref
-  const ackSentRef = useRef(false);
-
-  const sendAckIfNeeded = (ack: boolean) => {
-    if (ack && !ackSentRef.current) {
-      ackSentRef.current = true;
-      onDraw();
-    }
-  };
-
-  // 山札が空で自分の番のとき → 自動スキップ（サーバー側でスキップ処理）
+export function DrawCardsView({ state, myId, players, onMove }: TableProps) {
+  const { drawQueue, drawPileCount, drawnCard, myHand, handSize, lastDrawer, diceResult } = state;
+  const current = drawQueue[0];
+  const mine = current === myId;
+  const lastMine = lastDrawer === myId;
+  const special = diceResult === 1 || diceResult === 6;
   useEffect(() => {
-    if (currentDrawer !== myId) return;
-    if (state.drawPileCount !== 0) return;
-    // ACKモード（最後のカード引いた後のオーバーレイ待ち）中は送らない
-    // イベントカード引いた直後(drawnCard != null かつ queue残り)は送ってOK
-    if (drawQueue.length === 0 && lastDrawer === myId && drawnCard != null) return;
-    const t = setTimeout(() => onDraw(), 300);
-    return () => clearTimeout(t);
-  }, [currentDrawer, state.drawPileCount]);
-
-  useEffect(() => {
-    if (drawnCard == null) return;
-    const ack = drawQueue.length === 0 && (state.lastDrawer ?? null) === myId;
-    ackSentRef.current = false; // 新しいカードのたびにリセット
-    // オーバーレイの引き手名: lastDrawer を優先使用
-    const drawerId = state.lastDrawer ?? currentDrawer ?? "";
-    const drawerName = playerNames[drawerId] ?? drawerId;
-    setOverlayDrawerName(drawerName);
-    setOverlayCard(drawnCard);
-    // 2秒後に自動解除（ACKモードであれば onDraw も呼ぶ）
-    const t = setTimeout(() => {
-      setOverlayCard(null);
-      sendAckIfNeeded(ack);
-    }, 2000);
-    return () => clearTimeout(t);
-  }, [drawnCard, state.drawPileCount]);
-
-  const drawerName = playerNames[currentDrawer ?? ""] ?? currentDrawer ?? "";
+    if (!mine || drawPileCount) return;
+    // 山札切れの席も、通常の補充と同じ手で次の人へ進める。
+    const timer = setTimeout(() => onMove({ type: "draw-card" }), 300);
+    return () => clearTimeout(timer);
+  }, [mine, drawPileCount, onMove]);
 
   return (
-    <div
-      style={{
-        background: "rgba(255,255,255,0.04)",
-        borderRadius: 14,
-        padding: "20px 16px",
-        display: "flex",
-        flexDirection: "column",
-        gap: 20,
-      }}
-    >
-      {/* ヘッダー */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <div
-          style={{
-            background: "rgba(14,165,233,0.15)",
-            border: "1px solid rgba(14,165,233,0.4)",
-            borderRadius: 10,
-            padding: "6px 14px",
-            color: "#7DD3FC",
-            fontWeight: 700,
-            fontSize: "0.85rem",
-          }}
-        >
-          手札補充フェーズ
-        </div>
-        <div style={{ color: "#64748b", fontSize: "0.75rem" }}>
-          {currentDrawer === myId
-            ? `あと ${needCount}枚 引いてください`
-            : `${drawerName} が引いています...`}
+    <>
+      <div className="nya-task" role="status">
+        {special && <Die value={diceResult} />}
+        <div>
+          <h3>手札補充フェーズ</h3>
+          <p>{!current ? "最後のカードを確認中" : !drawPileCount ? "山札が空です" :
+            mine ? "あと " + Math.max(1, handSize - myHand.length) + "枚 引いてください" :
+              nameOf(players, current) + "が山札を引いています"}</p>
         </div>
       </div>
-
-      {/* 補充キュー情報 */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {drawQueue.map((pid, i) => {
-          const name = playerNames[pid] ?? pid.slice(0, 10);
-          const isFirst = i === 0;
-          const handCount = pid === myId ? myHand.length : (state.otherHandCounts[pid] ?? 0);
-          const remaining = isDiceCompensation && handCount >= handSize ? 1 : handSize - handCount;
-          return (
-            <div
-              key={pid}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "5px 10px",
-                borderRadius: 8,
-                background: isFirst ? "rgba(14,165,233,0.1)" : "rgba(255,255,255,0.04)",
-                border: isFirst ? "1px solid rgba(14,165,233,0.3)" : "1px solid transparent",
-                fontSize: "0.78rem",
-                color: isFirst ? "#7DD3FC" : "#64748b",
-                fontWeight: isFirst ? 600 : 400,
-              }}
-            >
-              {isFirst && <CreditCard size={14} />}
-              <span>{name}{pid === myId ? "（自分）" : ""}</span>
-              <span style={{ color: "#475569", fontSize: "0.7rem" }}>
-                あと{remaining}枚
-              </span>
-            </div>
-          );
-        })}
+      <CardRow cards={myHand} />
+      <div className="nya-controls">
+        {mine && drawPileCount > 0 ? (
+          <button className="nya-primary" onClick={() => onMove({ type: "draw-card" })}>1枚引く</button>
+        ) : <p>自分の手札　{myHand.length}枚</p>}
       </div>
-
-      {/* 自分の手札 */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <span style={{ color: "#64748b", fontSize: "0.72rem" }}>
-          自分の手札 ({myHandSize}/{handSize}枚)
-        </span>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {myHand.map((card) => (
-            <PlayingCard
-              key={card}
-              label={card}
-              width={36}
-              height={44}
-              faceBackground={cardColor(card)}
-              textColor="#1a1a2e"
-              borderColor="transparent"
-              style={{ fontSize: "0.82rem", borderRadius: 6 }}
-            />
-          ))}
-          {myHandSize === 0 && (
-            <span style={{ color: "#475569", fontSize: "0.75rem" }}>空</span>
-          )}
-        </div>
-      </div>
-
-      {/* 他プレイヤーの手札枚数 */}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {playerOrder
-          .filter((pid) => pid !== myId)
-          .map((pid) => {
-            const name = playerNames[pid] ?? pid.slice(0, 10);
-            const count = state.otherHandCounts[pid] ?? 0;
-            return (
-              <div
-                key={pid}
-                style={{
-                  fontSize: "0.7rem",
-                  color: "#64748b",
-                  background: "rgba(255,255,255,0.04)",
-                  borderRadius: 6,
-                  padding: "3px 8px",
-                }}
-              >
-                {name}: {count}枚
-              </div>
-            );
-          })}
-      </div>
-
-      {/* オーバーレイ */}
-      {overlayCard !== null && typeof overlayCard === "number" && isMyTurn && (
-        <NumberCardOverlay card={overlayCard} onDismiss={() => {
-          setOverlayCard(null);
-          sendAckIfNeeded(isAckMode);
-        }} />
+      {/* 補充の最後だけ、閉じたことを伝える。同じイベントが連続しても新しい1枚として扱う。 */}
+      {drawnCard !== null && (
+        <DrawNotice key={drawPileCount} card={drawnCard}
+          drawer={lastMine ? "あなた" : nameOf(players, lastDrawer)}
+          acknowledge={!current && lastMine ? onMove : undefined} />
       )}
-      {overlayCard !== null && typeof overlayCard !== "number" && (
-        <EventCardOverlay
-          card={overlayCard}
-          drawerName={overlayDrawerName}
-          isMe={isMyTurn}
-          onDismiss={() => {
-            setOverlayCard(null);
-            sendAckIfNeeded(isAckMode);
-          }}
-        />
-      )}
-    </div>
+    </>
   );
 }

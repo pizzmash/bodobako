@@ -17,31 +17,31 @@ export function DeclarePanel({ myRoll, onDeclare }: DeclarePanelProps) {
 
   return (
     <div
-      className="backdrop-blur-xl rounded-3xl px-6 py-5 shadow-2xl
+      className="ciao-declare backdrop-blur-xl rounded-3xl px-6 py-5 shadow-2xl
                  border border-white/10 max-w-[360px] w-full"
       style={{ background: `${CC.surfaceLow}cc` }}
     >
-      {/* 自分だけに見える出目 */}
-      <div className="flex items-center gap-2 text-sm mb-3" style={{ color: CC.onSurfaceVariant }}>
-        あなたの出目:
-        <DiceFace value={myRoll} size="sm" />
+      <div className="ciao-private-roll">
+        <div className="ciao-roll-info flex items-center gap-2 text-sm mb-3" style={{ color: CC.onSurfaceVariant }}>
+          あなたの出目:
+          <DiceFace value={myRoll} size="sm" />
+        </div>
+        {myRoll === "x" && (
+          <div
+            className="ciao-warning rounded-lg px-3 py-2 mb-3 text-sm font-medium"
+            style={{ background: `${CC.errorContainer}1a`, color: CC.error }}
+          >
+            ×は必ずウソになります
+          </div>
+        )}
       </div>
 
-      {/* × 警告 */}
-      {myRoll === "x" && (
-        <div
-          className="rounded-lg px-3 py-2 mb-3 text-sm font-medium"
-          style={{ background: `${CC.errorContainer}1a`, color: CC.error }}
-        >
-          ⚠ ×が出ました。必ずウソの宣言をしてください。
-        </div>
-      )}
-
       {/* 1〜4 選択 */}
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="ciao-numbers grid grid-cols-2 gap-2.5">
         {([1, 2, 3, 4] as const).map((n) => (
           <button
             key={n}
+            aria-pressed={selected === n}
             onClick={() => setSelected(n)}
             className="text-2xl font-black p-3 rounded-xl transition-all duration-200
                        active:scale-95 border-2"

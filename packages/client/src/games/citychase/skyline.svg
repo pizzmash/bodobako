@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <defs>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#081633"/>
+      <stop offset=".28" stop-color="#164979"/>
+      <stop offset=".51" stop-color="#5083a0"/>
+      <stop offset=".65" stop-color="#ee9282"/>
+      <stop offset=".7" stop-color="#ffb567"/>
+      <stop offset=".83" stop-color="#604459"/>
+      <stop offset="1" stop-color="#051328"/>
+    </linearGradient>
+    <linearGradient id="light" x2="1" y2=".8">
+      <stop stop-color="#edffff" stop-opacity=".98"/>
+      <stop offset="1" stop-color="#bcfaff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="moon">
+      <stop stop-color="#aefff1" stop-opacity=".8"/><stop offset="1" stop-color="#7bdcfe" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#07152a" stop-opacity="0"/><stop offset="1" stop-color="#071427"/>
+    </linearGradient>
+    <pattern id="stars" width="170" height="110" patternUnits="userSpaceOnUse">
+      <path stroke="#f7ffff" stroke-linecap="round" d="M24 12h.1m87 37h.4M76 86h1m24 20h.1m60-4h.4"/>
+      <circle cx="124" cy="27" r="1.2" fill="#7fdaff"/>
+    </pattern>
+    <pattern id="office" width="27" height="39" patternUnits="userSpaceOnUse">
+      <path stroke="#4c788a" stroke-width="3" stroke-dasharray="5 4" d="M0 3h27M0 13h27M0 23h27M0 33h27"/>
+      <path stroke="#a2eaff" stroke-width="3" d="M0 13h5M9 23h5M18 33h5"/>
+      <path stroke="#ffce77" stroke-width="3" d="M9 3h5M18 3h5M0 23h5"/>
+    </pattern>
+    <pattern id="tower" width="20" height="52" patternUnits="userSpaceOnUse">
+      <rect width="20" height="52" fill="#102744"/>
+      <path stroke="#284860" stroke-width="4" stroke-dasharray="6 4" d="M0 6h20M0 18h20M0 30h20M0 42h20"/>
+      <path stroke="#4289af" stroke-width="4" d="M0 18h6M10 30h6"/>
+      <path stroke="#68ceff" stroke-width="4" d="M0 6h6M10 6h6"/>
+    </pattern>
+    <path id="distant" d="M0 540V285h32v109h10v-73h20v54h12v-31h18v42h7v-61h25v5h6v30h21v21h12v-75h2v-11h14v13h9v62h5v-38h13v34h8v-22h14v-36h18v44h15v20h20v-17h17v10h9v-3h21v-40h25v32h19v32h5v-20h12v16h8v-9h38v13h9v-20h82v178Z"/>
+  </defs>
+  <path fill="url(#night)" d="M0 0h800v600H0Z"/>
+  <path fill="url(#stars)" d="M0 0h800v285H0Z"/>
+  <circle cx="537" cy="169" r="198" fill="url(#moon)"/>
+  <circle cx="537" cy="169" r="69" fill="#dbfff7"/>
+  <g fill="#c7f6fc" opacity=".42">
+    <path d="m338 165 171 2-104 4H296l148-19Zm288-32 174-12v9l-144 8-84-2Z"/>
+    <path d="m490 193 206-6-15 6 119-4v7l-265 3 61-5Zm-172 99 300-16-72 11 150-2-84 7Z"/>
+    <path d="M0 182h128l-54 4 183 3-257 6Zm0 70h138l152 8-290 2Z"/>
+  </g>
+  <path stroke="#b3e6f7" stroke-width="1.5" d="m54 145 125-34m-41 19 49-14m399-73 29-11" opacity=".45"/>
+  <use href="#distant" fill="#53557a" opacity=".8"/>
+  <use href="#distant" fill="#48618a" transform="translate(800 -12) scale(-1 1)"/>
+  <use href="#distant" fill="url(#office)" opacity=".7" transform="translate(800 -12) scale(-1 1)"/>
+  <use href="#distant" fill="#283e68" transform="translate(353 32)"/>
+  <use href="#distant" fill="#29375f" transform="translate(-43 34)"/>
+  <use href="#distant" fill="url(#office)" opacity=".7" transform="translate(-43 34)"/>
+  <!-- 展望塔 -->
+  <g transform="translate(613 168)">
+    <path d="M-42 279Q-4 202 0 71q2 130 45 208M0 71V0" stroke="#272546" stroke-width="9"/>
+    <path d="m-19 212 46 14-43 10 48 9-56 15 66 10M-15 205l29-15-20-15 17-11" stroke="#e87354" stroke-width="4"/>
+    <path d="M-19 150h39l-4 18h-32Z" fill="#13233d" stroke="#fd975c" stroke-width="3"/>
+    <path d="M-10 75H9l-2 22H-7Z" fill="#192744" stroke="#ff9459" stroke-width="2"/>
+    <path d="M0 0v74m0 24v48" stroke="#ffb676" stroke-width="5" stroke-dasharray="6 8"/>
+    <circle r="5" fill="#ff5637"/><circle r="2" fill="#ffdec0"/>
+  </g>
+  <g fill="#091b36">
+    <path d="M0 580V199h50v15h14v127h10v-27h55v105h36v-51h61v101h94v-37h73v63h68v-77h33v43h73v-25h41v24h27V338h53v-65h73v-52h39v380H0Z"/>
+    <path fill="url(#tower)" d="M0 199h39v327H0Zm83 127h46v202H83Zm83 59h47v110h-47Zm486-46h38v155h-38Zm52-62h57v220h-57Zm80-55h16v276h-16Z"/>
+    <path fill="url(#office)" d="M300 447h64v81h-64Zm244 23h57v77h-57Zm-61-97h26v122h-26Z"/>
+    <path d="M705 273v-14h25v-76h4v76h12v14M81 314v-8h30v8Z"/>
+  </g>
+  <g stroke="#f98b6d">
+    <path stroke-width="3" d="M61 232v87m152 56v47m474-70v99m63-134v63"/>
+    <path stroke-width="7" stroke-linecap="round" d="M731 183h.1M52 200h.1M101 305h.1"/>
+  </g>
+  <!-- 追跡ヘリとサーチライト -->
+  <path d="m352 228 267 114-123 150Z" fill="url(#light)"/>
+  <g transform="translate(278 183) rotate(9)" stroke="#06142b" stroke-linejoin="round">
+    <path d="M-147-33 139-24M-140-27l124-3m18 3 114-6" stroke-width="3"/>
+    <path d="M-5-28V2M-7 14l-8 30m55-24 1 23m-80 0h101l11-6" stroke-width="5"/>
+    <path d="m-137 8-17-35 12 1 18 24 70-5 17-9 52-1q23 2 31 11 34 9 41 26c-3 13-24 15-46 15L0 34q-21 1-45-22l-83-2-7 10-11-1Z" fill="#071630" stroke-width="3"/>
+    <path d="M50-2q20 6 29 18l-21 1Zm-27 0 21 1 7 18-28-2ZM-4-3h19v17H-4Z" fill="#74c6db"/>
+    <path d="M51 1q10 2 22 10L57 9M24-2l16 1 8 9-24-3" stroke="none" fill="#dbf6f3"/>
+    <path stroke="#327da5" stroke-width="5" d="M-36 16q13 10 33 10h39"/>
+    <path stroke="#a7e8ff" stroke-width="2" d="M-35-12H9M-112 3h33"/>
+    <circle cx="-142" cy="-9" r="21" stroke-width="1.5"/>
+    <path d="m-130-23-25 29m-1-27 27 27" stroke-width="3.5"/>
+    <circle cx="-147" cy="-26" r="4" fill="#ff694c"/>
+    <circle cx="72" cy="29" r="8" fill="#dbffff" stroke-width="3"/>
+  </g>
+  <path d="M0 430h800v170H0Z" fill="url(#shade)"/>
+  <path d="M0 538h114v-37h65v43h81v-33h53v66h317v-26h50v-49h14v-16h70v-52h36v166H0Z" fill="#071427"/>
+</svg>

@@ -1,14 +1,15 @@
 import type { CiaoCiaoStateView } from "@bodobako/shared";
-import { getGameDefinition } from "@bodobako/shared";
 import { useCallback, useMemo, useState } from "react";
 import { useParticipantProfiles } from "../../components/AppHeader/hooks/useParticipantProfiles";
-import { GameResultCard } from "../../components/GameResultCard";
+import { GameResultOverlay } from "../../components/GameResultOverlay";
 import { useAuth } from "../../context/AuthContext";
 import { useRoom } from "../../context/RoomContext";
-import { useIsMobile } from "../../hooks/useIsMobile";
+import { useCompactGame } from "../../hooks/useCompactGame";
 import { useResolvedPlayerColors } from "../../hooks/useResolvedPlayerColors";
-import { Z } from "../../styles/tokens";
+import "./styles.css";
 import { Bridge } from "./Bridge";
+import { BridgeStandings } from "./BridgeStandings";
+import jungleImage from "./jungle.png";
 import { ChallengePanel } from "./ChallengePanel";
 import { DeclarePanel } from "./DeclarePanel";
 import { DiceArea } from "./DiceArea";
@@ -22,14 +23,9 @@ export function CiaoCiaoBoard() {
     sendMove,
     room,
     gameResult,
-    startGame,
-    leaveRoom,
-    resultPlayers,
-    rematchRequests,
-    requestRematch,
   } = useRoom();
   const { firebaseUser } = useAuth();
-  const isMobile = useIsMobile();
+  const compact = useCompactGame(1000);
   const [profilesByUid] = useParticipantProfiles(room?.players ?? null);
   const [bridgeAnimating, setBridgeAnimating] = useState(false);
 
@@ -73,13 +69,13 @@ export function CiaoCiaoBoard() {
 
   // 手番プレイヤーのID
   const currentPid = state ? state.playerIds[state.currentPlayerIndex] : null;
-  const isMyTurn = currentPid === playerId;
+  const isMyTurn = currentPid === playerId && !state?.finished && !gameResult;
 
   // チャレンジ中のプレイヤーID
   const challengerPid = state?.currentChallengerIndex !== null && state?.currentChallengerIndex !== undefined
     ? state.playerIds[state.currentChallengerIndex]
     : null;
-  const isMyChallenge = challengerPid === playerId;
+  const isMyChallenge = challengerPid === playerId && !state?.finished && !gameResult;
 
   // 宣言中のハイライト：手番プレイヤーの位置 + 宣言値
   const highlightedTile = useMemo(() => {
@@ -91,39 +87,6 @@ export function CiaoCiaoBoard() {
 
   if (gameState !== null && gameState.gameId !== "ciao-ciao") return null;
   if (!state || !playerId || !room) return null;
-
-  // ---- ゲーム結果オーバーレイ (アニメーション終了待ち) ----
-  let resultOverlay = null;
-  if (gameResult && !bridgeAnimating) {
-    const winnerId = gameResult.ranking?.[0] ?? null;
-    const myResult = winnerId === playerId ? "win" : "lose";
-    const winnerName = (resultPlayers ?? room.players).find((p) => p.id === winnerId)?.name;
-    resultOverlay = (
-      <div
-        className="fixed inset-0 flex items-center justify-center p-4 backdrop-blur-sm"
-        style={{
-          zIndex: Z.overlay,
-          background: "rgba(15,23,42,0.34)",
-          paddingRight: "calc(16px + var(--sidebar-right-offset, 0px))",
-        }}
-      >
-        <div style={{ maxWidth: 420, width: "100%" }}>
-          <GameResultCard
-            result={myResult}
-            winnerName={winnerName}
-            isHost={room.hostId === playerId}
-            onRematch={startGame}
-            onLeave={leaveRoom}
-            playerId={playerId}
-            rematchRequests={rematchRequests}
-            resultPlayers={resultPlayers ?? room.players}
-            minPlayers={getGameDefinition(room.gameId)?.minPlayers ?? 2}
-            onRematchRequest={requestRematch}
-          />
-        </div>
-      </div>
-    );
-  }
 
   // ---- アクションエリア ----
   let actionArea = null;
@@ -146,7 +109,7 @@ export function CiaoCiaoBoard() {
         onCallLiar={() => sendMove({ type: "challenge", action: "call-liar" })}
       />
     );
-  } else if (state.phase !== "revealing") {
+  } else if (state.phase !== "revealing" && !state.finished && !gameResult) {
     // 待機メッセージ
     const targetPid = state.phase === "challenging" && challengerPid
       ? challengerPid
@@ -157,15 +120,22 @@ export function CiaoCiaoBoard() {
       challenging: "判断しています",
     };
     actionArea = (
-      <div className="text-center text-sm" style={{ fontFamily: FONT_BODY }}>
+      <div className="ciao-waiting text-center text-sm" style={{ fontFamily: FONT_BODY }} role="status">
+        {compact && state.phase === "challenging" && (
+          <p className="flex justify-center font-bold">
+            <span className="truncate">{getName(currentPid!)}</span>
+            <span className="shrink-0">の宣言「{state.declaredValue}」</span>
+          </p>
+        )}
         <p
-          className="font-semibold"
-          style={{
+          className="flex justify-center font-semibold"
+          style={compact ? undefined : {
             color: "#fff",
             textShadow: "0 1px 4px rgba(0,0,0,0.7), 0 0 8px rgba(0,0,0,0.5)",
           }}
         >
-          {targetPid ? getName(targetPid) : ""} のターン
+          <span className="truncate">{targetPid ? getName(targetPid) : ""}</span>
+          <span className="shrink-0">のターン</span>
         </p>
         <p className="room-loading-dots" style={{ color: CC.outline }}>
           {phaseLabels[state.phase] ?? ""}
@@ -176,7 +146,7 @@ export function CiaoCiaoBoard() {
 
   // ---- Reveal オーバーレイ ----
   let revealOverlay = null;
-  if (state.phase === "revealing" && state.challengeResult && !state.finished) {
+  if (state.phase === "revealing" && state.challengeResult && !state.finished && !gameResult) {
     revealOverlay = (
       <RevealOverlay
         result={state.challengeResult}
@@ -185,6 +155,53 @@ export function CiaoCiaoBoard() {
         isMyTurn={isMyTurn}
         onAck={() => sendMove({ type: "ack-reveal" })}
       />
+    );
+  }
+
+  const bridge = (
+    <Bridge
+      compact={compact}
+      state={state}
+      highlightedTile={highlightedTile}
+      getName={getName}
+      getPhotoURL={getPhotoURL}
+      getMeepleColor={getMeepleColor}
+      onAnimatingChange={setBridgeAnimating}
+    />
+  );
+
+  const jungle = (
+    <div className="ciao-jungle absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+      <img
+        src={jungleImage}
+        alt=""
+        className="w-full h-full object-cover"
+      />
+    </div>
+  );
+
+  if (compact) {
+    const showResult = !!gameResult && !bridgeAnimating;
+    const standings = (
+      <BridgeStandings
+        state={state}
+        playerId={playerId}
+        getName={getName}
+        getMeepleColor={getMeepleColor}
+        final={showResult}
+      />
+    );
+    return (
+      <main className="ciao-compact" style={{ fontFamily: FONT_BODY }}>
+        {jungle}
+        <div className="ciao-table" inert={showResult}>
+          {!showResult && standings}
+          {bridge}
+          {!showResult && <div className="ciao-actions">{actionArea}</div>}
+        </div>
+        {revealOverlay}
+        {showResult && <GameResultOverlay>{state.finished && standings}</GameResultOverlay>}
+      </main>
     );
   }
 
@@ -202,17 +219,7 @@ export function CiaoCiaoBoard() {
         fontFamily: FONT_BODY,
       }}
     >
-      {/* ジャングル背景画像 */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-        <img
-          src="https://lh3.googleusercontent.com/aida-public/AB6AXuALmDZroTZCQjwBUDUMkx7Rp5rXSZ8RrYltS_UOo5m-G38QER7ncx74_n0QPa18MPjyMCWh5qTiw1qOXA9SZMZY9STrQQia5pPGro4w0hjbhi5PxrpLqLONiJfVtC8-t-qmGVxACfyugTIjCXLjLTNVywSU3JkTDhzvKf04yy1qwZ-nQxPKXt7vCrWsy2Ls-W_pZLo6gSztsf2wLXAXBUubOwZTP7QRHNxEnqpRsPc9UyDURlzIaIP5yKfuOQwbXXxD0S1voxgjpIYK"
-          alt=""
-          className="w-full h-full object-cover"
-          style={{ filter: "blur(12px) brightness(1.35) saturate(0.7)", transform: "scale(1.05)" }}
-        />
-        {/* 白いオーバーレイで全体を明るく */}
-        <div className="absolute inset-0" style={{ background: "rgba(255,255,255,0.45)" }} />
-      </div>
+      {jungle}
 
       {/* メインコンテンツ */}
       <div className="relative h-full">
@@ -222,18 +229,13 @@ export function CiaoCiaoBoard() {
           style={{ perspective: "1000px" }}
         >
           <div style={{ transform: "rotateX(20deg) rotateY(-5deg)" }}>
-            <Bridge state={state} highlightedTile={highlightedTile} getName={getName} getPhotoURL={getPhotoURL} getMeepleColor={getMeepleColor} onAnimatingChange={setBridgeAnimating} />
+            {bridge}
           </div>
         </div>
 
-
-
         {/* アクションエリア: 画面下部に配置（コンテンツに応じた高さ） */}
         <div
-          className="absolute inset-x-0 bottom-0 flex justify-center px-4"
-          style={{
-            paddingBottom: isMobile ? 8 : 16,
-          }}
+          className="absolute inset-x-0 bottom-0 flex justify-center px-4 pb-4"
         >
           {actionArea}
         </div>
@@ -243,7 +245,7 @@ export function CiaoCiaoBoard() {
       {revealOverlay}
 
       {/* ゲーム結果 */}
-      {resultOverlay}
+      {gameResult && !bridgeAnimating && <GameResultOverlay />}
     </div>
   );
 }

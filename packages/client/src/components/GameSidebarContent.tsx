@@ -3,8 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useRoom } from "../context/RoomContext";
 import type { GameLogItem } from "../hooks/useGameLog";
-import { useIsMobile } from "../hooks/useIsMobile";
-import { APP_HEADER_HEIGHT, GAME_SIDEBAR_WIDTH } from "../lib/constants";
+import { APP_HEADER_HEIGHT } from "../lib/constants";
 import { API_BASE } from "../lib/socket";
 import { Z } from "../styles/tokens";
 import type { FriendRelation } from "./AppHeader/hooks/useFriendRelations";
@@ -34,7 +33,6 @@ export function GameSidebarContent({
 }: GameSidebarContentProps) {
   const { room, playerId, resultPlayers } = useRoom();
   const { firebaseUser, idToken, cardStyle: myCardStyle, profilePhotoURL } = useAuth();
-  const isMobile = useIsMobile();
 
   const [activePopoverPlayerId, setActivePopoverPlayerId] = useState<string | null>(null);
   const [popoverAnchorTop, setPopoverAnchorTop] = useState(0);
@@ -70,8 +68,15 @@ export function GameSidebarContent({
         setRequestError(null);
       }
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActivePopoverPlayerId(null);
+    };
     document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [activePopoverPlayerId]);
 
   const refreshParticipantStatus = async (targetUid: string) => {
@@ -182,7 +187,6 @@ export function GameSidebarContent({
 
   if (!room) return null;
 
-  const popoverRight = isMobile ? 8 : GAME_SIDEBAR_WIDTH + 8;
   const popoverTop = Math.max(APP_HEADER_HEIGHT + 8, popoverAnchorTop);
 
   return (
@@ -241,7 +245,7 @@ export function GameSidebarContent({
       </div>
 
       {/* ゲームログ */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-h-32 flex-1 overflow-y-auto">
         <LogPanel
           logs={logEntries}
           players={room.players}
@@ -256,9 +260,11 @@ export function GameSidebarContent({
           ref={popoverRef}
           className="fixed rounded-2xl border border-indigo-300/[35%] bg-[rgba(255,255,255,0.98)] p-3 shadow-[0_14px_32px_rgba(79,70,229,0.2)] backdrop-blur-[10px]"
           style={{
-            right: popoverRight,
-            top: popoverTop,
-            width: isMobile ? "calc(100vw - 16px)" : 260,
+            right: "calc(var(--sidebar-right-offset, 0px) + 8px)",
+            top: `min(${popoverTop}px, calc(100dvh - 200px))`,
+            maxHeight: "calc(100dvh - 140px)",
+            overflowY: "auto",
+            width: "min(320px, calc(100vw - var(--sidebar-right-offset, 0px) - 16px))",
             zIndex: Z.gameModal,
           }}
           role="dialog"
@@ -276,7 +282,7 @@ export function GameSidebarContent({
             />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <div className="truncate text-[0.9rem] font-bold text-indigo-900">
+                <div className="break-all text-[0.9rem] font-bold text-indigo-900">
                   {activeProfile?.displayName ?? activePlayer.name}
                 </div>
                 {activeRelation === "friend" && (

@@ -1,0 +1,718 @@
+/* 工房のマットと作業台 */
+.nya-shop {
+  --nya-ink: #352d2c;
+  --nya-gold: #ffcb63;
+  --nya-stock: #fff3cf;
+  --nya-rule: #f8db923f;
+  --nya-case: #4c352b;
+  --nya-wood: repeating-linear-gradient(2deg,transparent 0 5px,#fff1ba12 6px 7px,transparent 8px 11px,#7b402821 11px 12px),
+    linear-gradient(104deg,#bf7840,#efb965 8%,#da8c50 26%,#f2bd6a 65%,#c68040 91%,#f7bd64);
+  container: nya / size;
+  height: var(--game-height);
+  width: 100%;
+  overflow: auto;
+  background-color: #174c48;
+  background-image: radial-gradient(ellipse at 50% 45%,transparent 25%,#071e26a8 98%),
+    linear-gradient(#9be3c411 1px,transparent 1px),linear-gradient(90deg,#9be3c411 1px,transparent 1px);
+  background-size: cover,25px 25px,25px 25px;
+  color: var(--nya-stock);
+  font-weight: 700;
+  font-family: "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif;
+  box-shadow: inset 0 6px #b47541, inset 0 9px #472e26, inset 0 -6px #ba7a43, inset 0 -9px #472e26;
+}
+.nya-shop button { touch-action: manipulation; }
+.nya-shop button:focus-visible { outline: 3px solid #ffca4b; outline-offset: 2px; }
+.nya-intro, .nya-play, .nya-results {
+  --gap: clamp(9px,2cqh,20px);
+  display: grid;
+  align-content: center;
+  gap: var(--gap);
+  min-height: 100%;
+  max-width: 960px;
+  margin: auto;
+  padding: clamp(18px,3cqh,36px) clamp(9px,3cqw,25px);
+  grid-template-columns: minmax(0,1fr);
+  overflow-wrap: anywhere;
+}
+.nya-play { grid-template-areas: "head" "crew" "machine" "station"; }
+.nya-intro, .nya-results { max-width: 500px; }
+.nya-intro > header, .nya-head, .nya-sign, .nya-duty, .nya-secret, .nya-help,
+.nya-primary, .nya-crew li, .nya-crew li span, .nya-report > div, .nya-report strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nya-sign {
+  flex: none;
+  font-size: clamp(21px,6cqw,29px);
+  line-height: 1.1;
+  font-weight: 1000;
+  color: var(--nya-gold);
+  text-shadow: 0 .08em #712e19,0 .14em #231f1a;
+  letter-spacing: -.05em;
+  transform: rotate(-3deg);
+}
+.nya-sign svg { fill: var(--nya-gold); }
+.nya-head { grid-area: head; justify-content: space-between; min-width: 0; }
+.nya-head .nya-sign { display: none; }
+/* PCのサイドバーにも、スマホの別タブにも同じゲーム固有の印がある。 */
+[data-game-board="nyamens"]:has(.nya-secret[data-concealed="true"]) ~ * .nya-role-mark { display: none; }
+.nya-help, .nya-secret {
+  flex: none;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 13px;
+}
+.nya-help span { display: none; }
+.nya-secret {
+  font-size: clamp(12px,3.35cqw,14px);
+  color: #ffebbc;
+  gap: 4px;
+  margin-left: auto;
+}
+.nya-duty { min-width: 0; white-space: nowrap; line-height: 1.3; color: var(--nya-gold); font-size: clamp(12px,3.55cqw,17px); }
+.nya-duty svg { flex: none; }
+.nya-duty b { color: var(--nya-stock); font-weight: 900; }
+.nya-primary {
+  flex-shrink: 0;
+  justify-content: center;
+  min-height: 46px;
+  padding: 5px clamp(12px,3cqw,32px);
+  border: 2px solid #402c27;
+  border-radius: 11px;
+  color: var(--nya-ink);
+  background: linear-gradient(#ffe18a,#ffb645);
+  box-shadow: inset 0 3px #fff4af, inset 0 -3px #ed953c, 0 3px #8c4d33, 0 5px #30231f;
+  font-size: clamp(14px,3.6cqw,17px);
+  font-weight: 900;
+}
+.nya-primary svg { flex: none; }
+.nya-primary:disabled {
+  color: #455451;
+  border-color: #344e49;
+  background: #adc2af;
+  box-shadow: inset 0 2px #d4e0c4, 0 3px #385047;
+}
+.nya-primary:enabled:active { transform: translateY(3px); box-shadow: inset 0 3px #ffa344, 0 2px #4a382c; }
+.nya-crew {
+  grid-area: crew;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  column-gap: 16px;
+  row-gap: 4px;
+}
+.nya-crew li {
+  min-height: clamp(28px,5cqh,42px);
+  font-size: clamp(12px,3.3cqw,15px);
+  min-width: 0;
+}
+.nya-crew li svg { flex: none; }
+.nya-crew li b { flex: 1; min-width: 0; }
+.nya-crew li span:not(.sr-only) { flex: none; font-size: .96em; font-weight: 600; color: #d8ece2; }
+.nya-crew strong, .nya-crew [data-ready="true"] { color: var(--nya-gold); }
+.nya-crew strong { font-size: .92em; flex: none; }
+.nya-crew li:only-child { grid-column: 1/-1; }
+.nya-crew li:only-child b { flex: 0 1 auto; }
+.nya-tally i {
+  height: 15px;
+  width: 11px;
+  border: 1px solid #fff0be;
+  background: #267d83;
+  border-radius: 2px;
+  transform: rotate(8deg);
+  margin-left: 4px;
+  box-shadow: -3px 0 #78493a, -4px -1px #fff0be;
+}
+
+/* 秘密の役職と点呼 */
+.nya-intro > header { justify-content: space-between; }
+.nya-pass {
+  --ribbon: #137269;
+  padding: clamp(14px,3.6cqh,35px) clamp(16px,4cqw,30px);
+  position: relative;
+  color: var(--nya-ink);
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 30%,#fff7d5 0 32%,transparent 32.5%),
+    repeating-conic-gradient(from 8deg at 50% 33%,#ffe5a2 0deg 9deg,#ffeebc 9deg 18deg);
+  border-radius: 21px;
+  border: 3px solid #392c2a;
+  box-shadow: inset 0 0 0 4px #fff5d0, inset 0 0 0 6px #ce924c, 0 4px #9b6133, 0 7px #2b2523, 0 13px 22px #071d235e;
+}
+.nya-pass[data-spy="true"] {
+  --ribbon: #a03243;
+  background: radial-gradient(ellipse at 50% 30%,#fff7d5 0 32%,transparent 32.5%),
+    repeating-conic-gradient(from 8deg at 50% 33%,#f4ccae 0deg 9deg,#ffe2bf 9deg 18deg);
+}
+.nya-pass .nya-cat { width: min(62%,31cqh); margin: auto; }
+.nya-pass h3 {
+  font-size: clamp(19px,6cqw,32px);
+  line-height: 1.55;
+  font-weight: 1000;
+  border-block: 2px solid #3f2826;
+  background: var(--ribbon);
+  color: #fff5d5;
+  letter-spacing: .1em;
+  text-shadow: 0 2px #192a31;
+  margin-top: -4px;
+  transform: rotate(-2deg);
+  box-shadow: 0 4px #71462938;
+}
+.nya-pass p { margin-top: 16px; text-align: center; font-size: clamp(13px,3.7cqw,16px); }
+.nya-pass b { display: block; font-size: 14px; color: var(--ribbon); margin-top: 6px; }
+.nya-checkin { display: flex; flex-direction: column; gap: var(--gap); padding: 9px 0; }
+.nya-checkin h3 { font-size: clamp(15px,4.2cqw,20px); font-weight: 900; }
+.nya-checkin .nya-crew { border-block: 1px solid var(--nya-rule); padding-block: 5px; }
+.nya-checkin .nya-primary { margin-top: auto; }
+.nya-outcome { text-align: center; min-width: 0; }
+.nya-outcome .nya-cat { margin: auto; width: min(23cqh,185px); }
+.nya-outcome h3 { font-size: clamp(21px,4.8cqw,26px); font-weight: 1000; color: var(--nya-gold); }
+.nya-report { align-self: center; }
+.nya-report h3 { margin-bottom: 10px; font-size: 16px; color: var(--nya-gold); }
+.nya-report > div { gap: 4px; border-top: 1px solid var(--nya-rule); padding: 9px 0; font-size: 14px; }
+.nya-report b, .nya-report span { flex: 1; min-width: 0; }
+.nya-report strong { margin-left: auto; font-size: 12px; white-space: nowrap; color: #95f3cc; }
+.nya-report strong[data-spy="true"] { color: #ffb6ae; }
+
+/* 修理台のソケット */
+.nya-machine {
+  --nya-plate: clamp(55px,min(21cqw,16cqh),143px);
+  grid-area: machine;
+  position: relative;
+  border-radius: 18px;
+  border: 3px solid var(--nya-case);
+  padding: clamp(12px,2cqw,22px) clamp(8px,2.3cqw,20px) 0;
+  background: var(--nya-wood);
+  box-shadow: inset 0 2px #ffde87, inset 0 -4px #bd743f, 0 4px #80442a, 0 7px #362822, 0 12px 12px #10171547;
+  align-self: center;
+}
+.nya-machine::before, .nya-machine::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: linear-gradient(45deg,#f5d694 40%,#684834 40% 60%,#cc9a58 60%);
+  border: 1px solid #644627;
+  box-shadow: 0 1px #ffd684;
+}
+.nya-machine::after { left: auto; right: 8px; transform: rotate(-80deg); }
+.nya-bays {
+  display: grid;
+  gap: clamp(4px,1.16cqw,12px);
+  grid-template-columns: minmax(0,1fr) minmax(0,1.08fr) minmax(0,1fr) minmax(0,.85fr);
+}
+.nya-bay {
+  --lane: #77e8c4;
+  --slot: #1c554e;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  background: linear-gradient(#3a4240,#212f30);
+  border: 2px solid #493129;
+  border-radius: 10px;
+  padding: 0 0 4px;
+  box-shadow: inset 0 0 0 2px #ffffff24, 0 2px #ffde8b;
+  font-size: clamp(11px,2.96cqw,16px);
+  line-height: 1.25;
+  font-weight: 900;
+  color: var(--nya-stock);
+}
+.nya-bay[data-lane="recycle"] { --lane: #ddd5bc; --slot: #4d4940; }
+.nya-bay[data-lane="down"] { --lane: #ffbc5f; --slot: #69432a; }
+.nya-bay[data-lane="supply"] { --lane: #a8d6ec; --slot: #223846; }
+.nya-bay-label, .nya-bay-note, .nya-meter, .nya-meter > span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  white-space: nowrap;
+}
+.nya-bay-label {
+  gap: 3px;
+  border-radius: 7px 7px 0 0;
+  min-height: 2em;
+  background-color: var(--lane);
+  color: #28292c;
+  box-shadow: inset 0 2px #ffffff73, inset 0 -2px #422a2336;
+}
+.nya-bay-note { min-height: 1.6em; color: var(--lane); font-size: .94em; }
+.nya-slot {
+  position: relative;
+  display: flex;
+  place-content: center;
+  align-items: center;
+  height: var(--nya-plate);
+  background: var(--slot);
+  background-image: repeating-linear-gradient(-42deg,#0014181a 0 6px, transparent 6px 12px);
+  margin: 0 5%;
+  border-radius: 7px;
+  box-shadow: inset 0 2px 5px #0c1618ad, 0 1px #ffffff38;
+}
+.nya-slot > svg {
+  height: 51%;
+  width: 62%;
+  stroke-width: 2.75;
+  color: var(--lane);
+  opacity: .65;
+}
+.nya-slot small {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px 4px;
+  border-radius: 5px 0;
+  background: #17232de0;
+  font-size: clamp(10px,2.6cqw,13px);
+  color: #fff7d8;
+}
+.nya-bay:enabled {
+  border-color: #fffcd7;
+  box-shadow: 0 0 0 2px #137e66, 0 0 13px #ffff91, 0 4px #473224;
+  transform: translateY(-3px);
+}
+.nya-bay:enabled .nya-bay-note, .nya-bay[aria-pressed="true"] .nya-bay-label { background: #ffdd63; color: var(--nya-ink); }
+.nya-bay[aria-pressed="true"] .nya-slot { background: #8d713d; }
+.nya-meter {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  min-height: 44px;
+  font-size: clamp(12px,3cqw,15px);
+  color: #452918;
+  font-weight: 900;
+  padding-inline: 5px;
+}
+.nya-gauge {
+  flex: 1;
+  display: block;
+  overflow: hidden;
+  position: relative;
+  height: 11px;
+  border-radius: 3px;
+  background: linear-gradient(#443833,#65584a);
+  border: 2px solid #49342b;
+  box-shadow: 0 1px #fce39e;
+}
+.nya-gauge i { position: absolute; left: 0; height: 100%; background: #72efba; }
+.nya-gauge::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg,transparent 0 8px,#231d23b5 8px 10px); }
+.nya-meter .nya-queue, .nya-meter .nya-failed {
+  text-align: center;
+  min-width: 0;
+  flex: 1;
+  white-space: normal;
+  line-height: 1.25;
+  font-size: clamp(11px,2.8cqw,14px);
+  color: var(--nya-stock);
+  background: #5a3523;
+  padding: 5px;
+  border-radius: 5px;
+}
+.nya-back, .nya-part {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: .74;
+  border-radius: clamp(6px,.14em,10px);
+  color: var(--nya-ink);
+  border: 2px solid #322923;
+  box-shadow: 0 2px #9b6c45, 0 4px #332823, inset 0 0 0 3px #fff6ce;
+}
+.nya-back {
+  background: radial-gradient(circle,#c8b798 0 1px,transparent 1.5px) 0 0 / 11px 11px,#25586c;
+  color: #ffeaac;
+  transform: rotate(5deg);
+  box-shadow: 0 2px #d9c59c, 0 3px #201f1c,0 5px #b1a78f,0 7px #201f1c,inset 0 0 0 3px #ffeabc;
+}
+.nya-back svg { width: 74%; height: auto; background: #25586c; padding: 4%; border-radius: 50%; fill: currentColor; }
+.nya-part {
+  --metal: #89cff1;
+  background-color: var(--metal);
+  background-image: linear-gradient(122deg,#fff7 15%,transparent 16% 19%, #fff5 20% 26%,transparent 27% 82%,#77452314 82%),
+    linear-gradient(#fff6,transparent 35% 54%,#6e413122);
+  font-weight: 1000;
+  flex: none;
+  line-height: 1;
+  user-select: none;
+}
+.nya-part[data-metal="mint"] { --metal: #89ddac; }
+.nya-part[data-metal="copper"] { --metal: #ffab61; }
+.nya-part::before {
+  content: "";
+  position: absolute;
+  inset: 6% 8%;
+  border-bottom: 1px solid #55413778;
+  border-top: 1px solid #55413778;
+}
+.nya-part svg {
+  position: absolute;
+  width: 33%;
+  height: 26%;
+  top: 9%;
+  stroke-width: 2.5;
+  color: #302c2eb0;
+}
+.nya-part b { margin-top: 21%; font-weight: 1000; letter-spacing: -.04em; text-shadow: 0 .04em #fff1bf; }
+.nya-slot :is(.nya-part,.nya-back) {
+  height: 82%;
+  max-width: 87%;
+  font-size: calc(var(--nya-plate) * .285);
+}
+.nya-slot .nya-part { animation: nya-place .26s ease-out; }
+@keyframes nya-place { from { transform: translateY(12px) rotate(-7deg); } }
+
+/* 手元の操作とカード */
+.nya-station {
+  --card: clamp(44px,min(16cqw,12.6cqh),102px);
+  --space: clamp(4px,1.8cqw,19px);
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  grid-area: station;
+  gap: var(--gap);
+  text-align: center;
+  min-width: 0;
+  padding-top: 8px;
+}
+.nya-station > .nya-cat { display: none; }
+.nya-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  width: 100%;
+  min-width: 0;
+  gap: var(--space);
+  padding: 12px 0 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #98c9b1 #153b3a;
+}
+.nya-card-row > .nya-part, .nya-card-button {
+  --size: clamp(44px,calc((100% + var(--space)) / var(--nya-count) - var(--space)),var(--card));
+  width: var(--size);
+  font-size: clamp(23px,calc(var(--card) * .5),52px);
+  flex: none;
+}
+.nya-station > .nya-card-row .nya-part { container-type: inline-size; }
+.nya-station > .nya-card-row .nya-part b { font-size: min(1em,60cqw); }
+.nya-card-button { position: relative; display: block; }
+.nya-card-button .nya-part { width: 100%; transition: transform .14s ease-out; }
+.nya-card-button[aria-pressed="true"] .nya-part {
+  transform: translateY(-6px);
+  border-color: #fff3bc;
+  box-shadow: inset 0 0 0 3px #e79c2c, 0 3px #fff4af, 0 6px #bd8237, 0 8px #443219;
+}
+.nya-card-button > svg {
+  position: absolute;
+  top: -11px;
+  right: 0;
+  width: clamp(20px,4cqw,30px);
+  height: auto;
+  border: 2px solid #3a332c;
+  border-radius: 50%;
+  padding: 1px;
+  color: #28292c;
+  background: var(--nya-gold);
+  stroke-width: 3.5;
+}
+.nya-card-button:disabled .nya-part { filter: grayscale(.9) brightness(.73); }
+.nya-task, .nya-pocket, .nya-controls, .nya-failed { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.nya-task { min-width: 0; max-width: 100%; font-size: clamp(13px,3.6cqw,16px); line-height: 1.55; text-align: left; }
+.nya-task > div { min-width: 0; }
+.nya-task > svg { flex: none; color: var(--nya-gold); }
+.nya-task h3 { font-size: clamp(16px,4.4cqw,24px); color: var(--nya-gold); font-weight: 900; }
+.nya-task p { color: #f1edd2; }
+.nya-pocket { width: 100%; min-width: 0; white-space: nowrap; font-size: 13px; }
+.nya-pocket .nya-card-row { width: auto; gap: 4px; padding-top: 0; }
+.nya-pocket .nya-part { width: clamp(24px,6.7cqw,40px); font-size: clamp(14px,3.8cqw,20px); }
+.nya-pocket .nya-part svg, .nya-pocket .nya-part::before { display: none; }
+.nya-pocket .nya-part b { margin: 0; }
+.nya-controls { width: 100%; font-size: clamp(13px,3.6cqw,16px); min-height: 44px; }
+.nya-controls [data-warning="true"], .nya-choose [role="alert"] { color: #ffceb3; }
+.nya-die, .nya-event-art { width: clamp(52px,min(16cqw,10.5cqh),92px); }
+.nya-die { filter: drop-shadow(0 4px 1px #08232586); transform: rotate(-8deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .nya-die[data-rolled="true"] { animation: nya-throw .56s cubic-bezier(.28,.64,.44,1); }
+}
+@keyframes nya-throw {
+  from { transform: translate(40px,-32px) rotate(245deg); }
+  53% { transform: translate(-4px,4px) rotate(46deg); }
+  75% { transform: translateY(-12px) rotate(-20deg); }
+}
+.nya-notice { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 14px; }
+.nya-notice .nya-part { width: clamp(57px,15cqh,96px); font-size: clamp(26px,7.5cqh,45px); }
+.nya-notice .nya-event-art { flex: none; }
+.nya-notice p b { display: block; margin-bottom: 5px; }
+.nya-meter .nya-failed { background: #8a3c32; }
+.nya-choose { display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; gap: 12px; width: min(100%,620px); min-width: 0; }
+.nya-choose > * { min-width: 0; max-width: 100%; }
+.nya-names { display: grid; width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.nya-names button {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  border: 1px solid #a6c7ad;
+  background: #113a39;
+  border-radius: 8px;
+  gap: 5px;
+  padding: 4px 9px;
+  font-size: clamp(13px,3.6cqw,16px);
+}
+.nya-names button b { margin-right: auto; }
+.nya-names svg, .nya-names small { flex: none; }
+.nya-names button[aria-pressed="true"] { background: #ffe1a0; color: var(--nya-ink); border-color: white; box-shadow: inset 0 0 0 2px #f7913e; }
+.nya-choose > .nya-primary { width: min(100%,320px); }
+.nya-play[data-phase="vote"] { grid-template-areas: "head" "machine" "station"; }
+@media (hover:hover) {
+  .nya-bay:enabled:hover { box-shadow: 0 0 0 3px #ffce5e, 0 0 17px #ffff94; }
+  .nya-card-button:enabled:hover .nya-part { transform: translateY(-6px); }
+  .nya-primary:enabled:hover, .nya-card-button:enabled:hover, .nya-names button:enabled:hover { filter: brightness(1.1); }
+  .nya-meter:hover, .nya-help:hover, .nya-secret:hover { text-decoration: underline; }
+}
+
+.nya-pass p, .nya-task h3 { text-wrap: balance; }
+.nya-bay-label span:last-child { display: none; }
+.nya-crew li strong { display: flex; align-items: center; }
+.nya-play[data-phase="event-shirokuma"][data-duty="true"] { grid-template-areas: "head" "machine" "station"; }
+@container nya (max-width: 550px) {
+  .nya-bay[data-lane="recycle"] .nya-bay-label svg { display: none; }
+  .nya-crew li { gap: 4px; }
+  .nya-crew li:not(:only-child) strong span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .nya-head .nya-duty { gap: 4px; }
+  .nya-task h3 { font-size: clamp(14px,4cqw,20px); }
+  .nya-names button { gap: 3px; padding-inline: 6px; }
+}
+@container nya (max-width: 490px) and (min-height: 715px) {
+  .nya-play { --gap: 10px; }
+  .nya-head { display: grid; grid-template-columns: minmax(0,1fr) auto 44px; }
+  .nya-head .nya-sign { display: flex; grid-column: 1/-1; justify-self: center; font-size: 25px; }
+  .nya-play .nya-crew { border-block: 1px solid var(--nya-rule); }
+  .nya-play[data-phase="repair"] .nya-station > .nya-cat {
+    display: block;
+    position: absolute;
+    width: 63px;
+    top: 4px;
+    left: calc(50% - 127px);
+  }
+  .nya-play[data-phase="repair"] .nya-task { padding-left: 70px; min-height: 54px; }
+  .nya-play[data-phase="repair"] .nya-task > svg { display: none; }
+}
+@container nya (min-width: 630px) and (min-height: 486px) {
+  .nya-head .nya-sign, .nya-help span { display: flex; }
+  .nya-head { gap: 18px; }
+  .nya-duty { margin-left: auto; }
+  .nya-secret { padding-inline: 6px; }
+  .nya-play .nya-crew {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    column-gap: min(3cqw,34px);
+    border-block: 1px solid var(--nya-rule);
+    padding: 4px 0;
+  }
+  .nya-play .nya-crew li { justify-content: center; flex-wrap: nowrap; }
+  .nya-play .nya-crew li b { flex: 0 1 auto; }
+  .nya-play .nya-crew li:not(:only-child) strong span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .nya-intro, .nya-results { max-width: 920px; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: min(5cqw,65px); }
+  .nya-intro > header { grid-column: span 2; margin-bottom: 15px; }
+  .nya-pass { transform: rotate(-2deg); }
+  .nya-pass .nya-cat { width: 86%; }
+  .nya-checkin { justify-content: center; }
+  .nya-checkin .nya-crew { grid-template-columns: minmax(0,1fr); }
+  .nya-checkin .nya-crew li { min-height: clamp(42px,7cqh,65px); }
+  .nya-checkin .nya-crew li + li { border-top: 1px dotted var(--nya-rule); }
+  .nya-checkin .nya-primary { margin-top: 0; min-height: 54px; }
+  .nya-checkin .nya-crew li b { flex: 1; }
+  .nya-machine { border-radius: 23px; }
+  .nya-machine::before, .nya-machine::after { width: 10px; height: 10px; top: 5px; left: 11px; }
+  .nya-machine::after { left: auto; right: 11px; }
+  .nya-bay { padding-bottom: 6px; gap: 7px; }
+  .nya-slot small { font-size: 14px; }
+  .nya-bay-label svg { width: 21px; height: 21px; }
+  .nya-meter { gap: 18px; height: 49px; }
+  .nya-gauge { height: 15px; }
+  .nya-task p { font-size: clamp(15px,2cqw,18px); }
+  .nya-card-row > .nya-part, .nya-card-button { border-radius: 10px; }
+  .nya-part { border-width: 3px; box-shadow: 0 3px #945c3d,0 5px #201c1d,inset 0 0 0 4px #ffefb9; }
+  .nya-pocket .nya-part { border-width: 1.5px; }
+  .nya-station > .nya-cat {
+    display: block;
+    position: absolute;
+    width: min(15cqw,16cqh);
+    max-width: 150px;
+    left: 0;
+    top: -1.5cqh;
+    transform: rotate(-6deg);
+  }
+  .nya-station:has(> .nya-cat) .nya-task { max-width: 65%; }
+  .nya-play:is([data-phase="event-shirokuma"],[data-phase="vote"]) .nya-station > .nya-cat { display: none; }
+  .nya-choose { gap: clamp(10px,2cqh,20px); }
+  .nya-names { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+  .nya-names button { min-height: clamp(46px,7.6cqh,72px); }
+  .nya-primary { min-height: 50px; }
+}
+@container nya (max-width: 842px) or (max-height: 695px) {
+  .nya-station > .nya-cat { display: none; }
+  .nya-station:has(> .nya-cat) .nya-task { max-width: 100%; }
+}
+@container nya (min-width: 445px) and (min-height: 696px) and (max-height: 830px) {
+  .nya-play { padding-block: 14px 20px; --gap: 9px; }
+  .nya-play .nya-crew { padding: 0; }
+  .nya-play .nya-crew li { min-height: 30px; }
+  .nya-machine { --nya-plate: min(19cqw,14cqh); padding-top: 16px; }
+  .nya-bay { gap: 4px; }
+  .nya-station > .nya-cat { top: 0; width: 14cqh; }
+}
+@container nya (max-height: 695px) {
+  .nya-play, .nya-intro, .nya-results { padding-block: 13px 17px; --gap: 8px; }
+  .nya-intro .nya-cat { width: min(30cqh,60%); }
+  .nya-checkin { padding: 0; }
+  .nya-play .nya-crew { padding: 0; }
+  .nya-play .nya-crew li { min-height: 26px; }
+  .nya-station { padding-top: 3px; }
+  .nya-machine { --nya-plate: clamp(52px,min(17cqw,13.2cqh),96px); }
+  .nya-bay { gap: 3px; }
+  .nya-die, .nya-event-art { width: clamp(40px,9cqh,65px); }
+  .nya-task { gap: 8px; line-height: 1.38; }
+  .nya-task h3 { font-size: clamp(14px,3.8cqw,19px); }
+  .nya-controls, .nya-choose { gap: 7px; }
+  .nya-meter .nya-queue { padding: 2px; }
+  .nya-names { gap: 4px; }
+}
+@container nya (max-height: 625px) {
+  .nya-intro, .nya-play, .nya-results { --gap: 5px; padding: 9px 7px 14px; }
+  .nya-intro .nya-cat { width: min(23cqh,53%); }
+  .nya-outcome { display: grid; grid-template-columns: auto auto; align-items: center; }
+  .nya-outcome h3 { font-size: clamp(17px,5cqw,21px); align-self: end; }
+  .nya-outcome p { font-size: 13px; align-self: start; }
+  .nya-outcome .nya-cat { width: 65px; grid-row: 1/3; }
+  .nya-outcome > [role="status"] { grid-column: 1/-1; gap: 6px; padding: 9px; }
+  .nya-report h3 { margin-bottom: 4px; font-size: 14px; }
+  .nya-report > div { padding-block: 5px; font-size: 13px; }
+  .nya-pass { padding: 11px 14px; }
+  .nya-pass p { margin-top: 9px; font-size: 13px; line-height: 1.35; }
+  .nya-pass b { font-size: 12px; }
+  .nya-checkin h3 { font-size: 14px; }
+  .nya-crew { gap: 0 10px; }
+  .nya-crew li, .nya-play .nya-crew li { min-height: 22px; font-size: 12px; }
+  .nya-crew li > svg { width: 15px; }
+  .nya-checkin .nya-crew { padding: 3px 0; }
+  .nya-machine { --nya-plate: clamp(46px,10.8cqh,62px); border-width: 2px; padding: 6px 5px 0; border-radius: 11px; }
+  .nya-machine::before, .nya-machine::after { display: none; }
+  .nya-bay { font-size: 11px; padding: 0; border-radius: 6px; border-width: 1px; gap: 2px; }
+  .nya-bay-label { min-height: 19px; border-radius: 5px 5px 0 0; }
+  .nya-bay-label svg { width: 13px; height: 13px; }
+  .nya-bay-note { font-size: 11px; min-height: 17px; }
+  .nya-meter { font-size: 12px; height: 44px; }
+  .nya-meter .nya-queue, .nya-meter .nya-failed { padding: 2px; }
+  .nya-slot small { font-size: 10px; padding: 0 2px; }
+  .nya-station { --card: clamp(44px,10cqh,54px); --space: 5px; padding-top: 4px; }
+  .nya-station > .nya-cat { display: none; }
+  .nya-task > svg { width: 33px; height: 35px; }
+  .nya-task h3 { font-size: 14px; }
+  .nya-task p { font-size: 12px; }
+  .nya-card-row { padding-block: 10px 5px; }
+  .nya-pocket { font-size: 12px; }
+  .nya-pocket .nya-part { width: 23px; font-size: 13px; }
+  .nya-names button { min-height: 44px; }
+  .nya-primary { min-height: 44px; font-size: 14px; }
+  .nya-controls, .nya-choose, .nya-failed { gap: 4px; font-size: 12px; }
+}
+
+/* 2人卓で箱が空なら、通常の6枚にもう1枚増える。最小幅でも選択範囲は44px。 */
+@container nya (max-width: 375px) {
+  .nya-station:has(> .nya-card-row > :nth-child(7)) {
+    justify-self: center;
+    --space: clamp(1px,(100cqw - 314px) / 6,5px);
+    width: calc(100cqw - 6px);
+  }
+}
+@container nya (max-width: 490px) and (min-height: 535px) {
+  .nya-station > .nya-card-row:has(> :nth-child(8)) {
+    max-width: 250px;
+    flex-wrap: wrap;
+    gap: 12px 6px;
+  }
+}
+@container nya (min-width: 445px) and (max-height: 485px) {
+  .nya-intro, .nya-play, .nya-results {
+    grid-template-columns: minmax(0,1.1fr) minmax(0,1fr);
+    column-gap: 10px;
+    max-width: 890px;
+    align-items: center;
+  }
+  .nya-intro > header { grid-column: span 2; height: 44px; }
+  .nya-intro .nya-cat { width: min(30cqh,47%); }
+  .nya-intro .nya-sign { font-size: 18px; }
+  .nya-pass h3 { font-size: 17px; }
+  .nya-pass p, .nya-pass b { font-size: 12px; margin-top: 4px; }
+  .nya-checkin .nya-crew { grid-template-columns: minmax(0,1fr); }
+  .nya-checkin .nya-crew li { min-height: clamp(22px,9.3cqh,36px); }
+  .nya-play { grid-template-areas: "head station" "crew station" "machine station"; }
+  .nya-play[data-phase="vote"], .nya-play[data-phase="event-shirokuma"][data-duty="true"] {
+    grid-template-areas: "head station" "machine station";
+  }
+  .nya-head { gap: 0; }
+  .nya-duty { font-size: 12px; gap: 3px; }
+  .nya-secret { font-size: 11px; }
+  .nya-bays { gap: 3px; }
+  .nya-bay { font-size: 11px; }
+  .nya-bay-label span:first-of-type, .nya-bay-label svg { display: none; }
+  .nya-bay-label span:last-child { display: block; }
+  .nya-bay-note { font-size: 10px; }
+  .nya-meter { padding-inline: 0; gap: 4px; }
+  .nya-slot > svg { width: 58%; }
+  .nya-meter .nya-queue, .nya-meter .nya-failed { font-size: 10px; }
+  .nya-station { padding: 0; }
+  .nya-card-row { flex-wrap: wrap; row-gap: 11px; }
+  .nya-station > .nya-card-row > .nya-part, .nya-card-button { width: var(--card); }
+  .nya-names button { padding: 3px; gap: 3px; font-size: 12px; }
+  .nya-names button > div { display: none; }
+  .nya-choose .nya-primary, .nya-controls .nya-primary { font-size: 12px; padding-inline: 8px; }
+  .nya-controls p { font-size: 11px; }
+  .nya-pocket { flex-direction: column; gap: 2px; font-size: 11px; }
+  .nya-task { font-size: 12px; }
+  .nya-task h3 { font-size: 13px; }
+  .nya-task p { font-size: 11px; }
+  .nya-failed { flex-wrap: wrap; gap: 2px; }
+  .nya-outcome { display: block; }
+  .nya-outcome .nya-cat { display: none; }
+  .nya-outcome h3 { font-size: 16px; }
+  .nya-outcome p, .nya-report > div { font-size: 12px; }
+  .nya-report > div { padding: 5px 0; }
+}
+@container nya (min-width: 445px) and (max-width: 599px) and (max-height: 485px) {
+  .nya-play .nya-crew li { font-size: 11px; gap: 3px; }
+  .nya-tally i, .nya-head svg:not(.nya-help svg),
+  .nya-controls svg, .nya-task > svg { display: none; }
+  .nya-task { text-align: center; }
+  .nya-bay-label { font-size: 10px; }
+  .nya-bay-note { font-size: 9px; }
+  .nya-station { --card: 44px; --gap: 4px; }
+  .nya-station > .nya-card-row:has(> :nth-child(6)):not(:has(> :nth-child(7))) { max-width: 155px; }
+  .nya-pass { padding: 10px; }
+  .nya-report > div { display: grid; grid-template-columns: 1fr 1fr; padding-block: 2px; gap: 1px; }
+  .nya-report strong { grid-column: 1/-1; margin-left: 0; }
+}
+/* 横持ちでブラウザの上下のバーが残る高さ。数字を優先し、選ぶ札は44px四方を確保。 */
+@container nya (min-width: 445px) and (max-height: 260px) {
+  .nya-intro { padding-block: 0 8px; --gap: 3px; }
+  .nya-intro > header { grid-column: 1; }
+  .nya-intro .nya-cat { width: 21cqh; }
+  .nya-checkin { grid-column: 2; grid-row: 1 / 3; }
+  .nya-pass { padding: 6px; }
+  .nya-play { --gap: 1px; padding-block: 0 4px; background: inherit; }
+  .nya-play .nya-crew li { min-height: 18px; }
+  .nya-machine { --nya-plate: clamp(29px,100cqh - 181px,46px); padding-top: 4px; }
+  .nya-bay { gap: 0; }
+  .nya-slot .nya-part { aspect-ratio: 1; font-size: 13px; }
+  .nya-slot .nya-part svg, .nya-station .nya-part svg { display: none; }
+  .nya-slot .nya-part b, .nya-station .nya-part b { margin-top: 0; }
+  .nya-station .nya-part { aspect-ratio: 1; }
+  .nya-names:has(> :nth-child(5)) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .nya-names button { flex-wrap: wrap; place-content: center; gap: 0 2px; padding: 0 2px; }
+  .nya-names button b { width: 100%; }
+}

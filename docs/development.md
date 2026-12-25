@@ -76,7 +76,14 @@ npx wrangler deploy --config packages/worker/wrangler.toml
 `npm run lab` で Worker、認証、外部フォントを使わずに起動できる。通常の `npm run dev` でも同じ Client URL の `/__dev/games` を使える。両コマンドの手動用ポートは共通。開発専用のルートと再生コードが本番に入ると client ビルドが失敗する。
 
 - 全ゲームの初期画面は `/__dev/games/<id>/initial`。画面サイズと視点を選び、実際の操作で進める。別の席に切り替えても確定した手は残る。「1手戻す」は試した手を1件取り消し、「初期化」は指定した局面に戻す。
+- `/__dev/games/<id>/full` は最大人数と20文字の名前で開始する。人数上限のないゲームは10人で確認する。`?board=1` を付けると検証用の枠を外した盤面を直接開ける。
+- `/__dev/games/aiuebattle/battle` は5人の攻撃開始時。a で「か」を選ぶと2人の回答に命中する。`/__dev/games/ciao-ciao/challenge` は a の「4」の宣言に b が返答する場面。
+- `/__dev/games/citychase/pursuit` は4人の第4ラウンド。a の H1 で2行4列を捜索すると痕跡が見つかる。`/__dev/games/citychase/escape` は犯人 d が未訪問のビルを選んで逃げる場面。
+- `/__dev/games/sonic-restaurant/order` は6人で「チャー」「シュー」を重ねた局面。a の「メン」で料理を完成できる。
+- `/__dev/games/coyote/bid` は10人で、長い名前の2席が続けて手番になる局面。c が「123」を宣言し、d が判断する。
+- ナナ、チャオチャオ、ハイパーロボットの `finish` は最大人数での終局直前。順に「確認してセット獲得」、「信じる」、赤いロボットを下・右の順に移動すると成績を確認できる。
 - `/__dev/games/bluffit/duel?viewer=c&size=390x844` は一騎打ちを第三者から見る。a は防衛側、b は挑戦者。`/__dev/games/coyote/eliminated` は脱落後、`/__dev/games/coyote/full` は10人と長い名前、`/__dev/games/hyper-robot/solving` は固定盤面の解答中。
-- `/__dev/games/nyamens/selection` はニャーメンズで出目が2のとき。a と b で1枚ずつ選び、a が修理を確定する前後で相手の札が公開されるタイミングを確認できる。
+- `/__dev/games/nyamens/selection` はニャーメンズで出目が2のとき。a と b で1枚ずつ選び、a が修理を確定する前後で相手の札が公開されるタイミングを確認できる。`bonus` は追加補充で a の手札が7枚になった局面。
+- ニャーメンズの5人卓は `/__dev/games/nyamens/roll` で当番のサイコロ、`repair` で公開カードの配置、`vote` で失敗後の投票を試せる。`wolf` は全員が1枚を提出、`tuning` は b が手札と修理済みの札を交換、`bear` は b が1人を指名する局面。
 - URL に `board=1` を付けると操作パネルなしで表示する。再読み込みで追加した手はリセット。プレビューは架空の席を使い、ルームの作成、招待、再戦や自動復帰は再現しない。通信の検証は [実対戦のテスト](testing.md) を使う。
 - [局面定義](../packages/client/src/dev/scenes.ts) にプレイヤー、シード、合法手の列を追加する。[再生処理](../packages/shared/src/testing/replay.ts) は通常の入力検証と勝敗判定を使い、盤面には選択した席の表示データだけを渡す。テストデータには実際の対戦記録や認証情報を含めない。

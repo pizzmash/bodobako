@@ -1,0 +1,142 @@
+.hr-compact {
+  container: hr-game / inline-size;
+  overflow-y: auto;
+}
+.hr-compact-layout {
+  min-height: 420px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "target" "scores" "grid" "panel";
+  gap: 8px;
+  padding: 8px;
+  max-width: 600px;
+}
+.hr-target { grid-area: target; }
+.hr-scores { grid-area: scores; }
+.hr-grid { grid-area: grid; }
+.hr-panel { grid-area: panel; }
+.hr-compact button { touch-action: manipulation; }
+.hr-controls button { min-width: 44px; min-height: 44px; }
+.hr-controls button:not(:disabled):active { filter: brightness(1.35); }
+.hr-compact .hr-bid-input button:disabled { opacity: 0.65; }
+
+/* 席番号は固定し、上段で宣言、下段で目標チップまでの距離を示す。 */
+.hr-standings { scroll-snap-type: x proximity; scrollbar-width: none; }
+.hr-lineup {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  flex: 0 0 max(136px, 50%);
+  padding-inline: 10px;
+  position: relative;
+  scroll-snap-align: start;
+  color: #e3e7ff;
+}
+.hr-versus .hr-lineup { flex: 1; min-width: 0; }
+.hr-lineup:not(:has(.hr-chips)) { grid-template-columns: auto minmax(0, 1fr); }
+.hr-lineup:not(:has(.hr-chips)) .hr-number { grid-row: auto; }
+.hr-lineup:first-child { padding-left: 0; }
+.hr-lineup:last-child { padding-right: 0; }
+.hr-lineup + .hr-lineup::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 16%;
+  height: 68%;
+  width: 1px;
+  background: #777bc2;
+}
+.hr-number {
+  letter-spacing: -.05em;
+  font: italic 800 17px/1 "Orbitron", sans-serif;
+  white-space: nowrap;
+  color: #a8abff;
+}
+.hr-lineup .hr-number { grid-row: span 2; }
+[aria-current] > .hr-number, .hr-lineup[aria-current] .hr-moves {
+  color: #72fffa;
+  text-shadow: 0 0 10px #13ddd888;
+}
+.hr-moves strong { font-size: 15px; font-weight: 800; }
+.hr-chips {
+  display: flex;
+  grid-column: 2 / 4;
+  align-items: center;
+  gap: 2px;
+  color: #ffe3a4;
+  font: 12px ui-monospace, monospace;
+}
+.hr-meter {
+  display: flex;
+  flex: 1;
+  max-width: 88px;
+  height: 5px;
+  gap: 2px;
+  margin-inline: 4px 1px;
+  transform: skewX(-20deg);
+}
+.hr-meter span { flex: 1; background: #55598b; }
+.hr-meter .hr-won { background: #ffc655; box-shadow: 0 0 6px #ffba3866; }
+.hr-all-seats { box-shadow: -6px 0 10px -8px black; background: #5c61c53d; }
+.hr-scoreboard { background: #151733; }
+.hr-score-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 48px 36px;
+  column-gap: 6px;
+  align-items: center;
+  padding: 9px 10px;
+}
+.hr-score-row .hr-number { grid-row: auto; font-size: 14px; }
+.hr-score-row + .hr-score-row { border-top: 1px solid #383b64; }
+
+@media (min-height: 700px) {
+  .hr-compact-layout { padding-block: 14px; gap: 12px; }
+  .hr-controls { padding: 12px; gap: 10px; }
+  .hr-controls button { min-height: 50px; }
+  .hr-controls [role=group] { gap: 8px; }
+  .hr-lineup { row-gap: 3px; }
+  .hr-lineup .hr-number { font-size: 20px; }
+  .hr-target, .hr-scores { font-size: 13px; }
+}
+
+@media (max-height: 620px) {
+  @container hr-game (max-width: 443px) {
+    .hr-versus .hr-lineup {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      column-gap: 4px;
+      min-height: 26px;
+    }
+    .hr-versus .hr-number { grid-row: auto; font-size: 14px; }
+    .hr-versus .hr-chips { grid-area: 1 / 3; }
+    .hr-versus .hr-meter { display: none; }
+  }
+  .hr-compact-layout { gap: 4px; padding: 4px; }
+  .hr-controls { gap: 5px; padding: 6px; }
+  @container hr-game (min-width: 444px) {
+    .hr-compact-layout {
+      min-height: 210px;
+      grid-template-areas:
+        "grid target"
+        "grid scores"
+        "grid panel";
+      grid-template-columns: minmax(0, 1fr) max(260px, 46%);
+      grid-template-rows: auto auto auto;
+      max-width: 740px;
+      align-content: stretch;
+      align-items: center;
+    }
+    .hr-grid { align-self: stretch; }
+  }
+}
+
+@media (max-height: 340px), (max-width: 479px) and (max-height: 530px) {
+  .hr-compact-layout { padding: 3px; }
+  .hr-controls { gap: 4px; padding: 4px; }
+  .hr-config-title { display: none; }
+  .hr-target > span { padding-block: 0; }
+}
+
+@media (max-width: 479px) and (max-height: 530px) {
+  .hr-compact-layout { min-height: 360px; }
+}

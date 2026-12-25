@@ -1,11 +1,11 @@
 import { getGameDefinition, type GameDefinition, type GameResult, type GameStateEntry } from "@bodobako/shared";
-import { Component, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useRoom } from "../context/RoomContext";
 import { getGameUI, getPlayerColors } from "../games/registry";
 import { useGameLog } from "../hooks/useGameLog";
-import { useIsMobile } from "../hooks/useIsMobile";
+import { useGameTabs } from "../hooks/useCompactGame";
 import { useTurnSound } from "../hooks/useTurnSound";
-import { APP_HEADER_HEIGHT_MOBILE, GAME_SIDEBAR_WIDTH, MOBILE_TAB_BAR_HEIGHT } from "../lib/constants";
+import { APP_HEADER_HEIGHT, APP_HEADER_HEIGHT_MOBILE, GAME_SIDEBAR_WIDTH, MOBILE_TAB_BAR_HEIGHT, MOBILE_TAB_BAR_WIDTH } from "../lib/constants";
 import { GameSidebar } from "./GameSidebar";
 import { GameSidebarContent } from "./GameSidebarContent";
 import { MobileTabBar } from "./MobileTabBar";
@@ -56,8 +56,17 @@ function resolveCurrentPlayerId(
 
 export function GameView({ preview = false }: { preview?: boolean }) {
   const { room, gameState, playerId, gameResult, gameStartCount } = useRoom();
-  const isMobile = useIsMobile();
+  const tabs = useGameTabs();
+  const hasTabs = !!tabs;
+  const right = tabs === "right" ? MOBILE_TAB_BAR_WIDTH : tabs ? 0 : GAME_SIDEBAR_WIDTH;
+  const bottom = tabs === "bottom" ? MOBILE_TAB_BAR_HEIGHT : 0;
+  const finished = !!gameResult;
   const [mobileTab, setMobileTab] = useState<"game" | "sidebar">("game");
+
+  // 横持ちへの回転では選んだタブを維持し、対戦終了と再戦開始は盤面で知らせる。
+  useEffect(() => {
+    setMobileTab("game");
+  }, [finished, gameStartCount, hasTabs]);
 
   // 手番通知音（条件リターンより前に呼ぶ）
   const currentTurnPlayerId = resolveCurrentPlayerId(gameState, gameResult);
@@ -65,15 +74,15 @@ export function GameView({ preview = false }: { preview?: boolean }) {
 
   // CSS変数管理
   useEffect(() => {
-    if (isMobile) return;
+    if (!right) return;
     document.documentElement.style.setProperty(
       "--sidebar-right-offset",
-      `${GAME_SIDEBAR_WIDTH}px`
+      `${right}px`
     );
     return () => {
       document.documentElement.style.removeProperty("--sidebar-right-offset");
     };
-  }, [isMobile]);
+  }, [right]);
 
   // ログ蓄積（フックはすべて条件リターンより前に呼ぶ）
   const logEntries = useGameLog({
@@ -86,7 +95,7 @@ export function GameView({ preview = false }: { preview?: boolean }) {
   const playerColorMap = useMemo(() => gameState ? getPlayerColors(gameState) : undefined, [gameState]);
   if (!room) return null;
   const { Board, PlayerSlot, renderLogItemExtra } = getGameUI(room.gameId) ?? {};
-  const board = Board ? <Board /> : <div>未対応のゲーム: {room.gameId}</div>;
+  const board = Board ? <Board key={gameStartCount} /> : <div>未対応のゲーム: {room.gameId}</div>;
 
   const sidebarContent = (
     <GameSidebarContent
@@ -98,55 +107,22 @@ export function GameView({ preview = false }: { preview?: boolean }) {
     />
   );
 
-  if (isMobile) {
-    return (
-      <GameErrorBoundary>
-        <Suspense
-          fallback={
-            <div className="flex items-center justify-center h-full text-gray-400 text-sm">
-              読み込み中...
-            </div>
-          }
-        >
-          <div
-            style={{
-              position: "fixed",
-              top: APP_HEADER_HEIGHT_MOBILE,
-              left: 0,
-              right: 0,
-              bottom: MOBILE_TAB_BAR_HEIGHT,
-              overflow: "hidden",
-            }}
-          >
-            <div
-              data-game-board={room.gameId}
-              style={{
-                position: "absolute",
-                inset: 0,
-                visibility: mobileTab === "game" ? "visible" : "hidden",
-                overflowY: "auto",
-                WebkitOverflowScrolling: "touch",
-              }}
-            >
-              {board}
-            </div>
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                visibility: mobileTab === "sidebar" ? "visible" : "hidden",
-                overflowY: "auto",
-              }}
-            >
-              {sidebarContent}
-            </div>
-          </div>
-          <MobileTabBar activeTab={mobileTab} onTabChange={setMobileTab} />
-        </Suspense>
-      </GameErrorBoundary>
-    );
-  }
+  const header = `var(--app-header-height, ${tabs ? APP_HEADER_HEIGHT_MOBILE : APP_HEADER_HEIGHT}px)`;
+  const mobilePanel: CSSProperties = {
+    position: "fixed",
+    inset: `${header} ${right}px ${bottom}px 0`,
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+  };
+  const boardStyle: CSSProperties & { "--game-height": string; "--game-overlay-inset"?: string } = {
+    "--game-overlay-inset": tabs ? `${header} 0 ${bottom}px` : undefined,
+    "--game-height": `calc(100dvh - ${header} - ${bottom}px)`,
+    ...(tabs
+      ? { ...mobilePanel, visibility: mobileTab === "game" ? "visible" : "hidden" }
+      : { paddingRight: GAME_SIDEBAR_WIDTH }),
+  };
 
+  // 画面を回転しても入力中の言葉や選択中のピースが消えないよう盤面を同じ位置に保つ。
   return (
     <GameErrorBoundary>
       <Suspense
@@ -156,12 +132,19 @@ export function GameView({ preview = false }: { preview?: boolean }) {
           </div>
         }
       >
-        {/* サイドバー幅分の右余白をラッパーで確保（通常フローのゲーム向け） */}
-        {/* position:fixed のゲームは CSS var --sidebar-right-offset で個別対応済み */}
-        <div data-game-board={room.gameId} style={{ paddingRight: "var(--sidebar-right-offset, 0px)" }}>
+        <div data-game-board={room.gameId} style={boardStyle}>
           {board}
         </div>
-        <GameSidebar>{sidebarContent}</GameSidebar>
+        {tabs ? (
+          <>
+            <div style={{ ...mobilePanel, visibility: mobileTab === "sidebar" ? "visible" : "hidden" }}>
+              {sidebarContent}
+            </div>
+            <MobileTabBar position={tabs} activeTab={mobileTab} onTabChange={setMobileTab} />
+          </>
+        ) : (
+          <GameSidebar>{sidebarContent}</GameSidebar>
+        )}
       </Suspense>
     </GameErrorBoundary>
   );

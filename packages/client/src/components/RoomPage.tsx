@@ -71,7 +71,7 @@ export function RoomPage() {
 
   const toast = forfeitNotification ? (
     <div
-      className="fixed top-4 left-1/2 -translate-x-1/2 bg-slate-800/90 text-white text-sm font-medium px-5 py-3 rounded-2xl shadow-xl backdrop-blur-sm pointer-events-none animate-fade-in"
+      className="fixed top-1 left-1/2 w-max max-w-[calc(100%-16px)] -translate-x-1/2 break-words bg-slate-800/90 text-center text-white text-[13px] leading-[18px] font-medium px-3 py-1.5 rounded-2xl shadow-xl backdrop-blur-sm pointer-events-none animate-fade-in sm:top-3 sm:text-sm sm:px-5 sm:py-2"
       style={{ zIndex: Z.invite }}
     >
       {forfeitNotification}

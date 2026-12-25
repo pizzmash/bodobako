@@ -5,9 +5,12 @@
  */
 
 import type { RoomInfo } from "@bodobako/shared";
+import clsx from "clsx";
+import { PartyPopper, Trophy } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { PartyPopper, Trophy } from "lucide-react";
+import { useMediaQuery } from "../hooks/useBreakpoint";
+import { useGameTabs } from "../hooks/useCompactGame";
 import { Z } from "../styles/tokens";
 import { RematchConfirmModal } from "./RematchConfirmModal";
 
@@ -49,6 +52,10 @@ export function GameRankingResult({
   onRematchRequest,
 }: GameRankingResultProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const tabs = useGameTabs();
+  const landscape = tabs === "right";
+  const short = useMediaQuery("(max-height: 700px)");
+  const compact = landscape || (short && ranking.length > 4);
   const myRank = ranking.indexOf(playerId) + 1;
   const isWinner = myRank === 1;
   const isHost = playerId === room.hostId;
@@ -59,118 +66,118 @@ export function GameRankingResult({
     onRematchRequest?.();
     setIsModalOpen(true);
   };
+  const rematchAction = isHost
+    ? onRematchRequest ? handleRematchClick : onRestart
+    : hasRequested ? undefined : onRematchRequest;
   const handleConfirm = () => {
     setIsModalOpen(false);
     onRestart();
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center animate-fade-in" style={{ zIndex: Z.overlay, paddingRight: "var(--sidebar-right-offset, 0px)" }}>
-      <div className="bg-white rounded-3xl p-8 max-w-[500px] w-[90%] shadow-[0_20px_60px_rgba(0,0,0,0.3)] animate-slide-down">
+    <div className="fixed bg-black/50 backdrop-blur-sm flex items-center justify-center animate-fade-in" style={{ inset: "var(--game-overlay-inset, 0)", zIndex: Z.overlay, paddingRight: "var(--sidebar-right-offset, 0px)" }}>
+      <div className={clsx(
+        "flex flex-col max-h-[calc(var(--game-height,100dvh)-16px)] bg-white rounded-3xl max-w-[500px] w-[94%] shadow-[0_20px_60px_rgba(0,0,0,0.3)] animate-slide-down",
+        compact ? "p-2.5" : "p-4 min-[980px]:p-8",
+      )}>
         {/* タイトル */}
-        <div className="text-center mb-8">
+        <div className={compact ? "flex items-center justify-center gap-3 mb-1" : "text-center mb-3 min-[980px]:mb-8"}>
           <h2
-            className="text-4xl font-extrabold m-0 mb-2"
+            className={clsx("font-extrabold m-0", compact ? "text-lg" : "text-2xl min-[980px]:text-4xl mb-2")}
             style={{ color: isWinner ? accentColor : "#374151" }}
           >
-            {isWinner ? <><PartyPopper size={32} className="inline mr-2" />優勝！</> : "ゲーム終了"}
+            {isWinner ? <><PartyPopper size={compact ? 22 : 32} className="inline mr-2" />優勝！</> : "ゲーム終了"}
           </h2>
-          <p className="text-xl font-bold m-0" style={{ color: accentColor }}>
+          <p className={clsx("font-bold m-0", compact ? "text-sm" : "text-base min-[980px]:text-xl")} style={{ color: accentColor }}>
             あなたは {myRank}位
           </p>
         </div>
 
         {/* 順位表 */}
-        <div className="mb-8 max-h-[300px] overflow-y-auto">
+        <ol aria-label="最終順位" className={clsx(
+          "grid min-h-0 overflow-y-auto overscroll-contain",
+          landscape ? "grid-cols-2 gap-x-4" : "grid-cols-1",
+          !tabs && "gap-1",
+          compact ? "mb-1" : "mb-3 min-[980px]:gap-2 min-[980px]:mb-8",
+        )}>
           {ranking.map((id, index) => {
             const player = displayPlayers.find((p) => p.id === id);
             const rank = index + 1;
             const isMe = id === playerId;
 
+            if (tabs) {
+              return (
+                <li
+                  key={id}
+                  className={clsx(
+                    "flex min-w-0 items-center gap-1.5 border-b border-dashed border-slate-300 text-sm text-slate-800 tabular-nums",
+                    compact ? "py-1.5" : "py-3",
+                  )}
+                >
+                  <b className="shrink-0" style={rank === 1 ? { color: accentColor } : undefined}>{rank}位</b>
+                  <strong className="truncate">{player?.name || "不明"}</strong>
+                  {rank === 1 && <Trophy size={16} className="shrink-0 text-amber-600" aria-hidden />}
+                  {isMe && <span className="shrink-0 text-xs font-bold" style={{ color: accentColor }}>あなた</span>}
+                  <span className="ml-auto shrink-0 text-xs font-semibold">{renderPlayerDetail(id)}</span>
+                </li>
+              );
+            }
+
             return (
-              <div
+              <li
                 key={id}
-                className="flex items-center gap-4 px-4 py-3 rounded-xl mb-2"
+                className={clsx(
+                  "flex min-w-0 items-center rounded-xl",
+                  compact ? "gap-1 px-1 py-0.5" : "gap-2 px-2 py-1.5 min-[980px]:gap-4 min-[980px]:px-4 min-[980px]:py-3",
+                )}
                 style={{
                   backgroundColor: isMe ? `${accentColor}1A` : "#f9fafb",
                   border: isMe ? `2px solid ${accentColor}` : "2px solid transparent",
                 }}
               >
                 {/* 順位 */}
-                <div
-                  className="text-2xl font-extrabold min-w-[2.5rem] text-center"
-                  style={{
-                    color: RANK_COLOR[rank] ?? "#6b7280",
-                  }}
-                >
-                  {rank <= 3 ? (
-                    <Trophy size={24} color={RANK_COLOR[rank]} />
-                  ) : (
-                    `${rank}位`
-                  )}
+                <div className={clsx(
+                  "shrink-0 whitespace-nowrap font-extrabold text-center text-gray-600",
+                  compact ? "text-sm min-w-8" : "text-2xl min-w-[2.5rem]",
+                )}>
+                  {!compact && rank <= 3 && <Trophy size={24} color={RANK_COLOR[rank]} className="mx-auto" />}
+                  <span className={!compact && rank <= 3 ? "sr-only" : undefined}>{rank}位</span>
                 </div>
 
                 {/* プレイヤー情報 */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-base font-bold text-gray-900 m-0 truncate">
-                    {player?.name || "不明"}
+                  <p className={clsx("flex items-center font-bold text-gray-900 m-0", compact ? "text-sm leading-[18px]" : "text-base")}>
+                    <span className="truncate">{player?.name || "不明"}</span>
                     {isMe && (
-                      <span className="ml-2 text-xs" style={{ color: accentColor }}>
+                      <span className="ml-2 shrink-0 text-xs" style={{ color: accentColor }}>
                         (あなた)
                       </span>
                     )}
                   </p>
-                  <p className="text-sm text-gray-500 mt-1 m-0">{renderPlayerDetail(id)}</p>
+                  <p className={clsx("text-gray-600 m-0", compact ? "text-xs" : "text-sm min-[980px]:mt-1")}>{renderPlayerDetail(id)}</p>
                 </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ol>
 
         {/* ボタン */}
-        <div className="flex gap-3">
-          {isHost ? (
-            onRematchRequest ? (
-              <button
-                onClick={handleRematchClick}
-                className="flex-1 py-3.5 text-white border-0 rounded-xl text-base font-bold cursor-pointer transition-opacity hover:opacity-85"
-                style={{ backgroundColor: accentColor }}
-              >
-                もう一度プレイ
-              </button>
-            ) : (
-              <button
-                onClick={onRestart}
-                className="flex-1 py-3.5 text-white border-0 rounded-xl text-base font-bold cursor-pointer transition-opacity hover:opacity-85"
-                style={{ backgroundColor: accentColor }}
-              >
-                もう一度プレイ
-              </button>
-            )
+        <div className="flex shrink-0 gap-2 min-[980px]:gap-3 max-[979px]:[&>*]:text-sm">
+          {rematchAction ? (
+            <button
+              onClick={rematchAction}
+              className="flex-1 py-3.5 text-white border-0 rounded-xl text-base font-bold cursor-pointer transition-opacity hover:opacity-85"
+              style={{ backgroundColor: accentColor }}
+            >
+              {isHost ? "もう一度プレイ" : "再戦を希望する"}
+            </button>
           ) : (
-            hasRequested ? (
-              <div
-                className="flex-1 py-3.5 rounded-xl text-base font-bold border-2 text-center select-none"
-                style={{ color: accentColor, borderColor: `${accentColor}55`, backgroundColor: `${accentColor}15` }}
-              >
-                ホスト待ち...
-              </div>
-            ) : onRematchRequest ? (
-              <button
-                onClick={onRematchRequest}
-                className="flex-1 py-3.5 text-white border-0 rounded-xl text-base font-bold cursor-pointer transition-opacity hover:opacity-85"
-                style={{ backgroundColor: accentColor }}
-              >
-                再戦を希望する
-              </button>
-            ) : (
-              <div
-                className="flex-1 py-3.5 rounded-xl text-base font-bold border-2 text-center select-none"
-                style={{ color: accentColor, borderColor: `${accentColor}55`, backgroundColor: `${accentColor}15` }}
-              >
-                ホスト待ち...
-              </div>
-            )
+            <div
+              className="flex-1 py-3.5 rounded-xl text-base font-bold border-2 text-center select-none"
+              style={{ color: accentColor, borderColor: `${accentColor}55`, backgroundColor: `${accentColor}15` }}
+            >
+              ホスト待ち...
+            </div>
           )}
           <button
             onClick={onLeave}

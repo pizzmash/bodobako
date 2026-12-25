@@ -52,71 +52,50 @@ export function GameResultCard({
     onRematchRequest?.();
     setIsModalOpen(true);
   };
+  const rematchAction = isHost
+    ? onRematchRequest ? handleRematchClick : onRematch
+    : hasRequested ? undefined : onRematchRequest;
   const handleConfirm = () => {
     setIsModalOpen(false);
     onRematch();
   };
   const cardClass = isWin
-    ? "bg-result-win border-indigo-300/40 shadow-card-indigo-strong text-indigo-600"
+    ? "bg-white bg-result-win border-indigo-300/40 shadow-card-indigo-strong text-indigo-600"
     : "bg-slate-50/85 border-indigo-300/20 shadow-card-indigo text-indigo-900";
   const primaryButtonClass =
-    "min-h-[48px] min-w-[120px] whitespace-nowrap rounded-2xl px-7 py-3.5 font-poppins text-base font-semibold text-white transition duration-200 ease-out focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 active:translate-y-0";
+    "min-h-[48px] min-w-[112px] whitespace-nowrap rounded-2xl px-3 py-3 font-poppins text-sm min-[980px]:px-6 min-[980px]:text-base font-semibold text-white transition duration-200 ease-out focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 active:translate-y-0";
 
   return (
     <div
-      className={`my-2 mb-4 flex flex-col items-center gap-4 rounded-3xl border-2 px-10 py-8 text-center backdrop-blur-xl animate-bounce-in ${cardClass}`}
+      className={`my-2 flex max-w-full flex-col items-center gap-3 rounded-3xl border-2 px-3 py-4 min-[980px]:px-6 min-[980px]:py-8 text-center backdrop-blur-xl animate-bounce-in ${cardClass}`}
       role="status"
       aria-live="polite"
     >
       {isWin && (
-        <div className="mb-2 animate-icon-float drop-shadow-[0_4px_12px_rgba(99,102,241,0.3)]">
+        <div className="mb-2 [@media(max-height:480px)]:hidden animate-icon-float max-[979px]:[&_svg]:size-12 drop-shadow-[0_4px_12px_rgba(99,102,241,0.3)]">
           <TrophyIcon />
         </div>
       )}
-      <div className="text-2xl font-bold font-poppins tracking-tight">
+      <div className="w-full max-h-[20dvh] overflow-y-auto [overflow-wrap:anywhere] text-xl min-[980px]:text-2xl font-bold font-poppins tracking-tight">
         {isWin
           ? "あなたの勝ちです！"
           : isDraw
             ? "引き分けです"
             : `${winnerName ?? "相手"} の勝ちです`}
       </div>
-      <div className="flex gap-3 justify-center">
-        {isHost ? (
-          onRematchRequest ? (
-            <button
-              className={`${primaryButtonClass} border-0 bg-green-gradient shadow-action-green hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(34,197,94,0.35)]`}
-              onClick={handleRematchClick}
-              aria-label="再戦する"
-            >
-              再戦
-            </button>
-          ) : (
-            <button
-              className={`${primaryButtonClass} border-0 bg-green-gradient shadow-action-green hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(34,197,94,0.35)]`}
-              onClick={onRematch}
-              aria-label="再戦する"
-            >
-              再戦
-            </button>
-          )
+      <div className="flex w-full flex-wrap gap-2 justify-center [&>*]:grow">
+        {rematchAction ? (
+          <button
+            className={`${primaryButtonClass} border-0 bg-green-gradient shadow-action-green hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(34,197,94,0.35)]`}
+            onClick={rematchAction}
+            aria-label={isHost ? "再戦する" : "再戦を希望する"}
+          >
+            {isHost ? "再戦" : "再戦を希望する"}
+          </button>
         ) : (
-          hasRequested ? (
-            <div className={`${primaryButtonClass} flex items-center justify-center border-0 bg-green-300 cursor-default select-none`}>
-              ホスト待ち...
-            </div>
-          ) : onRematchRequest ? (
-            <button
-              className={`${primaryButtonClass} border-0 bg-green-gradient shadow-action-green hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(34,197,94,0.35)]`}
-              onClick={onRematchRequest}
-              aria-label="再戦を希望する"
-            >
-              再戦を希望する
-            </button>
-          ) : (
-            <div className={`${primaryButtonClass} flex items-center justify-center border-0 bg-green-300 cursor-default select-none`}>
-              ホスト待ち...
-            </div>
-          )
+          <div className={`${primaryButtonClass} flex items-center justify-center border-0 bg-green-300 cursor-default select-none`}>
+            ホスト待ち...
+          </div>
         )}
         <button
           className={`${primaryButtonClass} border-0 bg-indigo-gradient shadow-action-indigo hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(99,102,241,0.35)]`}

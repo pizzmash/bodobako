@@ -8,6 +8,7 @@ interface MeepleProps {
 export function Meeple({ color, size = 32, falling, className = "" }: MeepleProps) {
   return (
     <svg
+      aria-hidden
       width={size}
       height={size}
       viewBox="0 0 32 32"

@@ -19,12 +19,12 @@ interface BlokusLogoProps {
 }
 
 export function BlokusLogo({ size = "md", subtitle }: BlokusLogoProps) {
-  const fontSize = size === "sm" ? "2rem" : size === "lg" ? "5rem" : "3rem";
-  const blockSize = size === "sm" ? 6 : 8;
-  const subtitleSize = size === "sm" ? "0.75rem" : size === "lg" ? "1.2rem" : "0.9rem";
+  const fontSize = size === "sm" ? "1.4rem" : size === "lg" ? "5rem" : "3rem";
+  const blockSize = 8;
+  const subtitleSize = size === "sm" ? "10px" : size === "lg" ? "1.2rem" : "0.9rem";
 
   return (
-    <div className="flex flex-col items-center gap-[0.3rem]">
+    <div className={`flex flex-col shrink-0 items-center ${size === "sm" ? "" : "gap-[0.3rem]"}`}>
       <div
         className="blk-logo flex items-baseline select-none leading-[1.1] tracking-[-0.02em]"
         style={{
@@ -44,19 +44,21 @@ export function BlokusLogo({ size = "md", subtitle }: BlokusLogoProps) {
         ))}
       </div>
       {/* デコレーティブブロック */}
-      <div className="flex gap-[0.2rem]">
-        {LETTERS.slice(0, 4).map(({ color, cls }) => (
-          <div
-            key={cls}
-            className="rounded-[2px] opacity-70"
-            style={{
-              width: blockSize,
-              height: blockSize,
-              background: color,
-            }}
-          />
-        ))}
-      </div>
+      {size !== "sm" && (
+        <div className="flex gap-[0.2rem]">
+          {LETTERS.slice(0, 4).map(({ color, cls }) => (
+            <div
+              key={cls}
+              className="rounded-[2px] opacity-70"
+              style={{
+                width: blockSize,
+                height: blockSize,
+                background: color,
+              }}
+            />
+          ))}
+        </div>
+      )}
       {subtitle && (
         <div
           className="font-semibold tracking-[0.18em] text-slate-500 uppercase select-none"

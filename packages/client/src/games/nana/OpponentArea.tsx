@@ -1,170 +1,100 @@
 import type { NanaStateView } from "@bodobako/shared";
-import { useMemo } from "react";
-import { withAlpha } from "../../lib/color";
-import { C, FONT } from "./constants";
+import { Trophy } from "lucide-react";
+import type { CSSProperties } from "react";
+import { PlayingCard } from "../../components/PlayingCard";
 
-export function OpponentArea({
-  pid,
-  name,
-  state,
-  isMyTurn,
-  onFlip,
-  isCurrentPlayer,
-  playerColor,
-}: {
-  pid: string;
+type Position = "min" | "max";
+interface HandActionsProps {
   name: string;
+  pid: string;
   state: NanaStateView;
   isMyTurn: boolean;
-  onFlip: (pos: "min" | "max") => void;
-  isCurrentPlayer: boolean;
-  playerColor: string;
-}) {
-  const hand = state.hands[pid] ?? [];
-  const pendingResult = state.pendingResult ?? null;
-  const flippedIdsSet = useMemo(
-    () => new Set(state.turnFlips.map((f) => f.cardId)),
-    [state.turnFlips]
-  );
-  const activeCards = hand.filter((c) => !flippedIdsSet.has(c.id));
-  const hasMin = activeCards.length > 0;
-  const hasMax = activeCards.length > 1;
-  const sets = state.collectedSets[pid] ?? [];
+  onFlip: (pos: Position) => void;
+}
 
+/** 同じ札を二度選ばないよう、今ターンに公開した札を除いて両端を決める。 */
+export function unturnedCards(state: NanaStateView, pid: string) {
+  return (state.hands[pid] ?? []).filter(c => !state.turnFlips.some(f => f.cardId === c.id));
+}
+
+function actionName(name: string, position: Position) {
+  return `${name}の${position === "min" ? "最小" : "最大"}をめくる`;
+}
+
+/** サイドバーからも同じ両端を選択できる。残り1枚のときは最小のみ。 */
+export function HandActions({ name, pid, state, isMyTurn, onFlip }: HandActionsProps) {
+  const remaining = unturnedCards(state, pid).length;
+  const canFlip = isMyTurn && !state.pendingResult && !state.finished;
+  return (
+    <div className="flex gap-1.5">
+      {(["min", "max"] as const).map((pos, index) => (
+        <button
+          key={pos}
+          className="nana-minmax-btn min-h-9 rounded-lg border bg-white px-2 text-xs font-bold text-slate-800"
+          aria-label={actionName(name, pos)}
+          disabled={!canFlip || remaining <= index}
+          onClick={() => onFlip(pos)}
+        >
+          {pos === "min" ? "最小" : "最大"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Sets({ numbers }: { numbers: number[] }) {
+  if (!numbers.length) return null;
+  return (
+    <span className="inline-flex items-center gap-0.5 text-xs font-bold text-amber-800" aria-label="獲得セット">
+      <Trophy size={13} aria-hidden="true" />
+      {numbers.join("・")}
+    </span>
+  );
+}
+
+export function OpponentArea({
+  playerColor, isCurrentPlayer, pid, name, state, isMyTurn, onFlip,
+}: HandActionsProps & { isCurrentPlayer: boolean; playerColor: string }) {
+  const cards = unturnedCards(state, pid);
   return (
     <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "stretch",
-        gap: 6,
-        padding: "10px",
-        borderRadius: 14,
-        border: `1px solid ${isCurrentPlayer ? withAlpha(playerColor, 0.45) : withAlpha(playerColor, 0.22)}`,
-        background: isCurrentPlayer
-          ? `linear-gradient(135deg, ${withAlpha(playerColor, 0.22)} 0%, ${C.card} 75%)`
-          : `linear-gradient(135deg, ${withAlpha(playerColor, 0.09)} 0%, ${C.card} 70%)`,
-        boxShadow: isCurrentPlayer
-          ? `0 0 0 2px ${withAlpha(playerColor, 0.16)}, 0 10px 24px ${withAlpha(playerColor, 0.22)}`
-          : `0 4px 14px ${withAlpha(playerColor, 0.12)}`,
-        minWidth: 118,
-      }}
+      className="nana-seat"
+      style={{ "--nana-color": playerColor } as CSSProperties}
+      aria-current={isCurrentPlayer}
     >
-      {/* 1行目: 名前 / MIN MAX / 枚数 */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-          fontSize: 12,
-          fontWeight: 600,
-          color: C.text,
-          fontFamily: FONT,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: 1 }}>
-          <span
-            className={`nana-player-dot${isCurrentPlayer ? " active" : ""}`}
-            aria-hidden="true"
-            style={{
-              color: playerColor,
-              width: 10,
-              height: 10,
-              borderRadius: "50%",
-              background: "currentColor",
-              boxShadow: `0 0 0 3px ${withAlpha(playerColor, 0.2)}`,
-              flexShrink: 0,
-            }}
-          />
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {name}
-          </span>
-        </div>
-
-        <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-          {(["min", "max"] as const).map((pos) => {
-            const enabled = isMyTurn && pendingResult === null && (pos === "min" ? hasMin : hasMax);
-            return (
-              <button
-                key={pos}
-                className="nana-minmax-btn"
-                disabled={!enabled}
-                onClick={() => onFlip(pos)}
-                style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  padding: "3px 7px",
-                  border: `1px solid ${C.border}`,
-                  borderRadius: 4,
-                  background: "white",
-                  cursor: enabled ? "pointer" : "not-allowed",
-                  fontFamily: FONT,
-                  color: C.text,
-                }}
-              >
-                {pos === "min" ? "最小" : "最大"}
-              </button>
-            );
-          })}
-        </div>
-
-        <span
-          style={{
-            fontSize: 10,
-            fontWeight: 700,
-            color: withAlpha(playerColor, 0.95),
-            background: withAlpha(playerColor, 0.12),
-            border: `1px solid ${withAlpha(playerColor, 0.35)}`,
-            borderRadius: 999,
-            padding: "1px 7px",
-            flexShrink: 0,
-          }}
-        >
-          {hand.length}枚
-        </span>
+      <div className="nana-caption">
+        <strong className="truncate" title={name}>{name}</strong>
+        <span className="shrink-0 text-xs text-stone-600" title="伏せ札の枚数">{cards.length}枚</span>
+        <Sets numbers={state.collectedSets[pid]} />
       </div>
-
-      <div style={{ display: "flex", gap: 4, justifyContent: "center", marginTop: 2 }}>
-        {Array.from({ length: 3 }).map((_, i) => {
-          const num = sets[i];
-          return num !== undefined ? (
-            <div
-              key={i}
-              style={{
-                width: 26,
-                height: 34,
-                borderRadius: 6,
-                background: `linear-gradient(135deg, ${playerColor}, ${withAlpha(playerColor, 0.75)})`,
-                color: "white",
-                fontFamily: FONT,
-                fontWeight: 900,
-                fontSize: 13,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: `0 2px 8px ${withAlpha(playerColor, 0.3)}`,
-              }}
+      <div className="nana-fan">
+        {cards.length === 0 && <span className="text-xs text-stone-500">伏せ札なし</span>}
+        {cards.map(({ id }, i) => {
+          const edge = i === 0 ? "min" : i === cards.length - 1 ? "max" : null;
+          // 扇の両端を手前に出す。伏せ札が多いほど中央を深く重ねる。
+          const offset = cards.length === 1 ? 0 : (i * 2) / (cards.length - 1) - 1;
+          const style = { transform: `translateY(${offset ** 2 * 4}px) rotate(${offset * 8}deg)` };
+          const back = (
+            <PlayingCard
+              faceDown
+              backColor="var(--nana-back)"
+              style={{ width: "100%", height: "100%", borderRadius: 6, backgroundSize: "14px 14px", backgroundPosition: "0 0, 7px 7px" }}
+            />
+          );
+          return edge ? (
+            <button
+              key={id}
+              className="nana-end"
+              style={style}
+              aria-label={actionName(name, edge)}
+              disabled={!isMyTurn || !!state.pendingResult}
+              onClick={() => onFlip(edge)}
             >
-              {num}
-            </div>
+              {back}
+              <span className="nana-tag">{edge.toUpperCase()}</span>
+            </button>
           ) : (
-            <div
-              key={i}
-              style={{
-                width: 26,
-                height: 34,
-                borderRadius: 6,
-                border: `1.5px dashed ${withAlpha(playerColor, 0.45)}`,
-                color: withAlpha(playerColor, 0.4),
-                fontSize: 14,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              +
-            </div>
+            <div key={id} className="nana-middle" aria-hidden="true" style={style}>{back}</div>
           );
         })}
       </div>

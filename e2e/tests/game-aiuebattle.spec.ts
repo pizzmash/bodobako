@@ -96,8 +96,6 @@ test.describe("あいうえバトル", () => {
     await expect(pageB.getByText("2〜7文字の言葉を入力してください")).toBeVisible({ timeout: 10_000 });
 
     // 両プレイヤーが「あ」を2文字入力して送信
-    // 注: BOARD_LAYOUT は BOARD_CHARS と表示順が異なるため .first() は「ー」になる
-    //     → filter({ hasText: "あ" }) でボタンを直接指定する
     // 「ああ×××××」を提出。相手も同じなので、バトルで「あ」を1回攻撃するだけで全員同時脱落
     async function submitWordAa(page: Page) {
       const charBtn = page.locator(".ab-char-btn").filter({ hasText: "あ" });
@@ -349,4 +347,63 @@ test.describe("あいうえバトル", () => {
     await contextA.close();
     await contextB.close();
   });
+});
+
+test("お題を検索して入力し、遊び方を閉じても書きかけの回答を保つ", async ({ page }) => {
+  await page.goto("/__dev/games/aiuebattle/full?board=1");
+  const board = page.locator("[data-game-board]");
+  await board.getByRole("button", { name: "すべてのお題" }).click();
+  await board.getByRole("searchbox", { name: "お題を検索" }).fill("めん");
+  await board.getByRole("button", { name: "めん類" }).click();
+  await expect(board.getByText("めん類", { exact: true })).toBeVisible();
+  for (const name of ["ら", "ー", "め", "ん"]) {
+    await board.getByRole("button", { name, exact: true }).click();
+  }
+  await board.getByRole("button", { name: "あいうえバトルの遊び方" }).click();
+  await expect(page.getByRole("dialog")).toContainText("最後まで残れば勝ち");
+  await page.keyboard.press("Escape");
+  await board.getByRole("button", { name: "確認" }).click();
+  await expect(page.getByRole("dialog")).toContainText("らーめん×××");
+  await board.getByRole("button", { name: "決定" }).click();
+  await expect(board.getByText("提出 1 / 5")).toBeVisible();
+  await expect(board.getByText("入力中", { exact: true })).toHaveCount(4);
+});
+
+test("PCの文字盤から自分の文字を攻撃すると、自分と相手の両方に命中する", async ({ page }) => {
+  await page.goto("/__dev/games/aiuebattle/battle?board=1");
+  const board = page.locator("[data-game-board]");
+  const key = board.getByRole("button", { name: "き", exact: true });
+  await expect(key).toHaveAccessibleDescription("自分の言葉にもあります");
+  await expect(board.getByRole("button", { name: "か", exact: true })).toHaveAccessibleDescription("");
+  await key.click();
+  await expect(key).toBeDisabled();
+  await expect(key).toHaveAccessibleDescription("攻撃済み");
+  const answers = board.getByRole("region", { name: "みんなの回答" });
+  await expect(answers.getByRole("group", { name: "すみれの回答" })).toContainText("??き????");
+  await expect(answers.locator(".ab-revealed")).toHaveCount(2);
+  await expect(board.getByRole("status")).toContainText("もう一度攻撃！");
+});
+
+test("自由入力した長いお題を小さい画面で読み返し、回答の編集を続けられる", async ({ page }) => {
+  await page.goto("/__dev/games/aiuebattle/full?board=1");
+  const board = page.locator("[data-game-board]");
+  const topic = "みんなで旅行するときに忘れずに持っていきたいものを教えてください";
+  for (const [width, height] of [[529, 665], [480, 320]]) {
+    await page.setViewportSize({ width, height });
+    await expect(board.getByRole("button", { name: "決定" })).toBeInViewport({ ratio: .99 });
+    await expect(board.getByRole("button", { name: "すべてのお題" })).toBeInViewport({ ratio: .99 });
+  }
+  const input = board.getByLabel("自由にお題を入力");
+  await input.fill(topic);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(input).toHaveValue(topic);
+  await board.getByRole("button", { name: "決定" }).click();
+  await board.getByRole("button", { name: "か", exact: true }).click();
+  const read = board.getByRole("button", { name: "お題の全文を表示" });
+  await expect(read).toBeInViewport({ ratio: 1 });
+  await read.click();
+  await expect(page.getByRole("dialog", { name: "今回のお題" })).toContainText(topic);
+  await page.getByRole("button", { name: "閉じる" }).click();
+  await expect(board.getByText("1 / 7 文字")).toBeVisible();
+  await expect(board.getByRole("button", { name: "確認" })).toBeInViewport({ ratio: 1 });
 });

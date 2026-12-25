@@ -4,13 +4,14 @@ import { useState } from "react";
 import { C, FONT, MAX_WIN_CHIPS } from "./constants";
 
 interface ConfiguringPanelProps {
+  compact: boolean;
   state: HyperRobotState;
   isHost: boolean;
   onStartGame: (winChips: number) => void;
   getName: (pid: string) => string;
 }
 
-export function ConfiguringPanel({ state, isHost, onStartGame, getName }: ConfiguringPanelProps) {
+export function ConfiguringPanel({ compact, state, isHost, onStartGame, getName }: ConfiguringPanelProps) {
   const recommended = getWinChips(state.playerIds.length);
   const [winChips, setWinChips] = useState(recommended);
 
@@ -40,16 +41,18 @@ export function ConfiguringPanel({ state, isHost, onStartGame, getName }: Config
 
   return (
     <div
-      className="rounded-2xl flex flex-col gap-4 p-5"
+      className={compact ? "hr-controls rounded-2xl flex flex-col gap-2 p-3" : "rounded-2xl flex flex-col gap-4 p-5"}
       style={{ background: C.card, border: `1px solid ${C.cardBorder}`, fontFamily: FONT }}
     >
       <div>
-        <h3 className="text-base font-bold" style={{ color: C.text }}>
+        <h3 className="hr-config-title text-base font-bold" style={{ color: C.text }}>
           ゲーム設定
         </h3>
-        <p className="text-xs mt-0.5" style={{ color: C.muted }}>
-          参加者: {state.playerIds.map(getName).join("、")}
-        </p>
+        {!compact && (
+          <p className="text-xs mt-0.5 break-all" style={{ color: C.muted }}>
+            参加者: {state.playerIds.map(getName).join("、")}
+          </p>
+        )}
       </div>
 
       {/* 勝利チップ数 */}
@@ -57,8 +60,9 @@ export function ConfiguringPanel({ state, isHost, onStartGame, getName }: Config
         <label className="text-sm font-semibold" style={{ color: C.text }}>
           勝利に必要なチップ数
         </label>
-        <div className="flex items-center gap-3">
+        <div className={compact ? "flex items-center gap-1.5" : "flex items-center gap-3"}>
           <button
+            aria-label="チップ数を減らす"
             className="w-9 h-9 rounded-lg font-bold text-lg flex items-center justify-center cursor-pointer"
             style={{ background: C.primaryLight, color: C.secondary, border: `1px solid ${C.cardBorder}` }}
             onClick={() => setWinChips((v) => Math.max(1, v - 1))}
@@ -69,6 +73,7 @@ export function ConfiguringPanel({ state, isHost, onStartGame, getName }: Config
             {winChips}
           </span>
           <button
+            aria-label="チップ数を増やす"
             className="w-9 h-9 rounded-lg font-bold text-lg flex items-center justify-center cursor-pointer"
             style={{ background: C.primaryLight, color: C.secondary, border: `1px solid ${C.cardBorder}` }}
             onClick={() => setWinChips((v) => Math.min(MAX_WIN_CHIPS, v + 1))}

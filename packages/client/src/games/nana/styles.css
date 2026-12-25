@@ -1,0 +1,326 @@
+/* Nana */
+@keyframes nana-reveal {
+  0%   { transform: rotateY(90deg) scale(0.8);    opacity: 0; }
+  60%  { transform: rotateY(-10deg) scale(1.05);  opacity: 1; }
+  100% { transform: rotateY(0deg) scale(1);        opacity: 1; }
+}
+@keyframes nana-set-acquired {
+  0%   { transform: scale(0.7) translateY(10px);  opacity: 0; }
+  60%  { transform: scale(1.1) translateY(-4px); }
+  100% { transform: scale(1) translateY(0);        opacity: 1; }
+}
+@keyframes nana-bounce {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-4px); }
+}
+@layer components {
+  /* ---- Nana ---- */
+  .nana-field-card { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+  .nana-field-card.clickable:hover { transform: translateY(-8px); box-shadow: 0 12px 24px rgba(244,157,37,0.35) !important; }
+  .nana-minmax-btn { transition: background 0.15s, border-color 0.15s, transform 0.1s; }
+  .nana-minmax-btn:hover:not(:disabled) { background: rgba(244,157,37,0.15) !important; border-color: #f49d25 !important; transform: translateY(-1px); }
+  .nana-minmax-btn:active:not(:disabled) { transform: translateY(0); }
+  .nana-minmax-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .nana-hand-card { transition: transform 0.15s ease; }
+  .nana-hand-card.clickable:hover { transform: translateY(-6px); }
+  .nana-card-revealed { animation: nana-reveal 0.3s ease-out; transform-origin: center; }
+  .nana-set-acquired { animation: nana-set-acquired 0.4s cubic-bezier(0.175,0.885,0.32,1.275); }
+  .nana-guide-banner { animation: nana-bounce 2s ease-in-out infinite; }
+  .nana-bottom-nav-btn { transition: background 0.15s, color 0.15s; }
+  .nana-bottom-nav-btn:hover { background: rgba(244,157,37,0.08) !important; }
+}
+
+/* 手元のカードと今ターンのカードは全画面で同じ意匠を使う。 */
+.nana-my-hand {
+  grid-area: hand;
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  background: white;
+  color: #1e293b;
+  border-top: 1px solid #e2e8f0;
+  padding: 4px 0 0;
+}
+.nana-hand-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.nana-hand-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 8px 14px;
+  height: calc(var(--nana-hand-h, 91px) + 22px);
+}
+.nana-hand-card {
+  position: relative;
+  flex: 0 1 var(--nana-hand-w, 68px);
+  min-width: 0;
+  height: 100%;
+}
+.nana-face {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border-radius: 8px;
+  border: 2px solid #e2e8f0;
+  background: #f8f7f5;
+  box-shadow: 0 2px 6px #00000014;
+  font-size: var(--nana-hand-font, 33px);
+  font-weight: 900;
+}
+.nana-hand-card[data-flipped] .nana-face { opacity: .5; background: #e2e8f0; }
+button.nana-hand-card { min-width: 44px; }
+button.nana-hand-card .nana-face {
+  border-color: var(--nana-color);
+  color: var(--nana-color);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--nana-color) 20%, transparent);
+}
+.nana-tag {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--nana-color);
+  color: white;
+  font-size: 8px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.nana-slot {
+  width: var(--nana-history-w, 52px);
+  height: var(--nana-history-h, 70px);
+  border-radius: 8px;
+}
+.nana-slot:empty { border: 2px dashed #e2e8f0; opacity: .45; }
+.nana-history {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+}
+.nana-history-title { font-size: 11px; color: #94a3b8; font-weight: 600; letter-spacing: .06em; }
+.nana-flips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.nana-compact {
+  height: var(--game-height);
+  transition-property: none;
+  color: #1e293b;
+  container: nana / size;
+}
+.nana-table {
+  --nana-history-w: clamp(34px, 6.3cqh, min(11.5cqw, 52px));
+  --nana-banner-font: clamp(11px, 3.3cqw, 13px);
+  --nana-banner-px: 16px;
+  --nana-history-inset: 2px;
+  --nana-history-h: clamp(44px, 8.5cqh, min(15.5cqw, 70px));
+  --nana-history-font: clamp(17px, 3cqh, 22px);
+  --nana-hand-w: 52px;
+  --nana-hand-h: clamp(54px, 10cqh, 69px);
+  --nana-hand-font: clamp(20px, 3.6cqh, 25px);
+  --nana-back-h: clamp(44px, 8cqh, 62px);
+  --nana-back-w: clamp(38px, 6.2cqh, 46px);
+  display: grid;
+  grid-template-areas:
+    "status history help"
+    "opponents opponents opponents"
+    "field field field"
+    "prompt prompt prompt"
+    "hand hand hand";
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(96px, 1fr) auto auto;
+  height: 100%;
+  max-width: 600px;
+  margin: auto;
+  padding-top: clamp(6px, 1.25cqh, 14px);
+  row-gap: clamp(6px, 2cqh, 18px);
+}
+.nana-table button { touch-action: manipulation; }
+.nana-table button:active:enabled { filter: brightness(.92); }
+.nana-status { display: contents; }
+.nana-status [role=status] {
+  grid-area: status;
+  align-self: center;
+  margin-inline: clamp(10px, 5cqw, 22px) 6px;
+  font-size: clamp(14px, 4cqw, 16px);
+}
+.nana-book {
+  grid-area: help;
+  place-self: center end;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  margin-right: 16px;
+  color: #92400e;
+}
+.nana-table .nana-history { grid-area: history; }
+.nana-table .nana-history-title { color: #77634e; }
+.nana-table .nana-flips { gap: 5px; }
+.nana-table .nana-slot:empty { border-color: #c9bfb0; opacity: .7; background: #ffffff25; }
+.nana-table .nana-history .nana-card-revealed { padding-top: 10px; }
+
+.nana-prompt { grid-area: prompt; display: grid; place-items: center; min-height: 44px; }
+.nana-table .nana-confirm { min-height: 44px; }
+
+/* 対戦相手の伏せ札。両端の札そのものがタップ領域。 */
+.nana-opponents {
+  grid-area: opponents;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  padding-inline: 14px;
+  gap: clamp(10px, 2.3cqh, 22px) clamp(16px, 5cqw, 24px);
+}
+.nana-seat {
+  --nana-back: color-mix(in srgb, var(--nana-color) 72%, #a9a29a);
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0,1fr);
+}
+.nana-seat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.nana-caption {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.nana-seat[aria-current=true] strong { text-decoration: underline 2px var(--nana-color); text-underline-offset: 3px; }
+.nana-table[data-players="4"] .nana-fan { max-width: calc((100cqw - 48px) / 2); }
+.nana-fan {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: calc(var(--nana-back-h) + 19px);
+  padding: 3px 6px 16px;
+  width: 100%;
+}
+.nana-middle { min-width: 0; flex: 0 1 10%; max-width: 17px; height: 100%; }
+.nana-middle > div { min-width: var(--nana-back-w); margin-left: calc((100% - var(--nana-back-w)) / 2); }
+.nana-end {
+  flex: 0 0 44px;
+  position: relative;
+  height: 100%;
+  display: grid;
+  justify-items: center;
+  isolation: isolate;
+  z-index: 1;
+}
+.nana-end > div { max-width: var(--nana-back-w); pointer-events: none; }
+.nana-end .nana-tag { background: #fff; color: #334155; font-size: 10px; bottom: -6px; box-shadow: 0 1px 4px #34271930; }
+.nana-end:disabled .nana-tag { color: #78716c; background: #f5f5f4; }
+.nana-field { grid-area: field; container-type: size; display: grid; place-items: center; padding-inline: 8px; }
+.nana-field > div {
+  --nana-card-width: min(76px, calc((100cqw + 6px) / var(--nana-cols) - 6px), max(44px, calc((100cqh - 6px) * .38)));
+  grid-auto-rows: min(calc(var(--nana-card-width) * 1.34), calc((100cqh - 6px) / 2));
+}
+.nana-field > div > div,
+.nana-field .nana-field-card > div { width: 100% !important; height: 100% !important; }
+.nana-field .nana-field-card { min-width: 0; min-height: 0; border-radius: 8px; }
+.nana-field .nana-field-card:enabled:hover, .nana-table .nana-hand-card:hover { transform: none; }
+.nana-table .nana-hand-row:is([data-count="10"], [data-count="9"], [data-count="8"]) {
+  gap: 2px;
+}
+.nana-table .nana-hand-row:is([data-count="10"], [data-count="9"], [data-count="8"]) div.nana-hand-card {
+  --nana-hand-font: clamp(16px, 4.7cqw, 24px);
+}
+.nana-table .nana-hand-card .nana-tag { font-size: 9px; }
+
+/* 背の低い画面では確認操作を上段に置き、全員の手札を画面内に収める。 */
+@container nana (height < 575px) {
+  .nana-table {
+    --nana-confirm-padding: 5px 9px;
+    --nana-banner-font: 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "status history" "opponents opponents" "field field" "hand hand";
+    grid-template-rows: auto auto minmax(96px, 1fr) auto;
+    row-gap: 6px;
+  }
+  .nana-status { grid-area: status; display: flex; align-items: center; margin-inline: 8px; gap: 4px; font-size: 14px; }
+  .nana-status [role=status] { margin: 0; font-size: 14px; }
+  .nana-book { margin-right: 0; }
+  .nana-table .nana-history { margin-right: 16px; }
+  .nana-history-title, .nana-book span, .nana-prompt { display: none; }
+  .nana-table:has(.nana-confirm) .nana-status { display: none; }
+  .nana-table:has(.nana-confirm) .nana-prompt { display: grid; grid-area: status; }
+  .nana-opponents { row-gap: 8px; }
+}
+@container nana (width >= 460px) and (height <= 490px) {
+  .nana-table {
+    --nana-history-w: clamp(32px, 6.4cqw, 34px);
+    --nana-source-pad: 2px;
+    --nana-hand-h: clamp(44px, 17cqh, 63px);
+    --nana-hand-font: 20px;
+    --nana-back-h: clamp(44px, 18cqh, 58px);
+    --nana-back-w: clamp(34px, 14cqh, 44px);
+    grid-template-areas: "status history opponents" "field field opponents" "hand hand opponents";
+    grid-template-columns: minmax(0, 1fr) auto minmax(215px, 46%);
+    grid-template-rows: auto minmax(96px, 1fr) auto;
+    max-width: none;
+    row-gap: 4px;
+    padding-top: 4px;
+  }
+  .nana-table[data-players="2"] {
+    grid-template-areas: "status history opponents" "field field opponents" "hand hand hand";
+    grid-template-columns: minmax(0, 1fr) auto 35%;
+  }
+  .nana-opponents { gap: 14px 12px; padding-inline: 8px; }
+  .nana-caption { gap: 3px; font-size: 12px; }
+  .nana-status { margin-inline: 2px; gap: 0; }
+  .nana-table .nana-history { margin-right: 4px; }
+  .nana-table .nana-flips { gap: 3px; }
+  .nana-table .nana-hand-row { gap: 2px; padding: 5px 6px 10px; height: calc(var(--nana-hand-h) + 15px); }
+  .nana-table .nana-hand-title { margin-bottom: 0; }
+}
+
+@container nana (width >= 460px) and (width < 620px) and (height <= 490px) {
+  .nana-table[data-players="3"] { grid-template-columns: minmax(0, 1fr) auto 38%; }
+  .nana-opponents {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 3px;
+  }
+  .nana-table:is([data-players="4"], [data-players="5"]) .nana-seat {
+    grid-template-columns: minmax(0, 1fr) 61%;
+    align-items: center;
+  }
+  .nana-table:is([data-players="4"], [data-players="5"]) .nana-caption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-self: start;
+    text-align: left;
+    gap: 0;
+  }
+  .nana-table:is([data-players="4"], [data-players="5"]) .nana-fan {
+    height: clamp(52px, 22cqh, 76px);
+    padding: 0 0 8px;
+  }
+  .nana-end .nana-tag { bottom: 0; }
+}
+@container nana (width >= 460px) and (height < 244px) {
+  .nana-table { row-gap: 0; padding-top: 0; }
+  .nana-hand-title { line-height: 13px; }
+}

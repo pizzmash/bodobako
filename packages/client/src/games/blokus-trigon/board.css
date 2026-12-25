@@ -1,0 +1,7 @@
+
+
+@layer components {
+  /* ---- Blokus Trigon ---- */
+  @keyframes bkt-last-piece-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+  .bkt-last-piece { animation: bkt-last-piece-pulse 0.65s ease-in-out infinite; }
+}

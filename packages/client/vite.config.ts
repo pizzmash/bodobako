@@ -19,17 +19,11 @@ export default defineConfig(({ command }) => ({
         }
       },
     },
-    // E2E と単独の Game Lab は外部フォントの応答に依存させない。
-    (e2e || process.env.BODOBAKO_LAB === "1") && command === "serve" && {
-      name: "offline-fonts",
-      enforce: "pre",
-      transform(code, id) {
-        if (id.endsWith("/src/index.css")) {
-          return code.replace(/^@import url\('https:\/\/fonts\.googleapis\.com\/.*$/gm, "");
-        }
-      },
-    },
   ],
+  define: {
+    // E2E と単独の Game Lab は外部フォントを使わない。
+    "import.meta.env.BODOBAKO_OFFLINE_FONTS": command === "serve" && (e2e || process.env.BODOBAKO_LAB === "1"),
+  },
   cacheDir: e2e ? "node_modules/.vite-e2e" : undefined,
   resolve: command === "serve" ? {
     alias: {

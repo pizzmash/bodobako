@@ -4,6 +4,7 @@ import type { PlayerSlotProps } from "../../components/GameSidebar/PlayerCard";
 import { useRoom } from "../../context/RoomContext";
 import { withAlpha } from "../../lib/color";
 import { C, FONT, PLAYER_COLORS } from "./constants";
+import { HandActions } from "./OpponentArea";
 
 export function NanaPlayerSlot({ playerId: slotPlayerId, isMe }: PlayerSlotProps) {
   const { gameState, sendMove, playerId: myId, room } = useRoom();
@@ -18,26 +19,11 @@ export function NanaPlayerSlot({ playerId: slotPlayerId, isMe }: PlayerSlotProps
 
   const playerColor = PLAYER_COLORS[playerIndex % PLAYER_COLORS.length];
 
-  const flippedIdsSet = useMemo(
-    () => new Set(state?.turnFlips.map((f) => f.cardId) ?? []),
-    [state?.turnFlips]
-  );
-
   const hand = state?.hands[slotPlayerId] ?? [];
-  const activeCards = useMemo(
-    () => hand.filter((c) => !flippedIdsSet.has(c.id)),
-    [hand, flippedIdsSet]
-  );
   const sets = state?.collectedSets[slotPlayerId] ?? [];
-  const pendingResult = state?.pendingResult ?? null;
   const isMyTurn = state
     ? state.playerIds[state.currentPlayerIndex] === myId
     : false;
-
-  const canFlipMin =
-    isMyTurn && pendingResult === null && !isMe && activeCards.length >= 1;
-  const canFlipMax =
-    isMyTurn && pendingResult === null && !isMe && activeCards.length >= 2;
 
   if (!state) return null;
 
@@ -65,39 +51,13 @@ export function NanaPlayerSlot({ playerId: slotPlayerId, isMe }: PlayerSlotProps
         </span>
         {/* MIN / MAX ボタン（自分以外のプレイヤーのみ） */}
         {!isMe && (
-          <div style={{ display: "flex", gap: 4 }}>
-            {(["min", "max"] as const).map((pos) => {
-              const enabled = pos === "min" ? canFlipMin : canFlipMax;
-              return (
-                <button
-                  key={pos}
-                  className="nana-minmax-btn"
-                  disabled={!enabled}
-                  onClick={() =>
-                    sendMove({
-                      type: "flip-hand",
-                      targetPlayerId: slotPlayerId,
-                      position: pos,
-                    })
-                  }
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    padding: "2px 6px",
-                    border: `1px solid ${C.border}`,
-                    borderRadius: 4,
-                    background: "white",
-                    cursor: enabled ? "pointer" : "not-allowed",
-                    fontFamily: FONT,
-                    color: C.text,
-                    opacity: enabled ? 1 : 0.4,
-                  }}
-                >
-                  {pos === "min" ? "最小" : "最大"}
-                </button>
-              );
-            })}
-          </div>
+          <HandActions
+            pid={slotPlayerId}
+            name={room?.players[playerIndex]?.name ?? "相手"}
+            state={state}
+            isMyTurn={isMyTurn}
+            onFlip={position => sendMove({ type: "flip-hand", targetPlayerId: slotPlayerId, position })}
+          />
         )}
       </div>
 
