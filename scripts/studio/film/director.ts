@@ -3,6 +3,8 @@ import { hellapagosCards } from "../../../packages/shared/src/games/hellapagos/c
 import { actionNames, living, weatherName } from "../../../packages/shared/src/games/hellapagos/common.js";
 import type { HellapagosBoard } from "../../../packages/shared/src/games/hellapagos/types.js";
 import type { Moment, Replay } from "../replay.js";
+import { summarize } from "../stats.js";
+import { ledger, trustHistory } from "./charts.js";
 import { Paint, W, H, cream, dark, gold, ink, mint, ease, pop } from "./paint.js";
 import { actor, actors, ja, display, fps, palette, subtitleLines, type Clip, type Mood } from "./script.js";
 
@@ -22,7 +24,11 @@ export class Director extends Paint {
   clock = 0;
   level = 0;
   focus = "";
-  constructor(readonly replay: Replay, readonly boards = new Map<number, Image>()) { super(); }
+  readonly stats: ReturnType<typeof summarize>;
+  constructor(readonly replay: Replay, readonly boards = new Map<number, Image>()) {
+    super();
+    this.stats = summarize(replay);
+  }
 
   get state() { return this.replay.positions[this.e.position].state; }
   get look() { return palette[actor(this.focus)]; }
@@ -52,6 +58,8 @@ export class Director extends Paint {
       case "cast": this.table(true); break;
       case "table": this.table(false); break;
       case "board": this.board(); break;
+      case "ledger": ledger(this, this.replay.ids, this.stats.totals, c, this.t); break;
+      case "history": trustHistory(this, this.replay, c, this.focus, this.t); break;
       case "aside": this.aside(); break;
       case "hook": case "duet": this.duet(); break;
       case "vote": this.ballot(); break;
@@ -74,7 +82,7 @@ export class Director extends Paint {
   backdrop() {
     const { scene } = this.c;
     const night = ["camp", "dusk", "rescue", "vote", "discuss", "individual", "confirm", "tie", "crystal"].includes(this.b.phase);
-    const aftermath = this.e.stage === "salon" || ["ending", "result", "stats", "trust", "interview", "credits"].includes(scene);
+    const aftermath = this.e.stage === "salon" || ["ending", "result", "stats", "trust", "interview", "credits", "ledger"].includes(scene);
     const storm = this.sky === "storm" && !aftermath;
     const rain = !night && !!this.sky && !aftermath;
     const set = aftermath ? this.b.outcome?.escaped.length ? "voyage" : "sunset"

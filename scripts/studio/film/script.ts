@@ -12,7 +12,8 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
   SPICA: { ja: "スピカ", color: "#79e4a4", dark: "#087351" },
 };
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
-  "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board"] as const;
+  "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
+  "ledger", "history"] as const;
 export type Scene = typeof scenes[number];
 export type Music = "island" | "tension" | "sunset" | "none";
 export type Effect = "splash" | "wood" | "card" | "vote" | "bell" | "thud" | "wind" | "none";
@@ -65,12 +66,16 @@ export const display = (s: string) => actors.reduce((v, id) => v.replaceAll(id, 
 export function sourceText(replay: Replay, shot: Shot) {
   const e = replay.timeline[shot.event];
   if (!e) throw Error(`イベント #${shot.event} がありません`);
+  if (!scenes.includes(shot.scene)) throw Error("画面名が不正です " + shot.scene);
+  if (shot.scene === "ledger" && !replay.positions[e.position].state.board.outcome)
+    throw Error("最終集計は終局後に表示してください");
+  if ((shot.source === "privateComment") !== (shot.scene === "aside") ||
+      (shot.source === "review") !== (shot.scene === "interview"))
+    throw Error(`公開範囲と画面が一致しません #${shot.event}`);
   if (!shot.source) return;
   const text = shot.source === "review" ? e.reply?.review?.[shot.reviewIndex ?? 0] : e.reply?.[shot.source];
-  if (!text || !e.id || !text.includes(shot.text) || (shot.focus && shot.focus !== e.id))
+  if (!text || !e.id || !shot.text || !text.includes(shot.text) || (shot.focus && shot.focus !== e.id))
     throw Error(`イベント #${shot.event} と引用が一致しません ${shot.text}`);
-  if ((shot.source === "privateComment") !== (shot.scene === "aside"))
-    throw Error(`公開範囲と画面が一致しません #${shot.event}`);
   return actor(e.id);
 }
 

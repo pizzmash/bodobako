@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { finishedFixture } from "./fixture.js";
 import { buildReplay } from "./replay.js";
+import { traces } from "./film/charts.js";
 import { sourceText, subtitleLines, type Shot } from "./film/script.js";
 import { recipe, srt, timeline, voices, waveform } from "./film/voice.js";
 
@@ -38,4 +39,19 @@ test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声�
   assert.equal(clips[0].voiceFrames, 30);
   assert(clips[0].start + clips[0].lead + 30 < clips[1].start);
   assert.match(srt(clips), /00:00:00,100 --> 00:00:01,233/);
+});
+
+test("信頼度は本人が申告した時だけ記録し、将来の更新や未申告を補わない", () => {
+  const r = buildReplay(finishedFixture());
+  const first = r.timeline.findIndex(e => e.reply?.trust?.A === 70);
+  const event = r.timeline.findIndex((e, i) => i > first && e.id === "D" && e.stage === "play");
+  r.timeline[event].reply = { id: "D", at: 1, trust: { A: 0, B: 48 } };
+  const previous = traces(r, first, "D");
+  assert.deepEqual(previous.find(row => row.id === "A")?.values, [{ turn: r.timeline[first].turn, value: 70 }]);
+  assert.deepEqual(previous.find(row => row.id === "B")?.values, []);
+  const now = traces(r, event, "D");
+  assert.equal(now.find(row => row.id === "A")?.values.at(-1)?.value, 0);
+  assert.equal(now.find(row => row.id === "B")?.values.at(-1)?.value, 48);
+  assert.throws(() => sourceText(r, { event, scene: "ledger", text: "まだ途中" }));
+  assert.throws(() => sourceText(r, { event, scene: "aside", text: "無出典" }));
 });
