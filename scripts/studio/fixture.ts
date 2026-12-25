@@ -41,3 +41,29 @@ export function toBallot() {
   send(m);
   return m;
 }
+
+// 公開前の特定の投票と取材前後を検査するため、固定入力を最後まで通す。
+export function toInterview() {
+  const m = toBallot();
+  send(m, { C: { action: "vote A" }, D: { action: "vote A" }, A: { action: "vote B" },
+    B: { action: "vote A" }, E: { action: "vote B" } });
+  send(m);
+  send(m, { A: { action: "concede" } });
+  send(m);
+  send(m, { C: { action: "vote B" }, D: { action: "vote C" }, B: { action: "vote C" }, E: { action: "vote C" } });
+  send(m);
+  send(m, { C: { action: "concede" } });
+  send(m, { E: { action: "advance" } });
+  send(m, { B: { action: "advance" } });
+  send(m);
+  for (const id of ["B","E","D"]) {
+    send(m, { [id]: { action: "water" } });
+    send(m, { [id]: { action: "advance" } });
+  }
+  send(m);
+  send(m, { B: { action: "advance" } });
+  send(m);
+  send(m, { B: { action: "advance" } });
+  send(m, { B: { action: "concede" }, E: { action: "concede" }, D: { action: "concede" } });
+  return m;
+}

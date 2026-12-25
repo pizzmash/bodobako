@@ -26,6 +26,7 @@ export interface Round {
   asked: boolean;
   replies: Reply[];
   moves: Step[];
+  messages: string[];
   deferred: string[];
   digest: string;
 }
@@ -153,7 +154,7 @@ export class Match {
     // 同じ局面への申し出を席順に処理。応答速度で優先順位が変わらない。
     const order = [...ids.slice(b.leader), ...ids.slice(0, b.leader)];
     const replies = this.record.waiting.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-    const moves: Step[] = [], deferred: string[] = [];
+    const moves: Step[] = [], deferred: string[] = [], messages: string[] = [];
     const entries = replies.flatMap(r => r.action
       ? [{ playerId: r.id, move: parseAction(this.state, r.id, r.action)! }] : []);
     const interrupt = entries.some(e => !changesPhase(e.move));
@@ -163,10 +164,13 @@ export class Match {
         deferred.push(playerId);
         continue;
       }
+      const previous = this.state.board.log[0]?.seq ?? 0;
       this.table.state = game.applyMove(this.state, move, playerId, rng);
+      for (const e of this.state.board.log.filter(e => e.seq > previous).reverse())
+        messages.push(e.playerId + " " + e.message);
       moves.push({ playerId, move });
     }
-    this.record.rounds.push({ stage, step: b.step, asked: b.asked, replies, moves, deferred, digest: digest(this.state) });
+    this.record.rounds.push({ stage, step: b.step, asked: b.asked, replies, moves, messages, deferred, digest: digest(this.state) });
     this.record.waiting = [];
   }
 }

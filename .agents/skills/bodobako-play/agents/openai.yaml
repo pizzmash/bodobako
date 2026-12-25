@@ -1,0 +1,4 @@
+interface:
+  display_name: "ボド箱でAI対戦"
+  short_description: "ボド箱で独立した席による対戦を進行し、記録とリプレイを検証する"
+  default_prompt: "$bodobako-play でボド箱のヘルパゴスを独立した5席で遊び、進行とリプレイを記録してください。"
