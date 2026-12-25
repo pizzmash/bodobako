@@ -10,7 +10,7 @@ import { buildReplay } from "./replay.js";
 import { dailyTurns } from "./decisions.js";
 import { guideData, writeGuide } from "./film/contest/guide.js";
 import { revealedVotes } from "./film/contest/conflict.js";
-import { contrast, weaponsAt } from "./film/contest/evidence.js";
+import { contrast, provisions, weaponsAt } from "./film/contest/evidence.js";
 import { contestCoverage } from "./film/contest/coverage.js";
 import { timeline } from "./film/voice.js";
 import type { Shot } from "./film/script.js";
@@ -71,6 +71,22 @@ test("未開票の投票先を出さず、天候・全員の手札・各手番�
   assert.deepEqual([...final.missingDays,...final.missingActions,...final.missingVotes,...final.omittedExits],[]);
   assert.deepEqual(contestCoverage(replay,all.filter(c=>c.event!==4)).summary.missingActions,[4]);
   assert.throws(()=>contestCoverage(replay,[{...clips[0],scene:"exit",event:1}]));
+});
+
+test("不足時に共有できる札、指名された本人を直接助けられる札、まだ使えない札を区別する",()=>{
+  const r=buildReplay(colorFixture());
+  const resources=(event:number)=>provisions(r,r.timeline[event].position);
+  assert.throws(()=>resources(1));
+  const before=resources(28);
+  assert.equal(before.resource,"food");
+  assert.equal(before.rows[0].status,"今は使えない");
+  assert.equal(before.rows[2].status,"共有");
+  const after=resources(35);
+  assert.equal(after.rows[0].status,"赤を救済");
+  assert.equal(after.rows[2].status,"赤を救済・共有");
+  assert.deepEqual(after.rows[2].save,["RED"]);
+  assert.equal(after.rows[4].seat.cards.length,1);
+  assert.throws(()=>resources(54));
 });
 
 test("発言の対比は本人の公開した言葉と実際の行動・開票済みの票だけを使う",()=>{

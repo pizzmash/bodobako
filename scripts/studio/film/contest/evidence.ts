@@ -1,5 +1,5 @@
-import type { HellapagosKind as Kind } from "../../../../packages/shared/src/games/hellapagos/cards.js";
-import { actionNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
+import { supplies, type HellapagosKind as Kind } from "../../../../packages/shared/src/games/hellapagos/cards.js";
+import { actionNames, supplyNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
 import { atSeat, cardName, decisionAt, modeNames } from "../../decisions.js";
 import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
@@ -50,6 +50,57 @@ export function armory(d: Director) {
     const dy=19*(1-ease((d.t-i*.066)/.42));
     if(active)tab(d,1522,y+dy,265,64,row.state,sun);
     else d.text(row.state,1654,y+dy,41,row.state==="防げる"?aqua:pale);
+  });
+}
+
+// 札があっても対象や使える時機が限られる。直接の救済と共有在庫の補充を区別。
+export function provisions(r: Replay, p: number, key?: Shot["resource"]) {
+  const b=r.positions[p].state.board;
+  const resource=key??b.need;
+  if(!resource || b.outcome)throw Error("配給または航海に使う物資を指定してください");
+  const rows=r.ids.map((id,i)=>{
+    const seat=atSeat(r,p,id);
+    const cards=seat.cards.filter(c=>supplies[c.kind]?.resource===resource ||
+      (resource==="rafts" && c.kind==="plank") ||
+      (!b.voyage && resource!=="rafts" && c.kind==="basket") ||
+      (resource==="food" && c.kind==="bbq" && c.usable));
+    const modes=new Set(cards.flatMap(c=>c.modes));
+    const save=[...new Set(cards.flatMap(c=>c.uses.filter(([a])=>a==="save"||a==="safeSave").flatMap(a=>a.slice(1))))];
+    const options=[
+      ...(save.length ? [save.length===1?ja(save[0])+"を救済":"対象を選んで救済"] : []),
+      ...(modes.has("share")||modes.has("safeShare") ? ["共有"] : []),
+      ...(modes.has("reserve")?["予約"]:[]),
+      ...(modes.has("cancel")?["予約解除"]:[]),
+      ...cards.filter(c=>c.modes.includes("play")).map(c=>c.kind==="basket"?"全員に配給":c.kind==="plank"?"いかだ作成":"食料に変換"),
+    ];
+    const status=options.join("・") || (b.seats[i].death?"脱落":cards.length?"今は使えない":"—");
+    return {id,seat:{...seat,cards},save,possible:!!options.length,status};
+  });
+  return {resource,rows};
+}
+
+export function rescue(d: Director) {
+  const {b,c,e,replay}=d;
+  const {resource,rows}=provisions(replay,e.position,c.resource);
+  const name=supplyNames[resource];
+  header(d,b,b.voyage?"航海用":"配給用");
+  d.rect(0,top,W,floor-top,"#031728f2");
+  const who=b.nominee===null||resource!==b.need?"":ja(replay.ids[b.nominee]);
+  d.text(c.title??(who?"指名された"+who+"を助けられる？":"誰が"+name+"を出せる？"),75,190,59,white,"left","Display",1187);
+  d.text(c.detail??"カードの使用のみ。譲渡は別",1833,193,37,aqua,"right","Heavy",607);
+  d.text("席",176,281,37,pale);
+  d.text(name+"に関係する手札",353,281,40,white,"left");
+  d.text("いま使える手",1539,281,40,sun);
+  rows.forEach(({id,seat,possible,status},i)=>{
+    const y=369+i*101;
+    const color=palette[player(id)].color;
+    d.rect(61,y-46,1797,92,who===ja(id)?"#80213e":i%2?"#162e44":"#102339",13,who===ja(id)?red:"#273f53",3);
+    pawn(d,id,126,y+39,83,.41,{out:status==="脱落",mute:true});
+    d.text(ja(id),224,y,47,color,"center","Display");
+    if (seat.cards.length)strip(d,seat,326,y,919,92);
+    else d.text("該当なし",351,y,34,pale,"left");
+    if(possible)tab(d,1288,y,509,66,status,sun);
+    else d.text(status,1541,y,39,pale);
   });
 }
 
