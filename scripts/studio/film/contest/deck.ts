@@ -15,6 +15,29 @@ export function groups(seat: SeatInfo) {
   return result;
 }
 
+// 「銃」と「ボードゲーム」を同じ幅にすると、長い名前だけが極端に縮む。
+// 行ごとに文字数と絵の余白で幅を分け、折り返しても手札の順番を変えない。
+export function cardRows(seat: SeatInfo, width: number, limit: number) {
+  const all = groups(seat);
+  if (!all.length) return [];
+  const rows = Math.ceil(all.length / limit);
+  const cols = Math.ceil(all.length / rows);
+  return Array.from({length:rows}, (_,row) => {
+    const cards = all.slice(row*cols, (row+1)*cols).map(card => {
+      const text = card.name + (card.count > 1 ? "×"+card.count : "");
+      return { card, text, weight:98+text.length*35 };
+    });
+    const total = cards.reduce((sum,item) => sum+item.weight,0);
+    let x = 0;
+    return cards.map(({card,text,weight}) => {
+      const w = Math.min(320, width*weight/total);
+      const box = {card,text,x,w};
+      x += w;
+      return box;
+    });
+  });
+}
+
 export function gearLine(seat: SeatInfo) {
   if (!seat.gear.length) return "装備なし";
   return "装備　" + [...new Set(seat.gear)].map(k => {
@@ -93,22 +116,18 @@ export function deck(d: Director, seat: SeatInfo, x: number, y: number, w: numbe
 
 // 幅に余裕があれば道具の絵も添える。最大枚数の行は二段にし、全員同じ並び順に保つ。
 export function strip(d: Director, seat: SeatInfo, x: number, y: number, w: number, h: number, draw = false) {
-  const list = groups(seat);
-  if (!list.length) return void d.text("手札なし",x+10,y,36,pale,"left");
-  const cols = Math.ceil(list.length / Math.ceil(list.length/6));
-  const rows = Math.ceil(list.length/cols);
-  const space = Math.min(w/cols,315);
-  const height = Math.min(h/rows,84);
-  list.forEach((card,i) => {
-    const left = x+(i%cols)*space;
-    const mid = y + (Math.floor(i/cols)-(rows-1)/2)*height;
-    const icon = Math.max(0,Math.min(height-14,space*.264,74));
+  const rows = cardRows(seat,w,Math.max(1,Math.min(6,Math.floor(w/220))));
+  if (!rows.length) return void d.text("手札なし",x+10,y,36,pale,"left");
+  const height = Math.min(h/rows.length,84);
+  rows.forEach((line,i) => line.forEach(({card,text,x:dx,w:space}) => {
+    const left = x+dx;
+    const mid = y + (i-(rows.length-1)/2)*height;
+    const icon = Math.max(0,Math.min(height-14,space*.35,66,Math.max(39,space-28-text.length*32)));
     const strong = (draw && card.drawn) || card.modes.includes("shoot");
     d.rect(left,mid-height/2+3,space-10,height-6,strong ? sun : paper,12);
     d.item(card.kind,left+icon/2+6,mid,icon);
-    d.text(card.name+(card.count > 1 ? "×"+card.count : ""),left+icon+11,mid,Math.min(38,height*.76),
-      edge,"left","Heavy",space-icon-28);
-  });
+    d.text(text,left+icon+11,mid,Math.min(38,height*.76),edge,"left","Heavy",space-icon-28);
+  }));
 }
 
 export function inventory(d: Director) {

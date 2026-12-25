@@ -3,7 +3,7 @@ import { questions } from "../../match.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
 import { ja, palette, subtitleLines } from "../script.js";
-import { groups, strip } from "./deck.js";
+import { cardRows, strip } from "./deck.js";
 import { aqua, edge, floor, header, label, lanyard, navy, pale, paper, pawn, plate, player, red, sun, tab, top, white } from "./skin.js";
 
 function conversationTop(d: Director) {
@@ -67,23 +67,20 @@ export function table(d: Director) {
 
 function compactHand(d: Director,id: string,x: number,y: number,w: number) {
   const seat=atSeat(d.replay,d.e.position,id);
-  const cards=groups(seat);
+  const rows=cardRows(seat,w,4);
   const gear=seat.gear.map(cardName).join("・");
   lanyard(d,x+17,y,pale,.83);
   d.text(ja(id)+"の手札　"+seat.cards.length+"枚",x+52,y,36,white,"left","Heavy",273);
   if(gear)d.text("装備　"+gear,x+w,y,31,aqua,"right","Heavy",w-333);
-  if(!cards.length)return;
-  const cols=Math.min(cards.length,Math.ceil(cards.length/Math.ceil(cards.length/4)));
-  const rows=Math.ceil(cards.length/cols);
-  const width=Math.min(w/cols,285), height=Math.min(85,157/rows);
-  cards.forEach((card,i)=>{
-    const cx=x+(i%cols)*width,cy=y+37+Math.floor(i/cols)*height;
-    const icon=height>=61 ? Math.min(width*.265,height-15) : 0;
+  if(!rows.length)return;
+  const height=Math.min(85,157/rows.length);
+  rows.forEach((line,i)=>line.forEach(({card,text,x:dx,w:width})=>{
+    const cx=x+dx,cy=y+37+i*height;
+    const icon=height>=61 ? Math.min(width*.35,height-15,Math.max(36,width-24-text.length*32)) : 0;
     d.rect(cx,cy,width-8,height-6,card.modes.includes("shoot")?sun:paper,12);
     if(icon)d.item(card.kind,cx+6+icon/2,cy+height/2-3,icon);
-    d.text(card.name+(card.count>1?"×"+card.count:""),cx+icon+10,cy+height/2-3,Math.min(height*.67,34),
-      edge,"left","Heavy",width-icon-24);
-  });
+    d.text(text,cx+icon+10,cy+height/2-3,Math.min(height*.67,34),edge,"left","Heavy",width-icon-24);
+  }));
 }
 
 export function duet(d: Director) {

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { colorFixture, finishedFixture } from "./fixture.js";
 import { atSeat } from "./decisions.js";
-import { groups } from "./film/contest/deck.js";
+import { cardRows, groups } from "./film/contest/deck.js";
 import { receipts } from "./film/contest/conflict.js";
 import { attemptedReturn, bulletHistory } from "./film/contest/shots.js";
 import { contestCover, proofs } from "./film/contest/cover.js";
@@ -65,6 +65,28 @@ test("公開・非公開の取り違えと、実際にない引用を検出", ()
   assert.throws(() => sourceText(r, { ...before, echo: { event: 3, text: "今日は雨" } }));
   const line = "いかだが完成しても、配給のあとに飲み水と食料がもう一度必要になる。";
   assert.equal(subtitleLines(line).join(""), line);
+});
+
+test("２人分の手札を並べる場合も、長い札に広い幅を割き、重複と折り返しで順番を保つ", () => {
+  const seat = atSeat(buildReplay(colorFixture()),0,"GREEN");
+  const [c] = seat.cards;
+  seat.cards = [
+    {...c, kind:"gun", name:"銃"}, {...c, kind:"game", name:"ボードゲーム"},
+    {...c, kind:"shield", name:"トタン板"}, {...c, kind:"bullet", name:"弾丸"},
+    {...c, kind:"bullet", name:"弾丸"}, {...c, kind:"dirty", name:"にごった水"},
+  ];
+  const rows = cardRows(seat,842,4);
+  assert.equal(rows.length,2);
+  assert.deepEqual(rows.flat().map(box => box.text),["銃","ボードゲーム","トタン板","弾丸×2","にごった水"]);
+  assert(rows[0][1].w > rows[0][0].w);
+  for (const row of rows) {
+    let end = 0;
+    for (const box of row) {
+      assert.equal(box.x,end);
+      end += box.w;
+    }
+    assert(end <= 842.001);
+  }
 });
 
 test("収録時の誤読を避け、任意の改行指定でも字幕原文を保持する", () => {

@@ -188,8 +188,8 @@ export function finish(d: Director) {
   (c.items??[]).forEach((text,i)=>d.text(text,99,560+75*i,43,white,"left","Heavy",1667,6,edge));
   if(!c.text) {
     for(const [i,id] of replay.ids.entries()){
-      pawn(d,id,411+275*i,993,195,(2-i)*.28,{mute:true});
-      d.text(ja(id),411+275*i,1027,35,palette[player(id)].color,"center","Heavy",209,5,edge);
+      pawn(d,id,411+275*i,967,195,(2-i)*.28,{mute:true});
+      d.text(ja(id),411+275*i,1011,58,palette[player(id)].color,"center","Heavy",209,5,edge);
     }
     const remain=(1-d.p)*c.frames/30;
     if(remain<.95)d.rect(0,0,W,H,"rgba(6,15,27,"+(1-remain/.95)+")");
