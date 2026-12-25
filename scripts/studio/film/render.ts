@@ -5,6 +5,7 @@ import { basename, resolve } from "node:path";
 import { clearAllCache, loadImage } from "@napi-rs/canvas";
 import { captureBoards } from "./board.js";
 import { writeDesk } from "./review.js";
+import { writeGuide } from "./contest/guide.js";
 import { metadata, mp3 } from "./metadata.js";
 import { digest } from "../match.js";
 import { type Replay } from "../replay.js";
@@ -67,6 +68,7 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
   save("subtitles.srt", srt(clips));
   save("readings.tsv", readings(clips));
   writeDesk(replay, clips, resolve(folder, ".."));
+  if (contest) writeGuide(replay,clips,resolve(folder,".."));
   metadata(folder, clips, contest);
   console.log(clips.length + "カット・" + frames + "フレーム・" + (frames / fps).toFixed(3) + "秒");
   const wav = resolve(folder, "mix.wav");

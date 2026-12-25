@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self' file:; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>5人のAIとヘルパゴス　手札を見ながら観る</title>
+<style>
+*{box-sizing:border-box}html{background:#081421;color:#f6f6ef;font:16px/1.55 system-ui,'Yu Gothic UI',sans-serif;--line:#2d4254;--pad:clamp(14px,2.5vw,46px);--gold:#ffda38;--pale:#b5c5d7;--sea:#77efd1;--dark:#081421}body{margin:0}
+header,.spread,.inline,nav,.intro,.cardhead,.status{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.spread,.intro,.status{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding:13px var(--pad);background:#0d1c30}
+h1,h2,h3,p,ul{margin:0}h1{font-size:clamp(17px,1.5vw,24px);display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+h1 b{font-size:15px;letter-spacing:.07em;color:#081421;background:var(--gold);padding:3px 12px 4px;transform:skew(-7deg)}
+small,.sub,summary{font-size:14px;color:var(--pale)}
+button,select,a{font:inherit;cursor:pointer;border:1px solid #385166;color:inherit;background:#14273b;border-radius:9px;padding:8px 12px;min-width:0;max-width:100%;font-weight:650;transition:background-color .14s,color .14s}
+button:hover,select:hover,a:hover{border-color:#92a7b7;background:#1f3a4e}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.43;cursor:default}a{text-decoration:none;color:#ffdc57}a[href$="mp4"]{padding:6px 13px;font-size:14px}
+button[aria-pressed=true]{background:var(--gold);color:var(--dark);border-color:transparent}
+main{max-width:2000px;margin:auto;padding:22px var(--pad) 48px;display:grid;grid-template-columns:minmax(0,1.62fr) minmax(420px,1fr);gap:clamp(18px,2vw,42px);align-items:start}
+section,aside{min-width:0}video{width:100%;display:block;background:#030913;aspect-ratio:16/9;border-radius:13px}
+nav{padding:14px 0;gap:8px}nav select{flex:1;min-width:95px}#follow{color:var(--gold)}#follow[aria-pressed=true]{color:var(--dark)}
+#days{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#days button{font-size:15px;padding:7px 10px;font-weight:700}
+h2{font-size:21px;font-weight:850}h3{font-size:17px;margin-bottom:9px}
+#table{margin:4px 0 15px;padding:16px 19px;background:#101f30;border-radius:12px}
+#table h2{font-size:18px}#table .chars{margin-left:auto}
+#archive{display:flex;align-items:center;column-gap:8px;flex-wrap:wrap;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+#archive input{flex:1;min-width:50px;accent-color:var(--gold);margin:0 6px}#archive output{font-variant-numeric:tabular-nums;font-size:14px;color:var(--pale)}
+#archive button{font-size:14px;padding:8px 11px}
+#scene{margin-top:13px;line-height:1.6;font-size:18px;font-weight:760;overflow-wrap:anywhere}
+details{border-top:1px solid var(--line);margin-top:12px;padding:12px 2px;font-size:15px}summary{cursor:pointer;font-weight:700;font-size:16px;color:var(--sea)}details div,details p{margin-top:8px}#how li{margin:7px 0}
+#how ul{padding:0 0 0 21px}#how b{color:#ffde70}
+#person{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:15px 0}
+#person button{padding:7px 0;display:grid;place-items:center;gap:1px;border:2px solid #263b4e;color:var(--color)}
+#person img{display:block;width:clamp(44px,4.7vw,76px);height:auto}#person button[aria-pressed=true]{background:var(--color);border-color:var(--color);color:var(--dark)}
+#person .dead img{filter:grayscale(1);opacity:.58}#person strong{font-size:20px}#person small{color:inherit;font-weight:bold;font-size:13px}
+#now{font-size:17px;color:var(--sea);font-weight:750}#active{font-size:20px}
+#jump button,#auto{font-size:14px;padding:6px 10px}
+#jump{display:flex;gap:6px;flex-wrap:wrap;color:var(--pale)}#jump button{color:var(--gold)}
+#place{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin:12px 0}#place b{font-size:25px;color:var(--gold)}
+#place span{font-size:14px}
+#stock{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:12px;padding:10px 0;margin-bottom:15px;background:#102338}
+#stock div{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;padding:0 2px;color:var(--pale);font-size:14px}
+#stock div+div{border-left:1px solid var(--line)}#stock strong{font-size:22px;color:white;font-variant-numeric:tabular-nums}
+#stock .art{width:32px}#gear{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:13px 0 18px}
+.art{aspect-ratio:1;flex:none;width:47px;border-radius:9px;background:#fff3d4 url('data:image/webp;base64,ITEM_SHEET') no-repeat;background-size:600% 600%;display:inline-block;vertical-align:middle}
+#act{margin-top:9px;display:grid;grid-template-columns:1fr 1fr;gap:8px}#act div{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:space-between;border-radius:9px;background:#0d3942;padding:10px 13px;border:1px solid #246654}
+#act strong{color:var(--sea);font-size:16px}#act .unavailable{background:#18293a;border-color:var(--line);color:#c3cfd9}#act .unavailable strong{font-size:14px;color:#b8c3d2}
+#condition{font-size:14px;color:var(--pale);margin-top:9px}
+#cards{display:grid;gap:8px;margin-top:9px}#cards details,#gear details{margin:0;padding:0;background:#13273b;border:0;border-radius:9px;overflow:hidden}
+#cards details[open],#gear details[open]{box-shadow:0 0 0 2px #3a6b84}
+#cards summary,#gear summary{display:flex;align-items:center;color:inherit;gap:10px;padding:9px 13px 9px 10px}
+#cards summary span{flex:1;min-width:0}#cards summary strong{display:block;font-size:16px}#cards summary small{font-size:14px;font-weight:550;display:block}
+summary::-webkit-details-marker{display:none}
+#cards summary:after,#gear summary:after{content:'＋';color:var(--pale);font-size:17px}
+#cards details[open] summary:after,#gear details[open] summary:after{content:'－'}
+#cards em{font-style:normal;font-size:13px;font-weight:bold;color:#d3d8e0;border-radius:6px;padding:4px 8px;background:#273d51;max-width:40%}
+#cards em.ok{background:#135344;color:#8bffdb}#cards em.ready{background:#702837;color:#ffd6d8}
+#cards p,#gear p{margin:0;padding:0 14px 12px;font-size:15px;color:#d5e4f2}
+#cards p+p{color:var(--sea)}#gear summary{font-size:15px;padding:4px 8px;gap:5px}#gear .art{width:29px}
+#cards .fresh{color:#ffdd72}#more{font-size:15px;margin:13px 0 9px;line-height:1.7;color:var(--pale);white-space:pre-line}
+[hidden]{display:none!important}
+@media(min-width:1150px) and (min-height:785px){section{position:sticky;top:12px}}
+@media(max-width:1000px){main{grid-template-columns:1fr}#person img{width:63px}#how{margin-bottom:0}#stock .art{width:29px}}
+@media(max-width:580px){main{padding:12px;gap:6px}header{padding:12px}header small{display:none}header a{margin-left:auto}h1{gap:7px;font-size:16px}h1 b{font-size:14px}h2{font-size:18px}#table{padding:12px}nav{gap:5px}nav button,nav select{font-size:13px;padding:8px}#person img{width:49px}#person{gap:5px}#person strong{font-size:18px}#act div{padding:7px}#act strong{font-size:15px}#place{gap:4px}#place span{font-size:13px}#stock .art{display:none}#cards summary{gap:7px}#cards .art{width:40px}#stock div{gap:3px}#archive{row-gap:7px}#archive output{width:100%;text-align:right}#days button{font-size:14px;padding:6px 9px}}
+#playbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#101f30;border-radius:0 0 10px 10px;padding:8px}
+#playbar button{padding:6px 10px;font-size:14px}
+#playbar output{font-size:14px;font-variant-numeric:tabular-nums;color:var(--pale)}
+#playbar input{min-width:60px;flex:1;margin:0;accent-color:var(--gold);cursor:pointer}
+video{cursor:pointer;border-radius:10px 10px 0 0}
+@media(max-width:580px){#playbar input{order:-1;min-width:100%;height:22px}#playbar button{font-size:13px;padding:7px}#playbar output{margin-right:auto}#playbar{gap:5px}header a[href$="mp4"]{font-size:12px;padding:4px 7px}#scene{font-size:16px}}
+</style>
+<header><h1><b>ボド箱</b>ヘルパゴス　全員の手札</h1><div class="inline"><small>視聴者用　対戦相手に伏せた情報も表示します</small><a href="film/movie.mp4">MP4 を開く ↗</a></div></header>
+<main>
+<section>
+<video id="video" src="film/movie.mp4" controls preload="metadata" playsinline></video>
+<div id="playbar" hidden><button id="play">再生</button><output id="clock"></output><input type="range" id="seek" min="0" step="0.01" value="0" aria-label="動画の再生位置"><button id="mute">消音</button><button id="full">全画面</button></div>
+<nav><button id="back" aria-label="前のカット">◀</button><select id="chapter" aria-label="章へ移動"></select><button id="next" aria-label="次のカット">▶</button><button id="follow" aria-pressed="true">映像に同期</button></nav>
+<div id="table">
+<div class="spread"><h2>日付で探す</h2><span id="pos" class="sub"></span></div>
+<div id="days"></div>
+<div id="archive">
+<button id="prev">前の局面</button><input type="range" min="0" value="0" id="range" aria-label="局面"><button id="forward">次の局面</button><output id="total"></output>
+</div>
+<p id="scene"></p><details id="extra"><summary>公開された処理</summary><div id="logs"></div></details>
+</div>
+<details id="how"><summary>初めて遊ぶ人へ　勝ち方と１日の流れ</summary>
+<ul>
+<li><b>勝利</b>　島を出られた全員が勝ち。生きていても島に残れば負け。今回は5人とも自分の勝利だけが目的です。</li>
+<li><b>朝</b>　天候を公開。リーダーから時計回り。マヒ中の人は手番を飛ばします。リーダーは原則、翌日には逆回りに交代します。</li>
+<li><b>手番</b>　水汲みは雨量ぶんの水。釣りは引いた玉の数字ぶんの食料。船あさりは自分だけがカードを引きます。通常は１日１回、この３つか伐採のどれかです。</li>
+<li><b>伐採</b>　まず木１本。追加は０〜５本。袋は白５個と黒１個。黒を引くと追加分を失い、通常は翌日の全員の行動が終わるまでマヒ。木６本で１人分のいかだが完成します。</li>
+<li><b>カード</b>　手番外にも使えます。交換は伏せて行い、約束に拘束力はありません。銃と弾丸を揃えれば射撃。防がれなければ相手は脱落し、射手が手札と装備した銃を受け取ります。</li>
+<li><b>配給</b>　生存者全員に水と食料が１つずつ必要。足りないとカードで補うか、誰を外すかの投票です。同票ならリーダーが決めます。指名後も救済が可能。配給開始時にその資源が０なら個別に確保します。</li>
+<li><b>出航</b>　配給した後に、もう一度、全員分の水、食料、いかだが必要です。７〜12日目のどこかで嵐が来た日は、出航に足りない分も救済や投票で調整。翌日はありません。</li>
+</ul></details>
+<details><summary>このページの見方</summary><p>映像に合わせて発言者や手番の人に切り替わります。４択の場面は、その人が選ぶ直前で止めて表示します。日付と色を選び、「手番へ」で映像の該当箇所を開けます。特定の色を選んだ後は、その人を追い続けます。「自動」で話者の追跡に戻ります。</p><p>局面のつまみを動かすと動画を一時停止し、映像に使わなかった操作も１手ずつ見られます。「映像に同期」を押すと再生位置に戻ります。</p></details>
+</section>
+<aside>
+<div class="spread"><h2>誰の手を見る？</h2><button id="auto" aria-pressed="true">自動</button></div>
+<div id="person" aria-label="プレイヤー"></div>
+<div class="status"><b id="active"></b><div id="jump"></div></div>
+<div id="place"></div><div id="stock"></div>
+<div class="spread"><h3 id="now">いまの行動</h3><b id="allowed" class="sub"></b></div>
+<div id="act"></div><div id="condition"></div><div id="more"></div>
+<div id="gear"></div>
+<div class="spread"><h2 id="handtitle">手札</h2><small>開くと効果と使い道を表示</small></div><div id="cards"></div>
+</aside></main>
+<script>
+"use strict";
+const data=GUIDE_DATA;
+const {ids,rows,days,cues,dictionary,cast,actions,modes}=data;
+const $=id=>document.getElementById(id);
+const element=(tag,text,cl="")=>{const z=document.createElement(tag);if(text!==undefined)z.textContent=text;z.className=cl;return z};
+const face=id=>{const img=element("img");img.src=cast[id].face;img.alt="";return img};
+const name=id=>cast[id]?.ja||"";
+const pic=i=>{const el=element("i",undefined,"art");el.style.backgroundPosition=(i%6)*20+"% "+Math.floor(i/6)*20+"%";return el};
+const time=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
+const video=$("video");
+let p=0, index=0, fixed="", selected=ids[0], sync=true, last="";
+const names=a=>a.map(name).join("・");
+function command(text,r){
+  const [verb,arg]=text.split(" ");
+  if(verb==="vote")return "投票先　"+name(arg);
+  if(verb==="decide")return "同票から選ぶ　"+name(arg);
+  if(verb==="advance")return ({"朝":"天候をめくる","行動後":"手番を終える","配給前":"配給を始める","不足":"投票へ","個別確保":"最終確認へ","出航判定":"出航を判定"})[r.phase]||"進行";
+  return {help:"救援要請",concede:"断念",acceptVenom:"解毒を受ける",takeHit:r.phase==="射撃"?"被弾を受け入れる":"マヒを受け入れる",closePeek:"確認を閉じる",dismiss:"交換を断る・撤回する"}[verb]||"";
+}
+function cardInfo(kind,c){
+  const card=dictionary[kind];
+  const root=element("details"),summary=element("summary"),box=element("span");
+  box.append(element("strong",card.name));
+  if(c){
+    root.dataset.key=c.key;
+    box.append(element("small",(c.drawn?"引いた札　":"")+card.hint,c.drawn?"fresh":""));
+  }
+  summary.append(pic(card.i),box);
+  if(c)summary.append(element("em",c.flag,c.modes.includes("shoot")?"ready":c.usable?"ok":""));
+  root.append(summary,element("p",card.effect));
+  if(c){
+    const how=c.uses.map(([mode,...args])=>[modes[mode],...args.map(a=>actions[a]||name(a))].filter(Boolean).join(" "));
+    const explanation=how.length?"いま使える手　"+how.join(" ／ "):"この局面では使用できません。";
+    root.append(element("p",explanation));
+  }
+  return root;
+}
+function seek(i){
+  index=Math.max(0,Math.min(cues.length-1,i));
+  sync=true;
+  video.currentTime=cues[index].time+(video.paused?cues[index].still:.002);
+  render();
+}
+function stopAt(position){
+  video.pause();sync=false;p=Math.max(0,Math.min(position,rows.length-1));render();
+}
+function jump(i,position){
+  if(i<0)stopAt(position);
+  else{video.pause();seek(i)}
+}
+function render(){
+  const cue=cues[index];
+  if(sync)p=cue.p;
+  const r=rows[p],day=days.find(d=>d.day===r.day);
+  selected=fixed||(sync&&cue.who)||r.pending||r.lead;
+  const i=ids.indexOf(selected),seat=r.seats[i],turns=day.turns[i],n=name(selected);
+  $("follow").setAttribute("aria-pressed",String(sync));
+  $("follow").textContent=sync?"映像に同期中":"映像に同期";
+  $("auto").setAttribute("aria-pressed",String(!fixed));
+  $("chapter").value=String(Math.max(0,cues.findLastIndex((c,i)=>c.chapter&&i<=index)));
+  $("back").disabled=index===0;$("next").disabled=index===cues.length-1;
+  $("pos").textContent=sync&&cue.before?"選ぶ直前の局面":sync?"映像と連動":"手動で確認中";
+  $("range").value=p;
+  $("total").textContent=(p+1)+" / "+rows.length;
+  $("prev").disabled=!p;$("forward").disabled=p===rows.length-1;
+  const key=[p,selected,fixed,sync].join("-");
+  if(key===last)return;
+  const same=last.split("-")[1]===selected;
+  const expanded=same?[...$("cards").querySelectorAll("details[open]")].map(d=>d.dataset.key):[];
+  last=key;
+  $("scene").textContent=r.message;
+  $("logs").textContent=r.logs;
+  $("extra").hidden=!r.logs||r.logs===r.message;
+  [...$("days").children].forEach((b,j)=>b.setAttribute("aria-pressed",String(days[j].day===r.day)));
+  [...$("person").children].forEach((b,j)=>{
+    const s=r.seats[j];
+    b.setAttribute("aria-pressed",String(i===j));b.classList.toggle("dead",s.status.endsWith("脱落"));
+    b.querySelector("small").textContent=s.status.endsWith("脱落")?"脱落":s.cards.length+"枚";
+  });
+  $("active").textContent=n+"　"+seat.status;$("active").style.color=cast[selected].color;
+  $("jump").replaceChildren();
+  if(!turns.length)$("jump").textContent="この日の行動なし";
+  for(const [j,t] of turns.entries()){
+    const button=element("button",n+"の手番へ"+(turns.length>1?" "+(j+1):""));
+    button.addEventListener("click",()=>{fixed=selected;jump(t.cue,t.p)});
+    $("jump").append(button);
+  }
+  $("place").replaceChildren(element("b",r.day+"日目"),element("span",r.weather.name+(r.weather.rain===undefined?"":"　雨量"+r.weather.rain)),
+    element("span","／ 生存"+r.living+"人"),element("span","／ リーダー "+name(r.lead)),element("span","／ "+r.phase+(r.need?"・"+r.need:"")));
+  $("stock").replaceChildren();
+  ["水","食料","木材","いかだ"].forEach((word,j)=>{
+    const cell=element("div");cell.append(pic([0,3,34,35][j]),element("span",word),element("strong",r.supply[j]));$("stock").append(cell);
+  });
+  $("now").textContent=seat.hasTurn?"手番で選べる行動":"通常行動";
+  $("allowed").textContent=seat.hasTurn?"どれか１つ":"いまは選べません";
+  $("act").replaceChildren();
+  for(const a of seat.actions){
+    const cell=element("div",undefined,a.ok?"":"unavailable");
+    cell.append(element("b",a.name),element("strong",a.ok?a.value:a.value==="山札なし"?"山札なし":r.forced&&seat.hasTurn?"行動指定":"—"));
+    $("act").append(cell);
+  }
+  $("condition").textContent=seat.hasTurn?[
+    seat.flask?"水筒で水が２倍":"",seat.rod?"釣り竿で２個引く":"",
+    seat.bonus.length?"伐採の安全分は"+seat.safe+"本。追加は"+seat.bonus[0]+"〜"+seat.bonus.at(-1)+"本。黒玉で追加を失う。":"",
+    "船の山札は残り"+seat.remaining+"枚。"].filter(Boolean).join("　"):
+    r.phase==="決着"?"対戦が終了しました。":seat.status==="マヒ中"?"マヒ中は通常行動と投票ができません。":
+    r.pending?name(r.pending)+"が操作する局面です。":"カードや投票などの操作は下の欄で確認できます。";
+  const f=seat.transfers;
+  const lines=[...new Set(seat.other.map(v=>command(v,r)).filter(Boolean))];
+  const extra=[];
+  if(lines.length)extra.push(lines.join(" ／ "));
+  if(f.give.length)extra.push("譲渡先　"+names(f.give));
+  const tr=Object.entries(f.trade);
+  if(tr.length)extra.push("伏せて交換　"+tr.map(([k,v])=>name(k)+"から最大"+v+"枚").join("、"));
+  for(const count of Object.values(f.accept))extra.push("交換に応じる　"+count+"枚渡す");
+  $("more").textContent=extra.join("\n");
+  $("gear").replaceChildren(element("b","公開装備"));
+  if(!seat.gear.length)$("gear").append(element("small","なし"));
+  for(const kind of seat.gear)$("gear").append(cardInfo(kind));
+  $("handtitle").textContent=n+"の手札　"+seat.cards.length+"枚";
+  $("cards").replaceChildren();
+  if(!seat.cards.length)$("cards").append(element("small","手札はありません"));
+  for(const c of seat.cards){const el=cardInfo(c.kind,c);el.open=expanded.includes(String(c.key));$("cards").append(el)}
+}
+for(const day of days){
+  const b=element("button",day.day+"日目");b.addEventListener("click",()=>jump(day.cue,day.p));$("days").append(b);
+}
+for(const id of ids){
+  const b=element("button");b.style.setProperty("--color",cast[id].color);
+  b.append(face(id),element("strong",name(id)),element("small"));
+  b.addEventListener("click",()=>{fixed=id;render()});$("person").append(b);
+}
+cues.forEach((c,i)=>{if(!i||c.chapter)$("chapter").add(new Option(time(c.time)+"　"+(c.chapter||"オープニング"),String(i)))});
+$("chapter").onchange=e=>seek(Number(e.target.value));
+$("range").max=rows.length-1;$("range").oninput=e=>stopAt(Number(e.target.value));
+$("prev").onclick=()=>stopAt(p-1);$("forward").onclick=()=>stopAt(p+1);
+$("back").onclick=()=>seek(index-1);$("next").onclick=()=>seek(index+1);
+$("auto").onclick=()=>{fixed="";render()};
+$("follow").onclick=()=>{if(sync)stopAt(p);else{sync=true;align()}};
+function align(){
+  if(!sync)return;
+  index=Math.max(0,cues.findLastIndex(c=>c.time<=video.currentTime+.001));
+  render();
+}
+video.addEventListener("timeupdate",align);video.addEventListener("seeked",align);
+video.addEventListener("play",()=>{sync=true;align()});
+function showClock(){
+  const duration=Number.isFinite(video.duration)?video.duration:0;
+  $("clock").textContent=time(video.currentTime)+" / "+time(duration);
+  $("seek").max=duration;$("seek").value=video.currentTime;
+  $("play").textContent=video.paused?"再生":"一時停止";
+  $("mute").textContent=video.muted?"音を出す":"消音";
+}
+function toggle(){
+  if(video.paused)video.play().catch(()=>{video.controls=true});
+  else video.pause();
+}
+$("play").onclick=toggle;
+video.addEventListener("click",()=>{if(!video.controls)toggle()});
+$("seek").oninput=()=>{sync=true;video.currentTime=Number($("seek").value);align()};
+$("mute").onclick=()=>{video.muted=!video.muted};
+if(!video.requestFullscreen&&!video.webkitEnterFullscreen)$("full").hidden=true;
+$("full").onclick=()=>{
+  if(video.requestFullscreen)video.requestFullscreen().catch(()=>{video.controls=true});
+  else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();
+};
+document.addEventListener("fullscreenchange",()=>{video.controls=!!document.fullscreenElement});
+for(const event of ["timeupdate","volumechange","loadedmetadata","seeked","play","pause","ended"])video.addEventListener(event,showClock);
+function ready(){video.controls=false;$("playbar").hidden=false;showClock()}
+if(video.readyState>=1)ready();else video.addEventListener("loadedmetadata",ready,{once:true});
+render();
+</script>
+</html>
