@@ -4,6 +4,22 @@ import { fixture, ready, send, toBallot, toInterview } from "./fixture.js";
 import { verify } from "./match.js";
 import { packet } from "./packet.js";
 
+test("全員が同じ目的で参加するときも個別の演技を指示せず、投票と割り込みの順を共有する", () => {
+  const m = fixture();
+  const profile = "対戦に自分が勝つことだけが目的。";
+  for (const person of Object.values(m.record.cast)) person.profile = profile;
+  for (const id of m.table.ids) {
+    const page = packet(m, id);
+    assert.deepEqual(page.role, { name: m.record.cast[id].name, profile });
+    const directions = JSON.stringify([page.rules, page.format]);
+    assert.doesNotMatch(directions, /演技|境遇|なりき/);
+    assert.match(directions, /全員が同時に勝ち/);
+    assert.match(directions, /手番外も札/);
+    assert.match(directions, /投票は保留/);
+    assert.match(directions, /リーダーから時計回りに処理/);
+  }
+});
+
 test("人格・札・本音・信頼度・提出内容は本人用。会話の追加は1回まで", () => {
   const m = fixture();
   const first = JSON.stringify(packet(m, "D"));
