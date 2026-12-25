@@ -23,11 +23,11 @@ export function gearLine(seat: SeatInfo) {
   }).join("・");
 }
 
-export function heading(d: Director, seat: SeatInfo, x: number, y: number, w: number) {
+export function heading(d: Director, seat: SeatInfo, x: number, y: number, w: number, before = false) {
   const color = palette[player(seat.id)].color;
   lanyard(d,x+15,y,color);
   d.text(ja(seat.id)+"の手札　"+seat.cards.length+"枚",x+55,y,43,white,"left","Heavy",343);
-  d.text(gearLine(seat),x+w-3,y,36,pale,"right","Heavy",w-427);
+  d.text(gearLine(seat),x+w-3,y,36,pale,"right","Heavy",w-(before ? 600 : 427));
 }
 
 const hints: Partial<Record<Kind, string>> = {

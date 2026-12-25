@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { dailyTurns, decisionAt, describeSeat, weather } from "./decisions.js";
-import { finishedFixture, fixture, ready, send } from "./fixture.js";
+import { colorFixture, finishedFixture, fixture, ready, send } from "./fixture.js";
 import { legal } from "./game.js";
 import { buildReplay } from "./replay.js";
 
@@ -33,6 +33,19 @@ test("行動値は天候と本人の装備、共有資源の上限に従う。�
   s.board.forced = "chop";
   assert.deepEqual(describeSeat(s, "C").actions.map(a => a.ok), [false,false,true,false]);
   assert.deepEqual(describeSeat(s, "C").bonus, [0,1,2,3,4,5]);
+});
+
+test("船あさりで引いた札は行動前の持ち物と分けて表示し、次の局面で本人の手札に加わる", () => {
+  const r=buildReplay(colorFixture(true));
+  const {id,card,seat}=decisionAt(r,6);
+  assert.equal(card?.kind,"flask");
+  assert.equal(card.hint,"水汲みが2倍");
+  assert.equal(seat.cards.length,3);
+  assert(!seat.cards.some(c=>c.key===card.key));
+  const {views}=r.positions[r.timeline[6].position];
+  assert.equal(views[id].hand.length,4);
+  assert.equal(views[id].drawnKey,card.key);
+  for (const other of r.ids) if(other!==id)assert.equal(views[other].drawnKey,null);
 });
 
 test("銃、弾、トタン板は組み合わせ、割り込みとマヒを考慮して表示する", () => {

@@ -60,8 +60,17 @@ export function turn(d: Director) {
   d.shape([0,top,572,top,475,582,0,582],accent+"40");
   label(d,id,93,179,357,75,"の手番");
   const showBalls = !!result.balls.length && since >= 0;
-  pawn(d,id,271,showBalls ? 445 : 469,showBalls ? 206 : 238,.57,{signal:ready && !snake});
-  heading(d,seat,581,176,1263);
+  const slide=action==="search"?ease(since/.37):0;
+  pawn(d,id,271-127*slide,showBalls ? 445 : 469,showBalls ? 206 : 238-40*slide,.57,{signal:ready && !snake});
+  if(card && ready){
+    const dy=28*(1-pop((since-reveal)/.3));
+    plate(d,263,239+dy,213,228,paper,14);
+    d.rect(263,239+dy,213,228,"#ffffff00",14,sun,6);
+    d.item(card.kind,369,347+dy,173);
+    tab(d,288,433+dy,161,51,"入手",sun,.72);
+  }
+  heading(d,seat,581,176,1263,!!card);
+  if(card)tab(d,975,176,175,56,"行動前",aqua);
   deck(d,seat,579,237,1268,309);
   if (showBalls) balls(d,result.balls,action === "fish",since);
   if (!showBalls || ready) {
@@ -74,7 +83,7 @@ export function turn(d: Director) {
     d.text(title,269,dy,ready ? 44+4*t : 43,ready ? navy : white,"center","Display",w-24);
   }
   const line = before.forced ? "行動指定あり　この手番は" + actionNames[before.forced] + "のみ" :
-    card && ready ? "引いた札は本人だけが確認　" + card.hint :
+    card && ready ? "手札は"+(seat.cards.length+1)+"枚に　新しい札の効果　" + card.hint :
     d.c.detail || (seat.hasTurn && before.extra ? "コーヒーの効果で、もう一度行動できる" :
       "この手番の選択肢　どれか１つを選ぶ");
   d.text(line,582,597,36,card && ready ? sun : white,"left","Heavy",1271);
