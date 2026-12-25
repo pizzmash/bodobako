@@ -8,16 +8,17 @@ interface GameSidebarProps {
 
 export function GameSidebar({ children }: GameSidebarProps) {
   return (
-    <div
+    <aside
+      aria-label="プレイヤーとゲームログ"
       className="fixed right-0 bg-white border-l border-slate-200 overflow-y-auto"
       style={{
-        top: APP_HEADER_HEIGHT,
+        top: `var(--game-sidebar-top, ${APP_HEADER_HEIGHT}px)`,
+        bottom: 0,
         width: GAME_SIDEBAR_WIDTH,
-        height: `calc(100vh - ${APP_HEADER_HEIGHT}px)`,
         zIndex: Z.gameSidebar,
       }}
     >
       {children}
-    </div>
+    </aside>
   );
 }

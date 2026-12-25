@@ -76,6 +76,7 @@ npx wrangler deploy --config packages/worker/wrangler.toml
 `npm run lab` で Worker、認証、外部フォントを使わずに起動できる。通常の `npm run dev` でも同じ Client URL の `/__dev/games` を使える。両コマンドの手動用ポートは共通。開発専用のルートと再生コードが本番に入ると client ビルドが失敗する。
 
 - 全ゲームの初期画面は `/__dev/games/<id>/initial`。画面サイズと視点を選び、実際の操作で進める。別の席に切り替えても確定した手は残る。「1手戻す」は試した手を1件取り消し、「初期化」は指定した局面に戻す。
+- ヘルパゴスの `/__dev/games/hellapagos/vote` は2日目に食料が4人分不足した12人卓。a で一番下の長い名前の席を選び、画面を回転してから投票する。別の席に切り替えると、開票前は誰に投票したかが隠れる。
 - `/__dev/games/<id>/full` は最大人数と20文字の名前で開始する。人数上限のないゲームは10人で確認する。`?board=1` を付けると検証用の枠を外した盤面を直接開ける。
 - `/__dev/games/aiuebattle/battle` は5人の攻撃開始時。a で「か」を選ぶと2人の回答に命中する。`/__dev/games/ciao-ciao/challenge` は a の「4」の宣言に b が返答する場面。
 - `/__dev/games/citychase/pursuit` は4人の第4ラウンド。a の H1 で2行4列を捜索すると痕跡が見つかる。`/__dev/games/citychase/escape` は犯人 d が未訪問のビルを選んで逃げる場面。

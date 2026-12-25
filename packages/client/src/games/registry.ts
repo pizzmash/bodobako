@@ -1,4 +1,5 @@
 import { isGameId, type GameId, type GamePlayerView, type GameStateEntry } from "@bodobako/shared";
+import { TreePalm } from "lucide-react";
 import { lazy, type ComponentType, type ReactNode } from "react";
 import type { PlayerSlotProps } from "../components/GameSidebar/PlayerCard";
 import type { GameLogItem } from "../hooks/useGameLog";
@@ -9,7 +10,7 @@ import { CoyoteEmblem } from "./coyote/CoyoteEmblem";
 import { renderHyperRobotLogItemExtra } from "./hyper-robot/sidebarExtras";
 
 interface GameUI<K extends GameId> {
-  Board: ComponentType;
+  Board: ComponentType<{ photoURLs: Record<string, string | undefined> }>;
   PlayerSlot: ComponentType<PlayerSlotProps>;
   getPlayerColorMap?: (state: GamePlayerView<K>) => Record<string, string>;
   renderLogItemExtra?: (item: GameLogItem) => ReactNode;
@@ -68,6 +69,11 @@ const games: { [K in GameId]: GameUI<K> } = {
   bluffit: {
     Board: lazy(() => import("./bluffit/BluffitBoard")),
     PlayerSlot: lazy(() => import("./bluffit/BluffitPlayerSlot")),
+  },
+  hellapagos: {
+    Board: lazy(() => import("./hellapagos/HellapagosBoard")),
+    PlayerSlot: lazy(() => import("./hellapagos/HellapagosPlayerSlot")),
+    icon: { component: TreePalm, className: "bg-teal-800 text-amber-200 shadow-lg" },
   },
 };
 

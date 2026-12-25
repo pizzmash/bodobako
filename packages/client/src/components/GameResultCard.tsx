@@ -1,5 +1,5 @@
 import type { Player } from "@bodobako/shared";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { RematchConfirmModal } from "./RematchConfirmModal";
 
 const TrophyIcon = () => (
@@ -20,6 +20,8 @@ const TrophyIcon = () => (
 interface GameResultCardProps {
   result: "win" | "lose" | "draw";
   winnerName?: string;
+  /** 複数の勝者や全員敗北など、ゲーム固有の結果を表示する。 */
+  heading?: ReactNode;
   isHost: boolean;
   onRematch: () => void;
   onLeave: () => void;
@@ -34,6 +36,7 @@ interface GameResultCardProps {
 export function GameResultCard({
   result,
   winnerName,
+  heading,
   isHost,
   onRematch,
   onLeave,
@@ -71,19 +74,23 @@ export function GameResultCard({
       role="status"
       aria-live="polite"
     >
-      {isWin && (
-        <div className="mb-2 [@media(max-height:480px)]:hidden animate-icon-float max-[979px]:[&_svg]:size-12 drop-shadow-[0_4px_12px_rgba(99,102,241,0.3)]">
-          <TrophyIcon />
-        </div>
+      {heading ?? (
+        <>
+          {isWin && (
+            <div className="mb-2 [@media(max-height:480px)]:hidden animate-icon-float max-[979px]:[&_svg]:size-12 drop-shadow-[0_4px_12px_rgba(99,102,241,0.3)]">
+              <TrophyIcon />
+            </div>
+          )}
+          <div className="w-full max-h-[20dvh] overflow-y-auto [overflow-wrap:anywhere] text-xl min-[980px]:text-2xl font-bold font-poppins tracking-tight">
+            {isWin
+              ? "あなたの勝ちです！"
+              : isDraw
+                ? "引き分けです"
+                : `${winnerName ?? "相手"} の勝ちです`}
+          </div>
+        </>
       )}
-      <div className="w-full max-h-[20dvh] overflow-y-auto [overflow-wrap:anywhere] text-xl min-[980px]:text-2xl font-bold font-poppins tracking-tight">
-        {isWin
-          ? "あなたの勝ちです！"
-          : isDraw
-            ? "引き分けです"
-            : `${winnerName ?? "相手"} の勝ちです`}
-      </div>
-      <div className="flex w-full flex-wrap gap-2 justify-center [&>*]:grow">
+      <div className="flex w-full flex-wrap gap-2 justify-center [&>*]:grow" data-result-actions>
         {rematchAction ? (
           <button
             className={`${primaryButtonClass} border-0 bg-green-gradient shadow-action-green hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(34,197,94,0.35)]`}

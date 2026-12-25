@@ -13,8 +13,8 @@ export interface Scene {
   seed: number;
 }
 
-const seats = [..."abcdefghij"];
-const names = ["あおい", "かえで", "すみれ", "なつ", "ゆい", "たくみ", "みなと", "ひなた", "まこと", "そら"];
+const seats = [..."abcdefghijkl"];
+const names = ["あおい", "かえで", "すみれ", "なつ", "ゆい", "たくみ", "みなと", "ひなた", "まこと", "そら", "れん", "あかり"];
 const longName = "とても長い参加者名のプレイヤーです二十字";
 
 export function getPlayers(scene: Scene) {
@@ -162,6 +162,26 @@ const order: Step<"sonic-restaurant">[] = [
 ];
 
 const trio = { seed: 1, playerIds: seats.slice(0, 3) };
+
+// 12人で2日間、追加の伐採をせずに木材だけを集める。2日目の配給で食料が4人分足りない。
+const islanders = seats.slice(0, 12);
+function islandVote(): Step<"hellapagos">[] {
+  const game = getGameDefinition("hellapagos");
+  const { match, leader } = game.createInitialState(islanders, "a", fixedRuntime(1)).board;
+  const steps: Step<"hellapagos">[] = [];
+  const advance = (playerId: string) => steps.push({ playerId, move: { match, step: steps.length + 1, type: "advance" } });
+  for (const first of [leader, (leader + islanders.length - 1) % islanders.length]) {
+    advance(islanders[first]);
+    for (const playerId of [...islanders.slice(first), ...islanders.slice(0, first)]) {
+      steps.push({ playerId, move: { match, step: steps.length + 1, type: "act", action: "chop", extra: 0 } });
+      advance(playerId);
+    }
+    advance(islanders[first]);
+    advance(islanders[first]);
+  }
+  return steps;
+}
+
 export const scenes: Scene[] = [
   { ...trio, gameId: "bluffit", id: "duel", title: "一騎打ち・公開直前", viewer: "b", steps: duel },
   { ...trio, gameId: "coyote", id: "result", title: "ラウンドの結果", viewer: "a", steps: eliminated.slice(0, 2) },
@@ -177,7 +197,7 @@ export const scenes: Scene[] = [
   { seed: 11, playerIds: ["a", "b"], gameId: "nyamens", id: "selection", title: "修理に2枚提出", viewer: "a", steps: selection },
   { seed: 3, playerIds: ["a", "b"], gameId: "nyamens", id: "bonus", title: "追加補充後の手札7枚", viewer: "a", steps: bonus },
   {
-    seed: 1, playerIds: seats, gameId: "coyote", id: "bid", title: "10人・宣言直後の長い名前", viewer: "a",
+    seed: 1, playerIds: seats.slice(0, 10), gameId: "coyote", id: "bid", title: "10人・宣言直後の長い名前", viewer: "a",
     playerNames: { c: longName, d: "次に手番が回ってくるとても長い名前の選手" },
     steps: [{ playerId: "c", move: { type: "bid", value: 123, expectedRevision: 0 } }],
   },
@@ -188,12 +208,13 @@ export const scenes: Scene[] = [
   { seed: 1, playerIds: seats.slice(0, 6), gameId: "sonic-restaurant", id: "order", title: "6人・皿に2枚", viewer: "a", steps: order },
   { seed: 1524, playerIds: seats.slice(0, 5), gameId: "nana", id: "finish", title: "5人・7のセット獲得直前", viewer: "a", steps: lastSet, playerNames: { b: longName } },
   { seed: 1, playerIds: bridgePlayers, gameId: "ciao-ciao", id: "finish", title: "4人・3個目のゴール直前", viewer: "d", steps: lastGoal, playerNames: { b: longName } },
-  { seed: 1, playerIds: seats, gameId: "hyper-robot", id: "finish", title: "10人・あと1枚で終了", viewer: "a", steps: lastChip, playerNames: { b: longName } },
+  { seed: 1, playerIds: seats.slice(0, 10), gameId: "hyper-robot", id: "finish", title: "10人・あと1枚で終了", viewer: "a", steps: lastChip, playerNames: { b: longName } },
+  { seed: 1, playerIds: islanders, gameId: "hellapagos", id: "vote", title: "12人・食料不足の秘密投票", viewer: "a", steps: islandVote(), playerNames: { l: longName } },
   ...getAllGames().map(({ id, minPlayers }) => ({
     seed: 1, playerIds: seats.slice(0, minPlayers), gameId: id, id: "initial", title: "開始直後", viewer: "a", steps: [],
   })),
   ...getAllGames().map(({ id, maxPlayers }) => {
-    const playerIds = seats.slice(0, maxPlayers ?? seats.length);
+    const playerIds = seats.slice(0, maxPlayers ?? 10);
     return {
       // チャオチャオは宣言欄が最も高くなる「×」の出目。
       seed: id === "ciao-ciao" ? 1250 : 1, playerIds, gameId: id, id: "full", title: `${playerIds.length}人・長い名前`, viewer: "a", steps: [], playerNames: { b: longName },
@@ -212,7 +233,7 @@ export function playScene(scene: Scene, viewer: string, actions: ReplayStep[] = 
   const status = def.getStatus(state);
   const ranking = status === "finished" ? def.getRanking(state) : null;
   const gameResult: GameResult | null = status === "finished"
-    ? { ranking, reason: ranking?.length ? "勝利" : "引き分け" }
+    ? def.getResult?.(state) ?? { ranking, reason: ranking?.length ? "勝利" : "引き分け" }
     : null;
   return { gameState, status, gameResult };
 }

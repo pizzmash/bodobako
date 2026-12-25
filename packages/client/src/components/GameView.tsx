@@ -6,6 +6,7 @@ import { useGameLog } from "../hooks/useGameLog";
 import { useGameTabs } from "../hooks/useCompactGame";
 import { useTurnSound } from "../hooks/useTurnSound";
 import { APP_HEADER_HEIGHT, APP_HEADER_HEIGHT_MOBILE, GAME_SIDEBAR_WIDTH, MOBILE_TAB_BAR_HEIGHT, MOBILE_TAB_BAR_WIDTH } from "../lib/constants";
+import { useGameProfiles } from "./AppHeader/hooks/useParticipantProfiles";
 import { GameSidebar } from "./GameSidebar";
 import { GameSidebarContent } from "./GameSidebarContent";
 import { MobileTabBar } from "./MobileTabBar";
@@ -55,7 +56,8 @@ function resolveCurrentPlayerId(
 }
 
 export function GameView({ preview = false }: { preview?: boolean }) {
-  const { room, gameState, playerId, gameResult, gameStartCount } = useRoom();
+  const { room, gameState, playerId, gameResult, gameStartCount, resultPlayers } = useRoom();
+  const profiles = useGameProfiles(resultPlayers ?? room?.players ?? null, playerId);
   const tabs = useGameTabs();
   const hasTabs = !!tabs;
   const right = tabs === "right" ? MOBILE_TAB_BAR_WIDTH : tabs ? 0 : GAME_SIDEBAR_WIDTH;
@@ -95,10 +97,11 @@ export function GameView({ preview = false }: { preview?: boolean }) {
   const playerColorMap = useMemo(() => gameState ? getPlayerColors(gameState) : undefined, [gameState]);
   if (!room) return null;
   const { Board, PlayerSlot, renderLogItemExtra } = getGameUI(room.gameId) ?? {};
-  const board = Board ? <Board key={gameStartCount} /> : <div>未対応のゲーム: {room.gameId}</div>;
+  const board = Board ? <Board key={gameStartCount} photoURLs={profiles.photoURLs} /> : <div>未対応のゲーム: {room.gameId}</div>;
 
   const sidebarContent = (
     <GameSidebarContent
+      profiles={profiles}
       logEntries={logEntries}
       PlayerSlot={PlayerSlot}
       currentTurnPlayerId={currentTurnPlayerId}

@@ -1,4 +1,4 @@
-import { getAllGames } from "@bodobako/shared";
+import { getAllGames, getGameDefinition, resolveStoredGameId } from "@bodobako/shared";
 import { Star } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext";
@@ -22,20 +22,19 @@ export function Lobby() {
     useLobbyInvites(idToken);
   const currentInvite = inviteQueue[0] ?? null;
 
+  const query = searchQuery.trim().normalize("NFKC").toLowerCase();
   const filteredGames = useMemo(
     () =>
       games
-        .filter((g) => {
-          if (!searchQuery.trim()) return true;
-          const q = searchQuery.toLowerCase();
-          return g.name.toLowerCase().includes(q) || g.description.toLowerCase().includes(q);
-        })
+        .filter((g) =>
+          !query || [g.name, g.id, g.description].some((s) => s.normalize("NFKC").toLowerCase().includes(query)),
+        )
         .sort((a, b) => {
           const aFav = favoriteGames.includes(a.id) ? 0 : 1;
           const bFav = favoriteGames.includes(b.id) ? 0 : 1;
           return aFav - bFav;
         }),
-    [searchQuery, favoriteGames],
+    [query, favoriteGames],
   );
 
   const totalPages = Math.max(1, Math.ceil(filteredGames.length / GAMES_PER_PAGE));
@@ -88,7 +87,7 @@ export function Lobby() {
             <div className="text-[1.1rem] font-bold text-indigo-900 font-poppins">ルーム招待</div>
             <p className="m-0 text-indigo-700 text-[0.93rem] leading-[1.55]">
               {currentInvite.inviterName}さんから
-              {games.find((g) => g.id === currentInvite.gameId)?.name ?? "ゲーム"}
+              {getGameDefinition(resolveStoredGameId(currentInvite.gameId))?.name ?? "ゲーム"}
               への招待が届きました。
             </p>
             <div className="text-[0.88rem] font-bold text-indigo-600">

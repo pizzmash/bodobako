@@ -42,7 +42,7 @@ export type {
     RevealedTrace,
     SearchResult
 } from "./games/citychase/types.js";
-export { getAllGames, getGameDefinition, isGameId } from "./games/index.js";
+export { getAllGames, getGameDefinition, isGameId, resolveStoredGameId } from "./games/index.js";
 export type { GameDefinitionMap, GameId, GameMove, GamePlayerView, GameState, GameStateEntry } from "./games/index.js";
 export { nanaDefinition } from "./games/nana/index.js";
 export { checkWinCondition, createDeck, getActiveHandCard } from "./games/nana/logic.js";
@@ -79,3 +79,14 @@ export type { Player, RoomInfo } from "./types/room.js";
 export * from "./games/coyote/index.js";
 
 export type { BluffitMove, BluffitView } from "./games/bluffit/types.js";
+export { hellapagosDefinition } from "./games/hellapagos/definition.js";
+export { hellapagosCards, hellapagosGear, hellapagosKinds, supplies as hellapagosSupplies } from "./games/hellapagos/cards.js";
+export type { HellapagosKind } from "./games/hellapagos/cards.js";
+export { hellapagosOptions } from "./games/hellapagos/options.js";
+export type { HellapagosOption } from "./games/hellapagos/options.js";
+export { actions as hellapagosActions } from "./games/hellapagos/types.js";
+export type {
+  HellapagosAction, HellapagosBoard, HellapagosCard, HellapagosCommand, HellapagosMode, HellapagosMove,
+  HellapagosNeed, HellapagosPhase, HellapagosSeat, HellapagosState, HellapagosView, HellapagosWeather,
+} from "./games/hellapagos/types.js";
+export * as hellapagos from "./games/hellapagos/common.js";

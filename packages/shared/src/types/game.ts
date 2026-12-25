@@ -1,3 +1,5 @@
+import type { GameResult } from "./protocol.js";
+
 export type GameStatus = "playing" | "finished";
 
 export interface GameLogEntry {
@@ -36,9 +38,13 @@ export interface GameDefinition<TState = unknown, TMove = unknown, TView = TStat
   getStatus(state: TState): GameStatus;
   /** プレイヤーIDの順位リスト（1位から順）を返す。nullの場合は引き分け。 */
   getRanking(state: TState): string[] | null;
+  /** 複数の勝者や全員敗北など順位だけで表せない結果 */
+  getResult?(state: TState): GameResult;
   getCurrentPlayerId(state: TState | TView): string;
   /** 送信可能な本人用データを返す。全公開のゲームも明示する。 */
   getPlayerView(state: TState, playerId: string, runtime?: GameRuntime): TView;
+  /** 初回表示と再接続時に復元できる公開ログ（新しい順）。 */
+  getLogHistory?(state: TView): GameLogEntry[];
   /**
    * 状態遷移のログエントリを生成する。
    * prevState と newState の差分からログを生成して返す。

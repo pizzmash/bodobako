@@ -188,6 +188,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
 
   // サーバーからのpushイベント購読
   useEffect(() => {
+    const onLost = () => setSessionConnection(0);
     const onRestored = (msg: { data: RoomSnapshot }) => {
       if (roomRef.current?.code === msg.data.room.code) restoreSnapshot(msg.data);
     };
@@ -256,6 +257,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       setCreatingGameId(null);
     };
 
+    wsClient.on("session:lost", onLost);
     wsClient.on("session:restored", onRestored);
     wsClient.on("room:updated", onRoomUpdated);
     wsClient.on("game:started", onGameStarted);
@@ -266,6 +268,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     wsClient.on("error", onError);
 
     return () => {
+      wsClient.off("session:lost", onLost);
       wsClient.off("session:restored", onRestored);
       wsClient.off("room:updated", onRoomUpdated);
       wsClient.off("game:started", onGameStarted);

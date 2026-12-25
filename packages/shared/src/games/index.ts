@@ -6,6 +6,7 @@ import { bluffitDefinition } from "./bluffit/index.js";
 import { ciaoCiaoDefinition } from "./ciao-ciao/index.js";
 import { citychaseDefinition } from "./citychase/index.js";
 import { coyoteDefinition } from "./coyote/index.js";
+import { hellapagosDefinition } from "./hellapagos/definition.js";
 import { hyperRobotDefinition } from "./hyper-robot/definition.js";
 import { nanaDefinition } from "./nana/index.js";
 import { nyaMensDefinition } from "./nyamens/index.js";
@@ -24,6 +25,7 @@ const games = {
   nyamens: nyaMensDefinition,
   "hyper-robot": hyperRobotDefinition,
   bluffit: bluffitDefinition,
+  hellapagos: hellapagosDefinition,
 } satisfies Record<string, GameDefinition>;
 
 export type GameDefinitionMap = typeof games;
@@ -34,6 +36,11 @@ export type GamePlayerView<K extends GameId> = ReturnType<GameDefinitionMap[K]["
 export type GameStateEntry<K extends GameId = GameId> = {
   [Id in K]: { gameId: Id; state: GamePlayerView<Id> };
 }[K];
+
+/** 改名前に保存したルーム・招待・お気に入りを読み込むときだけ旧IDを変換する。 */
+export function resolveStoredGameId(id: string): string {
+  return id === "mujinto" ? hellapagosDefinition.id : id;
+}
 
 export function isGameId(id: string): id is GameId {
   return Object.hasOwn(games, id);

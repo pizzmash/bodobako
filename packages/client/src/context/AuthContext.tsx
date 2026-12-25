@@ -1,4 +1,4 @@
-import type { PlayerCardStyle } from "@bodobako/shared";
+import { resolveStoredGameId, type PlayerCardStyle } from "@bodobako/shared";
 import { signOut as firebaseSignOut, onIdTokenChanged, signInWithPopup, type User } from "firebase/auth";
 import {
   createContext,
@@ -46,6 +46,10 @@ interface AuthContextValue {
 
 export const AuthContext = createContext<AuthContextValue>(null!);
 
+function readFavorites(ids: string[]) {
+  return [...new Set(ids.map(resolveStoredGameId))];
+}
+
 export function useAuth() {
   return useContext(AuthContext);
 }
@@ -61,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [cardStyle, setCardStyle] = useState<PlayerCardStyle | null>(null);
   const [favoriteGames, setFavoriteGames] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem("favoriteGames") ?? "[]") as string[];
+      return readFavorites(JSON.parse(localStorage.getItem("favoriteGames") ?? "[]"));
     } catch {
       return [];
     }
@@ -72,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setFriendCode(profile.friendCode || null);
     setProfilePhotoURL(profile.photoURL ? `${profile.photoURL}?v=${Date.now()}` : null);
     setCardStyle(profile.cardStyle ?? null);
-    const favs = profile.favoriteGames ?? [];
+    const favs = readFavorites(profile.favoriteGames ?? []);
     setFavoriteGames(favs);
     localStorage.setItem("favoriteGames", JSON.stringify(favs));
   }

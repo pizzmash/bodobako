@@ -2,6 +2,8 @@ import type { Player, RoomInfo } from "./room.js";
 
 export interface GameResult {
   ranking: string[] | null;
+  /** 全員敗北は空配列で表す */
+  winners?: string[];
   reason: string;
   /** ゲーム中に退出したプレイヤー（強制終了時のみ付与） */
   forfeitedBy?: { id: string; name: string };

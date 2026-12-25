@@ -10,7 +10,7 @@ function toWsUrl(httpUrl: string): string {
 }
 
 type EventHandler<T> = (data: T) => void;
-type SocketEvent = WsServerMessage | { type: "session:restored"; data: RoomSnapshot };
+type SocketEvent = WsServerMessage | { type: "session:lost" } | { type: "session:restored"; data: RoomSnapshot };
 type ServerEventMap = {
   [K in SocketEvent["type"]]: Extract<SocketEvent, { type: K }>;
 };
@@ -242,6 +242,7 @@ class BodobakoWs {
     ws.onclose = () => {
       if (this.manualClose || this.ws !== ws) return;
       syncDebug("close");
+      this.dispatch({ type: "session:lost" });
       this.scheduleReconnect();
     };
 
