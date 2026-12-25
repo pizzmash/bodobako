@@ -20,7 +20,7 @@ async function inspect(page: Page, scene: string) {
     await test.step(`${width} × ${height}`, async () => {
       await page.setViewportSize({ width, height });
       // モーダル中は背景が inert になるため DOM 上のタブを確認する。
-      await expect(page.locator("button").filter({ hasText: /^プレイヤー$/ })).toHaveCount(width < 640 ? 1 : 0);
+      await expect(page.locator("button").filter({ hasText: /^プレイヤー$/ })).toHaveCount(width < 640 || (width < 1024 && height <= 540) ? 1 : 0);
       await expect(action).toBeEnabled();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
       if (duel) {
@@ -46,6 +46,7 @@ async function inspect(page: Page, scene: string) {
     await expect(page.getByText("月夜の駆け引き · 遊び方")).toBeVisible();
     await page.keyboard.press("Escape");
   } else {
+    await page.getByRole("button", { name: "ギブアップする", exact: true }).click();
     await expect(page.getByText("かえで の番")).toBeVisible();
   }
   await page.getByRole("button", { name: "プレイヤー", exact: true }).click();
@@ -57,4 +58,74 @@ async function inspect(page: Page, scene: string) {
 
 for (const scene of ["bluffit/duel", "coyote/full", "hyper-robot/solving"]) {
   test(`表示と操作の回帰検証 ${scene}`, async ({ page }) => inspect(page, scene));
+}
+
+test.describe("スマホの盤面と手札", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("共通プレイヤー欄の色分けと手番の強調", async ({ page }) => {
+    await page.goto("/__dev/games/aiuebattle/battle?board=1");
+    await page.getByRole("button", { name: "プレイヤー", exact: true }).tap();
+    await expect(page.getByRole("button", { name: /の情報を表示$/ })).toHaveCount(5);
+    await stabilizeFonts(page);
+    await expect(page).toHaveScreenshot("player-cards-390.png", {
+      animations: "disabled", maxDiffPixelRatio: 0.002,
+    });
+  });
+
+  for (const scene of ["nana/full", "ciao-ciao/full", "sonic-restaurant/order"]) {
+    test(scene, async ({ page }) => {
+      await page.goto(`/__dev/games/${scene}?board=1`);
+      const board = page.locator("[data-game-board]");
+      await expect(board.locator(":scope > :visible").first()).toBeVisible();
+      await stabilizeFonts(page);
+      if (scene === "nana/full") {
+        const hand = board.getByRole("region", { name: "あなたの手札" });
+        await expect(hand.getByRole("button")).toHaveText([/MIN/, /MAX/]);
+      } else if (scene === "ciao-ciao/full") {
+        await board.locator(".ciao-jungle img").evaluate((img: HTMLImageElement) => img.decode());
+        await board.getByRole("button", { name: "サイコロを振る" }).tap();
+        await board.getByRole("button", { name: "4", exact: true }).tap();
+      } else {
+        await expect(board.getByRole("status")).toContainText("チャー ＋ シュー");
+        await expect(board.getByRole("button", { name: /^メン / })).toBeEnabled();
+      }
+      await expect(page).toHaveScreenshot(`${scene.replace("/", "-")}-390.png`, {
+        animations: "disabled", maxDiffPixelRatio: 0.002,
+      });
+    });
+  }
+});
+
+for (const [width, height] of [[390, 844], [1440, 900]]) {
+  test.describe(`ゲーム内の全員の情報と操作先 ${width}×${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: width === 390 });
+
+    for (const scene of ["aiuebattle/battle", "citychase/pursuit", "nyamens/repair"]) {
+      test(scene, async ({ page }) => {
+        await page.goto(`/__dev/games/${scene}?board=1`);
+        const board = page.locator("[data-game-board]");
+        await expect(board.locator(":scope > :visible").first()).toBeVisible();
+        await stabilizeFonts(page);
+
+        if (scene === "aiuebattle/battle") {
+          await board.getByRole("button", { name: "か", exact: true }).click();
+          await expect(board.getByRole("status")).toContainText("ヒット！");
+          await expect(board.locator(".ab-revealed")).toHaveCount(2);
+        } else if (scene === "citychase/pursuit") {
+          const map = board.getByRole("region", { name: "市街地の地図" });
+          await expect(map.getByRole("button", { name: /^ビル/ })).toHaveCount(4);
+          await expect(map.getByRole("button", { name: /^交差点/ })).toHaveCount(4);
+          await expect(map.getByText("T", { exact: true })).toHaveCount(0);
+        } else {
+          await board.getByRole("group", { name: "公開カード" }).getByRole("button", { name: "22" }).click();
+          await expect(board.getByRole("button", { name: /アップに置く/ })).toBeEnabled();
+          await expect(board.getByRole("button", { name: /リサイクル/ })).toBeDisabled();
+        }
+        await expect(page).toHaveScreenshot(`${scene.replace("/", "-")}-${width}.png`, {
+          animations: "disabled", maxDiffPixelRatio: 0.002,
+        });
+      });
+    }
+  });
 }
