@@ -1,5 +1,7 @@
 import type { HyperRobotState } from "@bodobako/shared";
 import { C, FONT } from "./constants";
+import { RobotControls, type RobotInput } from "./RobotControls";
+import { RoundAction } from "./RoundAction";
 
 interface SolvingPanelProps {
   state: HyperRobotState;
@@ -8,6 +10,7 @@ interface SolvingPanelProps {
   isMyTurn: boolean;
   movesUsed: number;
   movesAllowed: number;
+  compactInput?: RobotInput;
 }
 
 export function SolvingPanel({
@@ -17,12 +20,31 @@ export function SolvingPanel({
   isMyTurn,
   movesUsed,
   movesAllowed,
+  compactInput,
 }: SolvingPanelProps) {
   const solver = state.bids[state.currentBidIndex];
   if (!solver) return null;
 
   const solverName = getName(solver.playerId);
   const remainingMoves = movesAllowed - movesUsed;
+
+  if (compactInput) {
+    return (
+      <div className="hr-controls flex flex-col gap-1.5 rounded-2xl border border-indigo-500/70 bg-[#1e1e4a] p-2 text-slate-100">
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          <div className="mr-auto flex min-w-0 items-center gap-1 font-bold" aria-current="step">
+            <span className="hr-number">{state.playerIds.indexOf(solver.playerId) + 1}P</span>
+            <span className="truncate">{isMyTurn ? "あなたの番！" : `${solverName} の番`}</span>
+          </div>
+          <span className="shrink-0" role="status">
+            残り手数 <strong className="text-base tabular-nums" style={{ color: remainingMoves <= 1 ? "#fda4af" : "#c7d2fe" }}>{remainingMoves}</strong>
+          </span>
+          {isMyTurn && <RoundAction action="give-up" onConfirm={onGiveUp} />}
+        </div>
+        {isMyTurn && <RobotControls {...compactInput} />}
+      </div>
+    );
+  }
 
   return (
     <div

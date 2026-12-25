@@ -2,31 +2,35 @@ import type { HyperRobotState } from "@bodobako/shared";
 import { AlertTriangle } from "lucide-react";
 import { useCallback, useState } from "react";
 import { BIDDING_TIME_SEC, C, FONT, MAX_BID_COUNT } from "./constants";
+import { RoundAction } from "./RoundAction";
 
 interface BiddingPanelProps {
+  compact: boolean;
   state: HyperRobotState;
   playerId: string;
   timeLeft: number;
   getName: (pid: string) => string;
   onBid: (count: number) => void;
   onConfirmBid: () => void;
+  onSkipTarget: () => void;
   onUnconfirmBid: () => void;
   isRetry?: boolean;
 }
 
 export function BiddingPanel({
+  compact,
   state,
   playerId,
   timeLeft,
   getName,
   onBid,
   onConfirmBid,
+  onSkipTarget,
   onUnconfirmBid,
   isRetry,
 }: BiddingPanelProps) {
-  const [bidInput, setBidInput] = useState<number>(1);
-
   const myBid = state.bids.find((b) => b.playerId === playerId);
+  const [bidInput, setBidInput] = useState(myBid?.count ?? 1);
   const minBid = state.bids.length > 0
     ? Math.min(...state.bids.map((b) => b.count))
     : Infinity;
@@ -52,7 +56,7 @@ export function BiddingPanel({
 
   return (
     <div
-      className="rounded-2xl flex flex-col gap-3 p-4"
+      className={compact ? "hr-controls rounded-2xl flex flex-col gap-2 p-2" : "rounded-2xl flex flex-col gap-3 p-4"}
       style={{
         background: C.card,
         border: `1px solid ${C.cardBorder}`,
@@ -60,7 +64,7 @@ export function BiddingPanel({
       }}
     >
       {/* リトライバナー */}
-      {isRetry && (
+      {isRetry && !compact && (
         <div
           className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"
           style={{
@@ -80,8 +84,10 @@ export function BiddingPanel({
         <>
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold" style={{ color: C.muted }}>
-              宣言フェーズ
+              {compact && isRetry ? "再宣言ラウンド" : "宣言フェーズ"}
             </span>
+            {compact && myBid && <span className="text-xs text-indigo-200">自分 {myBid.count}手</span>}
+            {compact && sortedBids.length > 0 && <span className="text-xs text-slate-100">最少 {minBid}手</span>}
             <span
               className="text-sm font-bold tabular-nums"
               style={{ color: timerColor }}
@@ -119,13 +125,14 @@ export function BiddingPanel({
       {/* 宣言入力 */}
       {state.biddingOpen && (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium" style={{ color: C.text }}>
+          <span className={compact ? "sr-only" : "text-xs font-medium"} style={{ color: C.text }}>
             手数を宣言:
           </span>
-          <div className="flex gap-2 items-center">
+          <div className="hr-bid-input flex gap-2 items-center">
             <button
               className="w-8 h-8 rounded-lg font-bold text-lg flex items-center justify-center cursor-pointer transition-colors duration-150"
               style={{ background: C.primaryLight, color: C.secondary, border: `1px solid ${C.cardBorder}` }}
+              disabled={compact && (isConfirmed || bidInput === 1)}
               onClick={() => setBidInput((v) => Math.max(1, v - 1))}
               aria-label="減らす"
             >
@@ -141,47 +148,51 @@ export function BiddingPanel({
             <button
               className="w-8 h-8 rounded-lg font-bold text-lg flex items-center justify-center cursor-pointer transition-colors duration-150"
               style={{ background: C.primaryLight, color: C.secondary, border: `1px solid ${C.cardBorder}` }}
+              disabled={compact && (isConfirmed || bidInput >= (myBid?.count ?? MAX_BID_COUNT))}
               onClick={() => setBidInput((v) => Math.min(MAX_BID_COUNT, v + 1))}
               aria-label="増やす"
             >
               ＋
             </button>
             <button
-                  className="flex-1 h-8 rounded-lg text-sm font-bold transition-all duration-150 active:scale-95"
-                  style={{
-                    background: isUpdateDisabled ? C.primaryLight : C.primary,
-                    color: isUpdateDisabled ? C.secondary : "#fff",
-                    border: `1px solid ${isUpdateDisabled ? C.cardBorder : "transparent"}`,
-                    cursor: isUpdateDisabled ? "not-allowed" : "pointer",
-                    opacity: isUpdateDisabled ? 0.5 : 1,
-                  }}
-                  disabled={isUpdateDisabled}
-                  onClick={handleBid}
-                >
-                  {myBid ? "更新" : "宣言する"}
-                </button>
+              className="flex-1 h-8 rounded-lg text-sm font-bold transition-all duration-150 active:scale-95"
+              style={{
+                background: isUpdateDisabled ? C.primaryLight : C.primary,
+                color: isUpdateDisabled ? C.secondary : "#fff",
+                border: `1px solid ${isUpdateDisabled ? C.cardBorder : "transparent"}`,
+                cursor: isUpdateDisabled ? "not-allowed" : "pointer",
+                opacity: isUpdateDisabled ? 0.5 : 1,
+              }}
+              disabled={isUpdateDisabled}
+              onClick={handleBid}
+            >
+              {myBid ? "更新" : "宣言する"}
+            </button>
           </div>
         </div>
       )}
 
-      {/* 確定ボタン */}
-      <button
-            className="w-full py-2 rounded-xl text-sm font-bold transition-all duration-150 active:scale-95"
-            style={{
-              background: isConfirmed ? C.primaryLight : C.primary,
-              color: isConfirmed ? C.secondary : "#fff",
-              border: `1px solid ${isConfirmed ? C.cardBorder : "transparent"}`,
-              cursor: (!isConfirmed && !canConfirm) ? "not-allowed" : "pointer",
-              opacity: (!isConfirmed && !canConfirm) ? 0.4 : 1,
-            }}
-            disabled={!isConfirmed && !canConfirm}
-            onClick={isConfirmed ? onUnconfirmBid : onConfirmBid}
-          >
-            {isConfirmed ? "取り消す" : "宣言を確定する"}
-          </button>
+      {compact && state.biddingOpen && !state.bids.length && playerId === state.hostPlayerId ? (
+        <RoundAction action="skip-target" onConfirm={onSkipTarget} />
+      ) : (
+        <button
+          className="w-full py-2 rounded-xl text-sm font-bold transition-all duration-150 active:scale-95"
+          style={{
+            background: isConfirmed ? C.primaryLight : C.primary,
+            color: isConfirmed ? C.secondary : "#fff",
+            border: `1px solid ${isConfirmed ? C.cardBorder : "transparent"}`,
+            cursor: (!isConfirmed && !canConfirm) ? "not-allowed" : "pointer",
+            opacity: (!isConfirmed && !canConfirm) ? 0.4 : 1,
+          }}
+          disabled={!isConfirmed && !canConfirm}
+          onClick={isConfirmed ? onUnconfirmBid : onConfirmBid}
+        >
+          {isConfirmed ? "取り消す" : "宣言を確定する"}
+        </button>
+      )}
 
       {/* 宣言一覧 */}
-      {sortedBids.length > 0 && (
+      {!compact && sortedBids.length > 0 && (
         <div className="flex flex-col gap-1" data-testid="bid-list">
           <span className="text-xs font-semibold" style={{ color: C.muted }}>
             宣言一覧 (最少: {minBid}手)

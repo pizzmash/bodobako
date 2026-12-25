@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { BookOpen, Layers, LockKeyhole, Swords } from "lucide-react";
+import { BookOpen, ChevronDown, Layers, LockKeyhole, Swords } from "lucide-react";
 import type { BluffitMove } from "@bodobako/shared";
+import { useCompactGame } from "../../hooks/useCompactGame";
 import { useRoom } from "../../context/RoomContext";
 import { GameResultCard } from "../../components/GameResultCard";
 import { NumberCard } from "./NumberCard";
@@ -8,6 +9,7 @@ import { DuelTheater } from "./DuelTheater";
 
 export default function BluffitBoard() {
   const ctx = useRoom();
+  const compact = useCompactGame();
   const { gameState, playerId, room, gameResult } = ctx;
   const [selection, select] = useState<{ round: number; value: number; game: number } | null>(null);
   if (gameState?.gameId !== "bluffit" || !playerId || !room) return null;
@@ -28,18 +30,35 @@ export default function BluffitBoard() {
     : mayBid
       ? "指し値を1枚選んでください"
       : mayClaim
-        ? "場札を取るか、一騎打ちを仕掛けましょう"
+        ? compact ? "場札を取るか、相手に挑戦" : "場札を取るか、一騎打ちを仕掛けましょう"
         : s.phase === "bid"
           ? "ほかの人が指し値を選んでいます"
-          : `${name(s.order[s.turn])} の手番です`;
+          : <><span className="truncate">{name(s.order[s.turn])}</span> の手番です</>;
   const scores = Object.entries(s.scores ?? {}).sort((a, b) => b[1] - a[1]);
   const winners = scores.filter(([, score]) => score === scores[0]?.[1]).map(([id]) => id);
   if (!scores.length && gameResult?.ranking?.length) winners.push(gameResult.ranking[0]);
   const result = !winners.length ? "draw" : winners.includes(playerId) ? "win" : "lose";
   const duel = s.duels.at(-1);
+  const seats = compact ? [...s.order, ...s.playerIds.filter(id => !s.order.includes(id))] : s.order;
+
+  const recap = s.lastAwards && (
+    <details className="bf-recap">
+      <summary>
+        第{s.lastAwards.round}戦の結果　·　あなたの獲得 {s.lastAwards.prizes[playerId] ?? 0} 点
+        {compact && <ChevronDown size={16} aria-hidden />}
+      </summary>
+      <ul>
+        {s.playerIds.map((id) => (
+          <li key={id}>
+            {name(id)}　{s.lastAwards?.prizes[id] ?? 0} 点
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 
   return (
-    <main className="bf-table">
+    <main className={compact ? "bf-table bf-compact" : "bf-table"}>
       <DuelTheater
         key={ctx.gameStartCount}
         duels={s.duels}
@@ -64,6 +83,9 @@ export default function BluffitBoard() {
             <p>
               一騎打ちでは伏せた数が大きい方、同じなら挑戦側が勝利。全員の手番が終わると確保札が得点になり、伏せた札が次の場札になります。最高の札を取った人が次の先手です。
             </p>
+            {compact && (
+              <p>名前の横の <Layers size={14} className="inline" aria-hidden /> は、得点の山の一番上の札を示します。</p>
+            )}
             <p>
               10回遊んだ後、得点札が2枚以上ある人はそこから1枚を消費して最終戦へ。残った得点の合計が最多の人が全員優勝です。
             </p>
@@ -121,25 +143,44 @@ export default function BluffitBoard() {
                   </button>
                 ))}
               </div>
-              <div className="bf-seats">
-                {s.order.map((id, i) => (
+              <div className="bf-seats" role="group" aria-label="各席の指し値と確保札">
+                {seats.map((id, i) => (
                   <button
                     key={id}
                     className={s.phase === "claim" && i === s.turn ? "bf-active" : ""}
                     disabled={!mayClaim || !s.claims[id] || id === playerId}
                     onClick={() => send({ type: "challenge", target: id, round: s.round })}
                   >
-                    {s.ready.includes(id) && <i className="bf-back" aria-hidden="true" />}
-                    <strong>
-                      {name(id)}
-                      {id === playerId && "（自分）"}
-                    </strong>
-                    <span>
-                      {s.claims[id] ? (
+                    {compact ? (
+                      <span className="bf-seat-card" aria-hidden>
+                        {s.claims[id] ? (
+                          <NumberCard value={s.claims[id]} />
+                        ) : s.ready.includes(id) ? (
+                          <i className="bf-back" />
+                        ) : s.order.includes(id) && <i className="bf-empty" />}
+                      </span>
+                    ) : s.ready.includes(id) && <i className="bf-back" aria-hidden />}
+                    <span className="bf-seat-name">
+                      <strong>
+                        {compact && id === playerId ? "あなた" : name(id)}
+                        {!compact && id === playerId && "（自分）"}
+                      </strong>
+                      {compact && s.round > 1 && (
+                        <small className="bf-top">
+                          <Layers size={12} aria-hidden />
+                          <span className="sr-only">得点山の上 </span>
+                          {s.tops[id] ?? "―"}
+                        </small>
+                      )}
+                    </span>
+                    <span className="bf-seat-status">
+                      {!s.order.includes(id) ? "観戦中" : s.claims[id] ? (
                         <>
                           <Swords size={14} />
                           {s.claims[id]} 点{mayClaim ? "に挑戦" : "を確保"}
                         </>
+                      ) : compact && s.phase === "claim" && i < s.turn ? (
+                        "確保なし"
                       ) : s.ready.includes(id) ? (
                         <>
                           <LockKeyhole size={13} /> 伏せ札
@@ -151,21 +192,7 @@ export default function BluffitBoard() {
                   </button>
                 ))}
               </div>
-              {s.lastAwards && (
-                <details className="bf-recap">
-                  <summary>
-                    第{s.lastAwards.round}戦の結果　·　あなたの獲得 {s.lastAwards.prizes[playerId] ?? 0}{" "}
-                    点
-                  </summary>
-                  <ul>
-                    {s.playerIds.map((id) => (
-                      <li key={id}>
-                        {name(id)}　{s.lastAwards?.prizes[id] ?? 0} 点
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
+              {!compact && recap}
             </section>
             <section className="bf-hand">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -209,6 +236,7 @@ export default function BluffitBoard() {
                 )
               )}
             </section>
+            {compact && recap}
           </>
         )}
         {duel && (
