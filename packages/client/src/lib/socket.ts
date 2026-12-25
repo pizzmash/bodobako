@@ -32,6 +32,7 @@ const RECONNECT_JITTER = 0.2;
  */
 class BodobakoWs {
   private ws: WebSocket | null = null;
+  private connectionSequence = 0;
   private roomCode: string | null = null;
   private sessionToken: string | null = null;
 
@@ -76,6 +77,11 @@ class BodobakoWs {
 
   get connected(): boolean {
     return this.ws?.readyState === WebSocket.OPEN;
+  }
+
+  /** このブラウザ内で接続の切り替わりを区別する連番。 */
+  get connectionId(): number {
+    return this.connectionSequence;
   }
 
   // -------------------------------------------------------------------------
@@ -201,6 +207,7 @@ class BodobakoWs {
     const url = `${toWsUrl(API_BASE)}/rooms/${this.roomCode}/ws?sessionToken=${encodeURIComponent(this.sessionToken)}`;
     const ws = new WebSocket(url);
     this.ws = ws;
+    this.connectionSequence++;
 
     ws.onopen = () => {
       if (this.ws !== ws) return;

@@ -1,19 +1,25 @@
 import type { GameDefinition, GameLogEntry } from "../../types/game.js";
 import {
+  canNyaMensSwap,
   canPlaceAnywhere,
   canPlaceOnDown,
   canPlaceOnUp,
   checkVoteResult,
   enterDrawPhase,
   enterEventTurn,
+  enterVote,
+  finishRepair,
   getEventCardCount,
   getHandSize,
   getRolePool,
+  handsAndPileEmpty,
+  hasEmptyHand,
   isRepairComplete,
-  processNextEvent,
+  revealForRepair,
   shuffleArray,
 } from "./logic.js";
 import type { NyaCard, NyaMensMove, NyaMensPlayerView, NyaMensState, NyaRole } from "./types.js";
+import { NYAMENS_EVENT_NAMES, NYAMENS_RESULT_REASONS } from "./types.js";
 
 export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMensPlayerView> = {
   id: "nyamens",
@@ -136,9 +142,14 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
       }
 
       case "card-selection": {
+        // 旧版で全員分がそろわないオオカミのまま保存された場合に限り、当番の確認で解決する。
+        if (state.okamiActive && hasEmptyHand(state)) {
+          return move.type === "confirm-submission" && playerId === state.playerOrder[state.repairDutyIndex];
+        }
         if (move.type === "select-cards") {
           const hand = state.hands[playerId] ?? [];
           const { cards } = move;
+          if (state.okamiActive && cards.length > 1) return false;
           if (new Set(cards).size !== cards.length) return false;
           return cards.every((c) => hand.includes(c));
         }
@@ -185,17 +196,8 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
         if (move.type !== "tuning-swap") return false;
         if (playerId !== state.playerOrder[state.repairDutyIndex]) return false;
         const { trackChoice, replacementCard } = move;
-        const { track } = state;
-        const hand = state.hands[playerId] ?? [];
-        if (!hand.includes(replacementCard)) return false;
-        if (trackChoice === "up") {
-          if (track.up.length === 0) return false;
-          if (track.up.length > 1 && replacementCard <= track.up[track.up.length - 2]!) return false;
-        } else {
-          if (track.down.length === 0) return false;
-          if (track.down.length > 1 && replacementCard >= track.down[track.down.length - 2]!) return false;
-        }
-        return true;
+        return state.hands[playerId].includes(replacementCard) &&
+          canNyaMensSwap(state.track, trackChoice, replacementCard);
       }
 
       case "draw-cards": {
@@ -235,62 +237,15 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
         if (move.type !== "roll-dice") return state;
         const roll = Math.floor((runtime?.random ?? Math.random)() * 6) + 1;
 
-        if (roll === 1) {
-          // 焼却: リサイクルボックスのカードを廃棄
-          const dutyPlayer1 = state.playerOrder[state.repairDutyIndex]!;
-          const newBurnedCards = [...state.burnedCards];
-          let newTrack = state.track;
-          if (state.track.recycleBox !== null) {
-            newBurnedCards.push(state.track.recycleBox);
-            newTrack = { ...state.track, recycleBox: null };
+        if (roll === 1 || roll === 6) {
+          const box = state.track.recycleBox;
+          const next = { ...state, diceResult: roll, track: { ...state.track, recycleBox: null } };
+          if (box !== null) {
+            if (roll === 1) next.burnedCards = [...state.burnedCards, box];
+            else next.hands = { ...state.hands, [playerId]: [...state.hands[playerId], box] };
           }
-          const afterBurn: NyaMensState = {
-            ...state,
-            diceResult: 1,
-            track: newTrack,
-            burnedCards: newBurnedCards,
-          };
-          // リサイクルボックスが空だった場合 → 当番プレイヤーを補充キューに強制追加
-          if (state.track.recycleBox === null) {
-            const needsDraw = afterBurn.playerOrder.filter(
-              (pid) => pid === dutyPlayer1 || (afterBurn.hands[pid] ?? []).length < afterBurn.handSize
-            );
-            if (needsDraw.length === 0 || afterBurn.drawPile.length === 0) {
-              return { ...enterEventTurn(afterBurn), diceResult: 1 };
-            }
-            return { ...afterBurn, phase: "draw-cards", drawQueue: needsDraw, drawnCard: null, lastDrawer: undefined, diceResult: 1 };
-          }
-          // diceResult: 1 をクライアントに届けるため常に保持
-          return { ...enterDrawPhase(afterBurn), diceResult: 1 };
-        }
-
-        if (roll === 6) {
-          // リサイクル: リサイクルボックスのカードを当番の手札に
-          const dutyPlayer = state.playerOrder[state.repairDutyIndex]!;
-          const newHands = { ...state.hands };
-          let newTrack = state.track;
-          if (state.track.recycleBox !== null) {
-            newHands[dutyPlayer] = [...(newHands[dutyPlayer] ?? []), state.track.recycleBox];
-            newTrack = { ...state.track, recycleBox: null };
-          }
-          const afterRecycle: NyaMensState = {
-            ...state,
-            diceResult: 6,
-            track: newTrack,
-            hands: newHands,
-          };
-          // リサイクルボックスが空だった場合 → 当番プレイヤーを補充キューに強制追加
-          if (state.track.recycleBox === null) {
-            const needsDraw = afterRecycle.playerOrder.filter(
-              (pid) => pid === dutyPlayer || (afterRecycle.hands[pid] ?? []).length < afterRecycle.handSize
-            );
-            if (needsDraw.length === 0 || afterRecycle.drawPile.length === 0) {
-              return { ...enterEventTurn(afterRecycle), diceResult: 6 };
-            }
-            return { ...afterRecycle, phase: "draw-cards", drawQueue: needsDraw, drawnCard: null, lastDrawer: undefined, diceResult: 6 };
-          }
-          // diceResult: 6 をクライアントに届けるため常に保持
-          return { ...enterDrawPhase(afterRecycle), diceResult: 6 };
+          // 補充なしで当番が交代しても、直前の出目を表示する。
+          return { ...enterDrawPhase(next, box === null ? playerId : undefined), diceResult: roll };
         }
 
         // 通常ロール (2〜5)
@@ -310,6 +265,9 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
           };
         }
         if (move.type === "confirm-submission") {
+          if (state.okamiActive && hasEmptyHand(state)) {
+            return handsAndPileEmpty(state) ? finishRepair(state) : enterVote(state);
+          }
           // 全選択カードを集めてシャッフル
           const allCards = Object.values(state.selectedCards).flat();
           const shuffled = shuffleArray(allCards, runtime?.random);
@@ -323,27 +281,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
             }
             newHands[pid] = hand;
           }
-          // リペア開始時点で全カードが置けない場合 → 即座に vote フェーズへ（フリーズ防止）
-          const hasAnyPlaceable = shuffled.some((c) => canPlaceAnywhere(c, state.track));
-          if (!hasAnyPlaceable) {
-            return {
-              ...state,
-              hands: newHands,
-              revealedCards: shuffled,
-              selectedCards: {},
-              okamiActive: false,
-              phase: "vote",
-              votes: {},
-            };
-          }
-          return {
-            ...state,
-            hands: newHands,
-            revealedCards: shuffled,
-            selectedCards: {},
-            phase: "repair",
-            okamiActive: false,
-          };
+          return revealForRepair({ ...state, hands: newHands }, shuffled);
         }
         return state;
       }
@@ -351,20 +289,13 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
       case "repair": {
         if (move.type !== "place-card") return state;
 
-        // 全公開カードが置けない場合（フリーズ防止）→ 即 vote
-        const allStuck = state.revealedCards?.every(
-          (c) =>
-            !canPlaceOnUp(c, state.track) &&
-            !canPlaceOnDown(c, state.track) &&
-            state.track.recycleBox !== null
-        );
-        if (allStuck) {
-          return { ...state, phase: "vote", votes: {} };
+        if (state.revealedCards?.some(card => !canPlaceAnywhere(card, state.track))) {
+          return enterVote(state);
         }
 
         const { card, destination } = move;
         const newRevealed = state.revealedCards!.filter((c) => c !== card);
-        let newTrack = { ...state.track };
+        const newTrack = { ...state.track };
 
         if (destination === "up") {
           newTrack.up = [...newTrack.up, card];
@@ -374,43 +305,10 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
           newTrack.recycleBox = card;
         }
 
-        // 残りカードの中に置けない（= 修理失敗）カードがあるか確認
-        if (newRevealed.length > 0) {
-          const hasUnplaceable = newRevealed.some(
-            (c) =>
-              !canPlaceOnUp(c, newTrack) &&
-              !canPlaceOnDown(c, newTrack) &&
-              newTrack.recycleBox !== null
-          );
-          if (hasUnplaceable) {
-            return {
-              ...state,
-              track: newTrack,
-              revealedCards: newRevealed,
-              phase: "vote",
-              votes: {},
-            };
-          }
-          return { ...state, track: newTrack, revealedCards: newRevealed };
-        }
+        if (newRevealed.length) return revealForRepair({ ...state, track: newTrack }, newRevealed);
 
-        // 全カード配置完了 → 修理成功判定
-        if (isRepairComplete(newTrack, state.burnedCards)) {
-          return {
-            ...state,
-            track: newTrack,
-            revealedCards: null,
-            phase: "finished",
-            result: { winner: "nyamens", reason: "repair-complete" },
-          };
-        }
-
-        // 修理完了（勝利ではない）
-        const nextState = { ...state, track: newTrack, revealedCards: null };
-        // イベントターン中は手札補充せず次イベントへ、通常は補充フェーズへ
-        return state.eventTurnActive
-          ? processNextEvent(nextState)
-          : enterDrawPhase(nextState);
+        const placed = { ...state, track: newTrack, revealedCards: null };
+        return isRepairComplete(newTrack, state.burnedCards) ? finishRepair(placed) : enterDrawPhase(placed);
       }
 
       case "draw-cards": {
@@ -419,17 +317,17 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
 
         // ACK待ち状態（最後のカードを引いた後、オーバーレイ閉幕まで待機） → 次フェーズへ
         if (drawQueue.length === 0) {
-          return enterEventTurn({ ...state, drawQueue: [], drawnCard: undefined, lastDrawer: undefined });
+          return enterEventTurn(state);
         }
 
         const drawer = drawQueue[0]!;
         if (playerId !== drawer) return state;
 
-        // 山札が空 → このプレイヤーの補充をスキップして次へ
+        // 旧形式で山札が空のまま補充待ちになっていた席の復帰用。
         if (state.drawPile.length === 0) {
           const newDrawQueue = drawQueue.slice(1);
           if (newDrawQueue.length === 0) {
-            return enterEventTurn({ ...state, drawQueue: [], drawnCard: undefined, lastDrawer: undefined });
+            return enterEventTurn(state);
           }
           // drawnCard・lastDrawer をクリアしないと前回引いたイベントカードが再表示されてしまう
           return { ...state, drawQueue: newDrawQueue, drawnCard: undefined, lastDrawer: undefined };
@@ -451,13 +349,13 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
           newEventQueue = [...newEventQueue, drawn];
         }
 
-        // 常に lastDrawer を更新。キューが空になった場合は ACK待ち（processNextEvent を呼ばない）
+        // 山札の最後の1枚も、引いた本人の確認を待つ。後続の席に空引きは求めない。
         return {
           ...state,
           hands: newHands,
           drawPile: pile,
           eventQueue: newEventQueue,
-          drawQueue: newDrawQueue,
+          drawQueue: pile.length ? newDrawQueue : [],
           drawnCard: drawn,
           lastDrawer: drawer,
         };
@@ -468,23 +366,13 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
         const targetHand = state.hands[move.playerId] ?? [];
         if (targetHand.length === 0) {
           // 手札が空で実行不可 → 修理失敗
-          return { ...state, phase: "vote", votes: {} };
+          return enterVote(state);
         }
         const randomIndex = Math.floor((runtime?.random ?? Math.random)() * targetHand.length);
         const pickedCard = targetHand[randomIndex]!;
         const newTargetHand = targetHand.filter((_, i) => i !== randomIndex);
         const newHands = { ...state.hands, [move.playerId]: newTargetHand };
-        // 選ばれたカードが置けない場合 → 修理失敗 → 投票フェーズへ
-        if (!canPlaceAnywhere(pickedCard, state.track)) {
-          return { ...state, hands: newHands, revealedCards: [pickedCard], phase: "vote", votes: {} };
-        }
-        return {
-          ...state,
-          hands: newHands,
-          revealedCards: [pickedCard],
-          shirokuma: undefined,
-          phase: "repair",
-        };
+        return revealForRepair({ ...state, hands: newHands }, [pickedCard]);
       }
 
       case "event-tuning": {
@@ -514,7 +402,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
           hands: { ...state.hands, [dutyPlayer]: dutyHand },
           tuning: undefined,
         };
-        return processNextEvent(newState);
+        return enterDrawPhase(newState);
       }
 
       case "vote": {
@@ -556,12 +444,20 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
     }
 
     // サイコロ（1/6 は補充不要時に dice-roll→dice-roll 遷移でも diceResult が保持される）
-    if (prev.phase === "dice-roll" && next.diceResult != null) {
+    if (prev.phase === "dice-roll" && next.diceResult != null &&
+        (next.phase !== prev.phase || next.repairDutyIndex !== prev.repairDutyIndex)) {
       const pid = prev.playerOrder[prev.repairDutyIndex]!;
       let tag: string | undefined;
       let tagColor: string | undefined;
-      if (next.diceResult === 1) { tag = "焼却"; tagColor = "#dc2626"; }
-      if (next.diceResult === 6) { tag = "リサイクル"; tagColor = "#16a34a"; }
+      if ((next.diceResult === 1 || next.diceResult === 6) && prev.track.recycleBox === null) {
+        tag = prev.drawPileCount ? "追加補充" : "山札切れ";
+      } else if (next.diceResult === 1) {
+        tag = "焼却";
+        tagColor = "#dc2626";
+      } else if (next.diceResult === 6) {
+        tag = "リサイクル";
+        tagColor = "#16a34a";
+      }
       entries.push({ playerId: pid, message: `「${next.diceResult}」が出ました`, tag, tagColor });
     }
 
@@ -571,31 +467,23 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
       entries.push({ playerId: pid, message: "カードが廃棄されました" });
     }
 
-    // カードを引いた
-    if (next.drawnCard != null && next.drawnCard !== prev.drawnCard && next.lastDrawer) {
-      if (typeof next.drawnCard === "number") {
-        entries.push({ playerId: next.lastDrawer, message: "カードを引きました" });
-      } else {
-        entries.push({ playerId: next.lastDrawer, message: `「${next.drawnCard}」イベントが発生しました` });
-      }
+    // 同種の連続イベントも山札が減るたびに記録する。数字札の値はログに残さない。
+    if (next.drawPileCount < prev.drawPileCount && next.lastDrawer) {
+      const message = typeof next.drawnCard === "string"
+        ? `「${NYAMENS_EVENT_NAMES[next.drawnCard]}」を引きました`
+        : "カードを引きました";
+      entries.push({ playerId: next.lastDrawer, message });
     }
 
-    // 投票完了 → 次フェーズ
-    if (prev.phase === "vote" && next.phase !== "vote") {
-      if (next.phase === "finished") {
-        // ゲーム終了は下のブロックで処理
-      } else {
-        entries.push({ playerId: next.playerOrder[0]!, message: "修理失敗... 次のターンへ" });
-      }
-    }
-
-    // ゲーム終了
-    if (next.phase === "finished" && prev.phase !== "finished") {
-      if (next.result?.winner === "nyamens") {
-        entries.push({ playerId: next.playerOrder[0]!, message: "ニャーメンズの勝利！修理が完了しました！", tag: "修理完了", tagColor: "#16a34a" });
-      } else if (next.result?.winner === "assassin") {
-        entries.push({ playerId: next.playerOrder[0]!, message: "アサシンの勝利！修理を妨害しました", tag: "妨害成功", tagColor: "#dc2626" });
-      }
+    if (next.phase === "finished" && prev.phase !== "finished" && next.result) {
+      const { winner, reason } = next.result;
+      const name = winner === "nyamens" ? "ニャーメンズ" : "アサシン";
+      entries.push({
+        playerId: next.playerOrder[0]!,
+        message: `${name}の勝利！${NYAMENS_RESULT_REASONS[reason]}`,
+        tag: reason === "repair-complete" ? "修理完了" : "投票結果",
+        tagColor: winner === "nyamens" ? "#16a34a" : "#dc2626",
+      });
     }
 
     return entries;
@@ -610,7 +498,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
       case "vote":
         return "";
       case "draw-cards":
-        return state.drawQueue?.[0] ?? dutyPlayer;
+        return state.drawQueue?.[0] ?? state.lastDrawer ?? dutyPlayer;
       default:
         return dutyPlayer;
     }
@@ -673,7 +561,7 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
           .map((id) => [id, (state.selectedCards[id] ?? []).length])
       ),
       revealedCards: state.revealedCards,
-      eventQueue: state.eventQueue,
+      eventQueue: [...state.eventQueue].reverse(),
       readyPlayers: state.readyPlayers,
       shirokuma: state.shirokuma,
       tuning: state.tuning,
@@ -681,7 +569,9 @@ export const nyaMensDefinition: GameDefinition<NyaMensState, NyaMensMove, NyaMen
       drawnCard,
       lastDrawer: state.lastDrawer,
       eventTurnActive: state.eventTurnActive ?? false,
-      votes: state.votes,
+      votes: state.votes && !isFinished
+        ? Object.fromEntries(Object.entries(state.votes).map(([id, target]) => [id, id === playerId ? target : null]))
+        : state.votes,
       result: state.result,
       revealedRoles,
     };

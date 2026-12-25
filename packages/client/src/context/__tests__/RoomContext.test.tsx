@@ -16,6 +16,7 @@ const mockWsClient = {
   off: vi.fn(),
   once: vi.fn(),
   createRoom: vi.fn(),
+  connectionId: 1,
   get connected() { return true; },
 };
 
@@ -24,6 +25,7 @@ const eventHandlers = new Map<string, Set<(data: unknown) => void>>();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockWsClient.connectionId = 1;
   eventHandlers.clear();
 
   // on: ハンドラを保存
@@ -840,12 +842,29 @@ describe("復帰時の状態更新順", () => {
     };
     act(() => simulateServerEvent("session:restored", { data: snapshot }));
     expect(getContext().gameState?.state).toEqual({ round: 2 });
+    const restored = getContext().gameState;
+    const previous = getContext().isSessionCurrent;
+    expect(previous()).toBe(true);
+    mockWsClient.connectionId++;
+    // 回線が開いても、自分用の復元データが届くまでは前の局面から自動送信しない。
+    act(() => simulateServerEvent("room:updated", { type: "room:updated", room }));
+    expect(getContext().isConnected()).toBe(true);
+    expect(getContext().isSessionCurrent()).toBe(false);
+    act(() => {
+      simulateServerEvent("session:restored", { data: snapshot });
+      simulateServerEvent("room:updated", { type: "room:updated", room });
+    });
+    expect(getContext().gameState).toBe(restored);
+    const current = getContext().isSessionCurrent;
+    expect(previous()).toBe(false);
+    expect(current()).toBe(true);
     act(() => {
       simulateServerEvent("game:stateUpdated", { type: "game:stateUpdated", state: { round: 1 }, sync });
       simulateServerEvent("session:restored", { data: { ...snapshot, room: { ...room, code: "EFGH" } } });
     });
     expect(getContext().room?.code).toBe("ABCD");
     expect(getContext().gameState?.state).toEqual({ round: 2 });
+    expect(getContext().isSessionCurrent).toBe(current);
     act(() => {
       simulateServerEvent("session:restored", { data: {
         ...snapshot, gameState: { round: 1 }, sync: { gameInstanceId: "game2", revision: 0 },

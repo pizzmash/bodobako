@@ -1,7 +1,8 @@
+import { canNyaMensSwap } from "@bodobako/shared";
 import { ArrowLeftRight } from "lucide-react";
 import { useState } from "react";
 import { CardRow } from "./CardButton";
-import { canSwap, type Lane, type TableProps } from "./nyaUtils";
+import type { Lane, TableProps } from "./nyaUtils";
 import { EventBadge } from "./WorkshopArt";
 
 export function TuningView({ state, onMove, lane }: TableProps & { lane: Lane | null }) {
@@ -18,7 +19,7 @@ export function TuningView({ state, onMove, lane }: TableProps & { lane: Lane | 
         </div>
       </div>
       <CardRow cards={state.myHand} selected={replacement ? [replacement] : []}
-        enabled={card => !lane || canSwap(state.track, lane, card)}
+        enabled={card => !lane || canNyaMensSwap(state.track, lane, card)}
         onPick={lane ? card => setReplacement(card === replacement ? null : card) : undefined} />
       <div className="nya-controls">
         <p>{replacement ? original + " と " + replacement : previous ?

@@ -37,6 +37,7 @@ export interface NyaMensState {
   /** 選択済みカード（秘匿: 確定前は自分のみ） */
   selectedCards: Record<string, number[]>;
   revealedCards: number[] | null;
+  /** 待機中のイベントを引いた順に保存する。末尾が次のイベント。 */
   eventQueue: NyaEventCard[];
   readyPlayers: string[];
   shirokuma?: { targetPlayerId?: string };
@@ -76,6 +77,7 @@ export interface NyaMensPlayerView {
   /** 他プレイヤーの選択枚数（playerId → 枚数） */
   otherSelectedCounts: Record<string, number>;
   revealedCards: number[] | null;
+  /** 待機中のイベントを処理する順に表示する。先頭が次のイベント。 */
   eventQueue: NyaEventCard[];
   readyPlayers: string[];
   shirokuma?: { targetPlayerId?: string };
@@ -87,7 +89,8 @@ export interface NyaMensPlayerView {
   /** draw-cards フェーズ: 最後にカードを引いたプレイヤー（ACK待ち判定用） */
   lastDrawer?: string;
   eventTurnActive?: boolean;
-  votes: Record<string, string | "none"> | null;
+  /** 投票した席だけを含み、開票前の他人の投票先は null。 */
+  votes: Record<string, string | null> | null;
   result?: NyaMensState["result"];
   /** ゲーム終了後のみ全役職を公開 */
   revealedRoles?: Record<string, NyaRole>;
@@ -103,3 +106,17 @@ export type NyaMensMove =
   | { type: "tuning-swap"; trackChoice: "up" | "down"; replacementCard: number }
   | { type: "draw-card" }
   | { type: "vote"; target: string | "none" };
+
+export const NYAMENS_EVENT_NAMES = {
+  okami: "オオカミ",
+  shirokuma: "シロクマ",
+  tuning: "チューニング",
+} satisfies Record<NyaEventCard, string>;
+
+export const NYAMENS_RESULT_REASONS = {
+  "repair-complete": "修理完了！",
+  "correct-arrest": "アサシンを逮捕しました",
+  "no-assassin": "アサシンはおらず、逮捕者もいません",
+  "wrong-arrest": "隊員を逮捕してしまいました",
+  "missed-assassin": "アサシンは逃げ切りました",
+} satisfies Record<NonNullable<NyaMensState["result"]>["reason"], string>;

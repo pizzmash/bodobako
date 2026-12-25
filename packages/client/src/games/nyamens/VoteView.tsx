@@ -12,7 +12,7 @@ export function VoteView({ state, myId, players, onMove }: TableProps) {
   const vote = state.phase === "vote";
   const voted = state.votes?.[myId];
   const selected = voted ?? candidate;
-  const hasVote = voted !== undefined;
+  const hasVote = voted != null;
   const empty = selected && (selected === myId ? state.myHand.length : state.otherHandCounts[selected]) === 0;
   const choose = (id: string) => setCandidate(candidate === id ? null : id);
   function submit() {
@@ -38,7 +38,7 @@ export function VoteView({ state, myId, players, onMove }: TableProps) {
               <Avatar photoURL={player?.userId ? profiles[player.userId]?.photoURL : undefined} displayName={name} size={24} />
               <b className="truncate">{name}</b>
               {id === myId && <small>自分</small>}
-              {vote ? (state.votes?.[id] && <Check size={16} aria-label="投票済" />)
+              {vote ? (state.votes?.[id] !== undefined && <Check size={16} aria-label="投票済" />)
                 : <small>{id === myId ? state.myHand.length : state.otherHandCounts[id]}枚</small>}
             </button>
           );

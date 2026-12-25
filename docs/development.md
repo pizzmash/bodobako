@@ -84,6 +84,6 @@ npx wrangler deploy --config packages/worker/wrangler.toml
 - ナナ、チャオチャオ、ハイパーロボットの `finish` は最大人数での終局直前。順に「確認してセット獲得」、「信じる」、赤いロボットを下・右の順に移動すると成績を確認できる。
 - `/__dev/games/bluffit/duel?viewer=c&size=390x844` は一騎打ちを第三者から見る。a は防衛側、b は挑戦者。`/__dev/games/coyote/eliminated` は脱落後、`/__dev/games/coyote/full` は10人と長い名前、`/__dev/games/hyper-robot/solving` は固定盤面の解答中。
 - `/__dev/games/nyamens/selection` はニャーメンズで出目が2のとき。a と b で1枚ずつ選び、a が修理を確定する前後で相手の札が公開されるタイミングを確認できる。`bonus` は追加補充で a の手札が7枚になった局面。
-- ニャーメンズの5人卓は `/__dev/games/nyamens/roll` で当番のサイコロ、`repair` で公開カードの配置、`vote` で失敗後の投票を試せる。`wolf` は全員が1枚を提出、`tuning` は b が手札と修理済みの札を交換、`bear` は b が1人を指名する局面。
+- ニャーメンズの5人卓は `/__dev/games/nyamens/roll` で当番のサイコロ、`repair` で公開カードの配置、`vote` で失敗後の投票を試せる。`wolf` は全員が1枚を提出、`bear` は b が1人を指名する局面。`tuning` はシロクマの後にチューニングを引いた局面で、b がアップの25と手札の20を交換したら、c に切り替えてシロクマを指名する。
 - URL に `board=1` を付けると操作パネルなしで表示する。再読み込みで追加した手はリセット。プレビューは架空の席を使い、ルームの作成、招待、再戦や自動復帰は再現しない。通信の検証は [実対戦のテスト](testing.md) を使う。
 - [局面定義](../packages/client/src/dev/scenes.ts) にプレイヤー、シード、合法手の列を追加する。[再生処理](../packages/shared/src/testing/replay.ts) は通常の入力検証と勝敗判定を使い、盤面には選択した席の表示データだけを渡す。テストデータには実際の対戦記録や認証情報を含めない。

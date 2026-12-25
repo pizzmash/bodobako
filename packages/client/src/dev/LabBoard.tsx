@@ -73,7 +73,7 @@ export function LabBoard({ scene, initialViewer }: { scene: Scene; initialViewer
   const room: ContextType<typeof RoomContext> = {
     room: { code: "LAB000", hostId: players[0].id, gameId: scene.gameId, players, status, gameState: null },
     playerId: viewer, playerName: players.find(p => p.id === viewer)!.name, setPlayerName: noop,
-    gameState, gameResult, gameStartCount: generation, resultPlayers: gameResult ? players : null,
+    gameState, gameResult, gameStartCount: generation, isSessionCurrent: isConnected, resultPlayers: gameResult ? players : null,
     isCreatingRoom: false, creatingGameId: null, createRoom: noop, joinRoom: noop,
     leaveRoom: reset, proceedLeave: reset, connectToRoom: noop, startGame: reset, sendMove, isConnected,
     errorMsg: error, clearError: () => setMatch(prev => ({ ...prev, error: null })),
