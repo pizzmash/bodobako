@@ -132,7 +132,8 @@ export function lineBand(d: Director, note = "", tag = "判定") {
 
 export function wipe(d: Director) {
   if (!d.c.transition || d.t >= .34) return;
-  const x = -288 + 2570 * ease(d.t / .34);
-  d.shape([x-2800,0,x+231,0,x-158,H,x-3200,H],sun);
-  d.shape([x-2800,0,x+169,0,x-220,H,x-3200,H],navy);
+  // 最初のフレームを覆ってから開く。次のカットが一瞬見えて消える点滅を避ける。
+  const x = -140 + 2540 * ease(d.t / .34);
+  d.shape([x,0,W+580,0,W+580,H,x-389,H],sun);
+  d.shape([x+62,0,W+580,0,W+580,H,x-327,H],navy);
 }

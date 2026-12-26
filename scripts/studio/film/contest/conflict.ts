@@ -282,16 +282,17 @@ export function exchange(d: Director) {
     d.text(direction>0?"→":"←",W/2,652,81,sun);
     d.group(()=>{
       d.g.translate(x,445);
-      d.g.scale(.05+.95*ease(Math.abs(elapsed)/.18),1);
+      const width=.05+.95*ease(Math.abs(elapsed)/.18);
+      d.g.scale(width,1);
       d.rect(-135,-165,270,330,open?paper:"#233f61",24,open?sun:pale,7);
       if(open){
         d.item(card.kind,0,-39,202);
-        d.text(cardName(card.kind),0,107,54,edge,"center","Display",251);
+        if(width>.66)d.text(cardName(card.kind),0,107,54,edge,"center","Display",251);
       }else{
         d.rect(-116,-147,232,294,"#0c2441",14,"#6298b1",4);
         d.star(72,-104,23,aqua);
         d.star(-72,104,23,aqua);
-        d.text("？",0,0,147,sun,"center","Display");
+        if(width>.3)d.text("？",0,0,147,sun,"center","Display");
       }
     });
   }

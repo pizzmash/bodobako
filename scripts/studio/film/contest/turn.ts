@@ -4,7 +4,7 @@ import { actionOrder, actionsSoFar, atSeat, decisionAt, phaseLabel, weather, typ
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
 import { ja, palette, ballDelay, choiceDelay, fallTime, fps, resultFrame, revealAfter, runInfo } from "../script.js";
-import { gearLine, strip } from "./deck.js";
+import { brief, gearLine, strip } from "./deck.js";
 import { seatX } from "./stage.js";
 import { actionPicture, aqua, edge, floor, header, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, top, white } from "./skin.js";
 
@@ -78,12 +78,13 @@ function status(d: Director,pick: Turn,ready:boolean,since:number){
     d.group(()=>{
       d.g.translate(782,277);
       const age=since-revealAfter(0);
-      d.g.scale(.07+.93*ease(Math.abs(age)/.17),1);
+      const open=.07+.93*ease(Math.abs(age)/.17);
+      d.g.scale(open,1);
       plate(d,-116,-122,232,244,ready?paper:panel);
       if(ready)d.item(card.kind,0,0,204);
       else{
         d.rect(-104,-110,208,220,"#193455",18,aqua,4);
-        d.text("？",0,0,116,sun,"center","Display");
+        if(open>.3)d.text("？",0,0,116,sun,"center","Display");
       }
     });
   }
@@ -91,7 +92,7 @@ function status(d: Director,pick: Turn,ready:boolean,since:number){
     call(actionNames[action],chop?"追加"+extra+"本に挑戦":fish?"玉の数字が釣果に":card?"自分の手札に１枚":"今日は雨量 "+weather(before).rain,white,!card&&!result.balls.length);
     return;
   }
-  if(card)return call(card.name+" を入手",card.hint,sun);
+  if(card)return call(card.name+" を入手",card.kind==="shell"?"使用日、投票では選ばれない":brief(card.kind),sun);
   if(fish)return call(result.gain+"匹 釣れた","食料　"+before.food+" → "+after.food,sun);
   if(chop){
     if(snake)return call("黒玉！　毒ヘビ","追加はゼロ　解毒できなければマヒ","#ff8678");
