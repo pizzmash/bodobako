@@ -10,6 +10,18 @@ import { Director } from "./film/director.js";
 import { wipe } from "./film/contest/skin.js";
 import { W, H } from "./film/paint.js";
 import { recallEvidence } from "./film/contest/story.js";
+import { coveredPixels } from "./film/transitions.js";
+
+test("圧縮後の帯も、最初と開き途中のどちらの映り込みも検出する",()=>{
+  const size=240*136, data=new Uint8Array(size*11).fill(22);
+  data[2*size]=230;
+  assert(coveredPixels(data).ok);
+  data[3*size-1]=230;
+  assert(!coveredPixels(data).ok);
+  data[3*size-1]=22;
+  data.fill(115,0,size);
+  assert(!coveredPixels(data).ok);
+});
 
 test("話者・宛先が入れ替わっても、駒の座標と残された席を固定する",()=>{
   const {ids}=buildReplay(colorFixture());
