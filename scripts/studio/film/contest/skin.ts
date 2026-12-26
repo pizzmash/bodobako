@@ -3,7 +3,7 @@ import type { HellapagosAction, HellapagosBoard } from "../../../../packages/sha
 import { phaseLabel, weather } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { W, H, ease, type Paint } from "../paint.js";
-import { isPiece, palette, captionLines, type Mood } from "../script.js";
+import { fps, isPiece, palette, captionLines, type Mood } from "../script.js";
 import { piece, suit } from "../piece.js";
 
 export const navy = "#09182b", paper = "#fff5d8", white = "#fffdf5", sun = "#ffda38",
@@ -93,14 +93,17 @@ export function header(d: Director, b: HellapagosBoard, title = phaseLabel(b), p
 
 export function lineBand(d: Director, note = "", tag = "判定") {
   const { c, e } = d;
+  const waiting=(c.narrateAt!==undefined||c.effect==="report") && d.t<c.lead/fps;
+  if(waiting)note=c.prompt??note;
+  const spoken=!!c.text&&!waiting;
   const voice = isPiece(c.speaker) ? c.speaker : undefined;
   const secret = c.source === "privateComment";
   const color = voice ? palette[voice].color : sun;
   const scope = secret ? "非公開" : c.source === "review" ? "個別取材" : e.stage === "salon" && voice ? "感想戦" :
-    voice ? "公開発言" : c.text ? "解説" : tag;
+    voice ? "公開発言" : spoken ? "解説" : c.prompt && waiting ? "注目" : tag;
   d.rect(0,floor,W,H-floor,secret ? "#1c1032" : "#071326");
   d.rect(0,floor,W,6,color);
-  if (!c.text && !note) return;
+  if (!spoken && !note) return;
   if (voice) {
     if(c.second) {
       for(const [i,id] of [voice,c.second.speaker].entries()){
@@ -116,13 +119,14 @@ export function lineBand(d: Director, note = "", tag = "判定") {
     d.rect(63,905,183,96,"#ffffff0c",17,color,4);
     d.text(scope,154,951,47,sun,"center","Display",157);
   }
-  const lines = c.text ? captionLines(c) : [note];
-  const slide = 8 * (1 - ease(d.t/.16));
+  const lines = spoken ? captionLines(c) : [note];
+  const t=spoken&&(c.narrateAt!==undefined||c.effect==="report")?d.t-c.lead/fps:d.t;
+  const slide = 8 * (1 - ease(t/.16));
   const x = 1062;
   lines.forEach((value, i) => {
     const size = d.text(value,x, (lines.length === 1 ? 952 : 908 + i*88) + slide,
       lines.length === 1 ? 75 : 69,secret ? "#fff0ce" : white,"center","Heavy",1564);
-    if (c.text) d.minCaption = Math.min(d.minCaption,size);
+    if (spoken) d.minCaption = Math.min(d.minCaption,size);
   });
 }
 

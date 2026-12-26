@@ -4,6 +4,7 @@ import type { Director } from "../director.js";
 import { ease, H, pop, W } from "../paint.js";
 import { ja, palette } from "../script.js";
 import { seatX } from "./stage.js";
+import { cards, cost, minimum, shortfall, simultaneous } from "./lessons.js";
 import { actionPicture, aqua, edge, floor, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, white } from "./skin.js";
 
 function fan(d: Director, x: number, y: number, radius: number, tint: string) {
@@ -62,8 +63,13 @@ export function rules(d: Director) {
   d.text(c.title ?? "どうすれば勝ち？",508,114,75,white,"left","Display",1337);
   const slide = 46*(1-ease(d.t/.44));
   let bottom = "";
-  if (rule === "action") {
-    const details = ["雨量ぶんの水","食料１〜３","木１本＋追加","自分に札１枚"];
+  if (rule==="cost") bottom=cost(d);
+  else if(rule==="minimum")bottom=minimum(d);
+  else if(rule==="cards")bottom=cards(d);
+  else if(rule==="simultaneous")bottom=simultaneous(d);
+  else if(rule==="shortfall")bottom=shortfall(d);
+  else if (rule === "action") {
+    const details = ["雨量ぶんの水","食料１〜３","木６本で１席","自分に札１枚"];
     actionOrder.forEach((a,i) => {
       const x = 64+i*452, y = 242+60*(1-pop((d.t-.055*i)/.47));
       plate(d,x,y,432,386,paper,22);
@@ -100,7 +106,7 @@ export function rules(d: Director) {
       d.circle(x-23,y-38,10,"#c4dcfa77");
       d.text(v,x,y,72,v===3?white:edge,"center","Digits");
     });
-    d.text("追加で引いた数だけ木が増える",533,597,44,aqua);
+    d.text("釣りは数字、伐採は色で判定",533,597,44,aqua);
     d.rect(1024,232,3,402,"#b4f1ff52");
     d.item("wood",1245,399+slide,210);
     d.text("６本",1246,566,60,paper,"center","Display");

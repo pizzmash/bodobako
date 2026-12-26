@@ -124,7 +124,7 @@ export function strip(d: Director, seat: SeatInfo, x: number, y: number, w: numb
     const mid = y + (i-(rows.length-1)/2)*height;
     const icon = Math.max(0,Math.min(height-14,space*.35,66,Math.max(39,space-28-text.length*32)));
     const active=highlight===card.kind;
-    const strong = active || (!d.c.highlights?.length && ((draw && card.drawn) || card.modes.includes("shoot")));
+    const strong = active || (!d.c.highlights?.length && draw && card.drawn);
     if(active)d.rect(left-3,mid-height/2,space-4,height,navy,14,white,6);
     d.rect(left,mid-height/2+3,space-10,height-6,strong ? sun : paper,12);
     d.item(card.kind,left+icon/2+6,mid,icon);

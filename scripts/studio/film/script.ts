@@ -71,12 +71,18 @@ export interface Shot {
   mood?: Mood;
   hold?: number;
   chooseAt?: number;
+  // 先に選ぶ場面や開票を見せ、結果を含む解説・字幕は同じ時刻に解禁する。
+  narrateAt?: number | "result";
+  prompt?: string;
+  // 同日の連続した水汲みを１つの画面で追う。個別の手番と局面は保つ。
+  run?: number[];
   flipAt?: number;
   highlights?: { id: string; kind: HellapagosKind; at: number }[];
   pause?: number;
   transition?: boolean;
   // 実際の記録から抽出するルール解説の主題。
-  rule?: "goal" | "action" | "ration" | "storm" | "wood" | "ballot" | "personal" | "gun" | "custom";
+  rule?: "goal" | "action" | "ration" | "storm" | "wood" | "ballot" | "personal" | "gun" | "custom" |
+    "cost" | "minimum" | "shortfall" | "cards" | "simultaneous" | "lastChoice";
 }
 
 export interface Clip extends Shot {
@@ -99,6 +105,33 @@ export function actor(id: string) {
 }
 
 export const ja = (id: string) => palette[actor(id)].ja;
+
+// 映像・解説・試写ページが同じフレームを基準にする。小数の丸めで１コマ先行させない。
+export function resultFrame(r: Replay, c: Shot) {
+  const e=r.timeline[c.event];
+  if(e?.move?.type!=="act" || (c.scene!=="action" && c.scene!=="roll"))
+    throw Error("手番の結果を指定してください " + c.event);
+  const n=r.positions[e.position].state.board.actionResult?.balls.length ?? 0;
+  return Math.ceil((choiceDelay(c)+revealAfter(n))*fps - 1e-7);
+}
+
+export function runInfo(r: Replay,c: Shot) {
+  const list=c.run;
+  if(!list)return;
+  const start=r.timeline[list[0]], end=r.timeline[list.at(-1)!];
+  const index=list.indexOf(c.event);
+  const events=r.timeline.slice(list[0],list.at(-1)!+1).flatMap((e,i)=>e.move?.type==="act"?[i+list[0]]:[]);
+  if(c.scene!=="action" || index<0 || list.length<2 || list.length!==events.length ||
+      list.some((event,i)=>{
+        const e=r.timeline[event];
+        return event!==events[i] || e?.move?.type!=="act" || e.move.action!=="water" ||
+          r.positions[e.position].state.board.day!==r.positions[start.position].state.board.day;
+      }) || new Set(list.map(i=>r.timeline[i].id)).size!==list.length ||
+      r.timeline.slice(list[0],list.at(-1)!+1).some(e=>e.move && e.move.type!=="act" &&
+        r.positions[e.position-1].state.board.water!==r.positions[e.position].state.board.water))
+    throw Error("同じ日に連続した水汲みを指定してください " + c.event);
+  return {index,start:start.position-1,end:end.position};
+}
 const names = new RegExp("\\b(" + [...actors, ...pieces].join("|") + ")\\b", "g");
 export const display = (s: string) => s.replace(names, id => ja(id));
 
@@ -153,6 +186,13 @@ export function sourceText(replay: Replay, shot: Shot) {
       (shot.scene !== "roll" && shot.scene !== "action") || e.move?.type !== "act" ||
       !Number.isFinite(shot.chooseAt) || shot.chooseAt < .15))
     throw Error("手番の選択時刻を確認してください " + shot.event);
+  if(shot.narrateAt!==undefined){
+    if(shot.source || !colorTable(replay.ids) || shot.effect==="report" ||
+        shot.narrateAt!=="result" && (!Number.isFinite(shot.narrateAt)||shot.narrateAt<0))
+      throw Error("解説の開始時刻を確認してください "+shot.event);
+    if(shot.narrateAt==="result")resultFrame(replay,shot);
+  }
+  if(shot.run)runInfo(replay,shot);
   if (shot.flipAt !== undefined && (!colorTable(replay.ids) || shot.scene !== "exchange" ||
       e.move?.type !== "give" || e.move.keys.length !== 1 || !Number.isFinite(shot.flipAt) || shot.flipAt < .3))
     throw Error("１枚の譲渡で札を開く時刻を確認してください " + shot.event);

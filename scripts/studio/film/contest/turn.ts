@@ -3,13 +3,13 @@ import type { HellapagosAction as Action } from "../../../../packages/shared/src
 import { actionOrder, actionsSoFar, atSeat, decisionAt, phaseLabel, weather, type SeatInfo } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
-import { ja, palette, ballDelay, choiceDelay, fallTime, revealAfter } from "../script.js";
-import { deck, heading } from "./deck.js";
+import { ja, palette, ballDelay, choiceDelay, fallTime, fps, resultFrame, revealAfter, runInfo } from "../script.js";
+import { gearLine, strip } from "./deck.js";
 import { seatX } from "./stage.js";
 import { actionPicture, aqua, edge, floor, header, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, top, white } from "./skin.js";
 
 function menu(d: Director, items: SeatInfo["actions"], y: number, choice?: Action, extra = 0) {
-  const since = d.t - (choiceDelay(d.c)-.15);
+  const since = d.t - choiceDelay(d.c);
   for (const [i, option] of items.entries()) {
     const selected = choice === option.action, live = selected && since >= 0;
     const w = 445, h = 158;
@@ -36,61 +36,123 @@ function menu(d: Director, items: SeatInfo["actions"], y: number, choice?: Actio
   }
 }
 
+type Turn = ReturnType<typeof decisionAt>;
+
+// 数字（釣り）と色（伐採）を混同しない。玉が現れる前には結果を印字しない。
 function balls(d: Director, values: number[], fish: boolean, since: number) {
-  const w = Math.min(84,380/values.length);
+  const w = Math.min(161,530/values.length);
   for (const [i,value] of values.entries()) {
-    const t = since-i*ballDelay;
-    if (t < 0) continue;
-    const x = 277 + (i-(values.length-1)/2)*w;
-    const y = 504 - (t < fallTime ? 75*(1-(t/fallTime)**2) : Math.abs(Math.sin((t-fallTime)*19))*15*Math.exp(-7*(t-fallTime)));
-    const black = value === 3;
-    d.circle(x,y,w*.426,black ? edge : white,black ? "#ffad83" : navy,4);
-    d.circle(x-w*.18,y-w*.23,w*.067,black ? "#969db2" : "#f9de9e");
-    d.text(fish ? value : black ? "黒" : "白",x,y+1,fish ? w*.65 : w*.458,black ? white : navy,"center",fish ? "Digits" : "Heavy");
+    const t=since-i*ballDelay;
+    if (t<0)continue;
+    const x=779+(i-(values.length-1)/2)*w;
+    const y=315-(t<fallTime?104*(1-(t/fallTime)**2):Math.abs(Math.sin((t-fallTime)*19))*22*Math.exp(-6*(t-fallTime)));
+    const black=value===3, r=w*.433;
+    d.circle(x,323,r,"#030b1c64");
+    d.circle(x,y,r,black?edge:white,black?"#ffa18d":"#bcd7e5",6);
+    d.circle(x-w*.18,y-w*.23,w*.067,black?"#969db2":"#fcda91");
+    d.text(fish?value:black?"黒":"白",x,y+2,fish?w*.65:w*.46,black?white:navy,"center",fish?"Digits":"Heavy");
   }
 }
 
+function status(d: Director,pick: Turn,ready:boolean,since:number){
+  const {before,after,action,outcome,extra,result,snake,card}=pick;
+  const fish=action==="fish", chop=action==="chop";
+  const call=(title:string,line:string,color:string,center=false)=>{
+    const x=center?1175:1073,w=center?1240:774;
+    d.text(title,x,241,center?81:79,color,center?"center":"left","Display",w);
+    d.text(line,x,349,49,pale,center?"center":"left","Heavy",w);
+  };
+  if(since<0){
+    const living=before.seats.filter(s=>!s.death).length;
+    const gap=living-before.food;
+    const deficit=gap>0?"今夜の食料　あと"+gap+"人分":before.water<living?"今夜の水　あと"+(living-before.water)+"人分":
+      "今夜の水と食料は足りている";
+    const forced=before.forced?"指定された行動は"+actionNames[before.forced]:"４つの行動から１つ選ぶ";
+    const title=before.forced?forced:d.c.detail || deficit;
+    call(title,before.forced?"振り子の効果でほかの行動は選べない":forced,
+      before.forced || gap>0 || before.water<living ? sun:white,true);
+    return;
+  }
+  if(result.balls.length)balls(d,result.balls,fish,since);
+  if(card){
+    d.group(()=>{
+      d.g.translate(782,277);
+      const age=since-revealAfter(0);
+      d.g.scale(.07+.93*ease(Math.abs(age)/.17),1);
+      plate(d,-116,-122,232,244,ready?paper:panel);
+      if(ready)d.item(card.kind,0,0,204);
+      else{
+        d.rect(-104,-110,208,220,"#193455",18,aqua,4);
+        d.text("？",0,0,116,sun,"center","Display");
+      }
+    });
+  }
+  if(!ready){
+    call(actionNames[action],chop?"追加"+extra+"本に挑戦":fish?"玉の数字が釣果に":card?"自分の手札に１枚":"今日は雨量 "+weather(before).rain,white,!card&&!result.balls.length);
+    return;
+  }
+  if(card)return call(card.name+" を入手",card.hint,sun);
+  if(fish)return call(result.gain+"匹 釣れた","食料　"+before.food+" → "+after.food,sun);
+  if(chop){
+    if(snake)return call("黒玉！　毒ヘビ","追加はゼロ　解毒できなければマヒ","#ff8678");
+    const text=result.built?"いかだ　"+before.rafts+" → "+after.rafts+" 人分":"木材　"+before.wood+" → "+after.wood+" 本";
+    return call("木を "+(after.wood-before.wood+result.built*6)+" 本入手",text,sun,!result.balls.length);
+  }
+  d.item("bottle",757,272,202);
+  call(outcome,"水　"+before.water+" → "+after.water,sun);
+}
+
+// 人の並びを保ったまま水汲みだけを連続再生。各人の選択肢と手札はその手番で復元。
+function water(d:Director,pick:Turn,ready:boolean){
+  const {c,replay}=d;
+  const info=runInfo(replay,c)!;
+  const start=replay.positions[info.start].state.board.water;
+  const b=ready?pick.after:pick.before;
+  const completed=c.run!.slice(0,info.index+Number(ready)).map(event=>replay.timeline[event].id);
+  d.rect(0,top,W,318,"#06172ad1");
+  for(const [i,id] of replay.ids.entries()){
+    const now=id===pick.id,done=completed.includes(id);
+    const x=seatX(replay.ids,id), color=palette[player(id)].color;
+    const out=!!b.seats[i].death;
+    if(now)d.rect(x-172,131,344,290,color+"2c",23,color,6);
+    d.group(()=>{
+      if(!done&&!now)d.g.globalAlpha=.58;
+      pawn(d,id,x,335,now?194:158,(2-i)*.22,{out,signal:now&&ready});
+    });
+    if(done)d.item("bottle",x+99,219,89);
+    if(now)label(d,id,x-121,375,242,62,"の手番");
+    else d.text(ja(id),x,375,44,color,"center","Display");
+  }
+  d.text("水　"+start+" → "+b.water,79,537,66,aqua,"left","Display",365);
+}
+
 export function turn(d: Director) {
-  const pick = decisionAt(d.replay,d.c.event);
-  const { before, after, id, seat, result, action, extra, outcome, snake, card } = pick;
-  const accent = palette[player(id)].color;
-  const since = d.t - choiceDelay(d.c);
-  const reveal = revealAfter(result.balls.length);
-  const ready = since >= reveal;
-  header(d,ready ? after : before,"手番",ready ? before : undefined);
-  d.rect(0,top,W,floor-top,"#08182fbb");
-  d.shape([0,top,572,top,475,582,0,582],accent+"40");
-  label(d,id,93,179,357,75,"の手番");
-  const showBalls = !!result.balls.length && since >= 0;
-  const slide=action==="search"?ease(since/.37):0;
-  pawn(d,id,271-127*slide,showBalls ? 445 : 469,showBalls ? 206 : 238-40*slide,.57,{signal:ready && !snake});
-  if(card && ready){
-    const dy=28*(1-pop((since-reveal)/.3));
-    plate(d,263,239+dy,213,228,paper,14);
-    d.rect(263,239+dy,213,228,"#ffffff00",14,sun,6);
-    d.item(card.kind,369,347+dy,173);
-    tab(d,288,433+dy,161,51,"入手",sun,.72);
+  const {c,replay,t}=d;
+  const pick=decisionAt(replay,c.event);
+  const {before,after,id,seat,result,action,extra,outcome,snake,card}=pick;
+  const accent=palette[player(id)].color;
+  const since=t-choiceDelay(c);
+  const ready=t>=resultFrame(replay,c)/fps;
+  header(d,ready?after:before,"手番",ready?before:undefined);
+  d.rect(0,top,W,floor-top,"#07172bda");
+  if(c.run)water(d,pick,ready);
+  else{
+    d.shape([0,top,510,top,452,611,0,611],accent+"35");
+    const lift=ready?Math.sin(Math.PI*ease((since-revealAfter(result.balls.length))/.43)):0;
+    const hit=ready&&snake;
+    pawn(d,id,235,475-21*lift,336,.68,{signal:ready&&!snake,
+      tilt:hit?-.17:0,mood:hit?"surprised":ready&&result.built?"happy":undefined});
+    label(d,id,64,544,340,87,"の手番");
+    status(d,pick,ready,since);
   }
-  heading(d,seat,581,176,1263,true);
-  tab(d,975,176,175,56,"行動前",aqua);
-  deck(d,seat,579,237,1268,309);
-  if (showBalls) balls(d,result.balls,action === "fish",since);
-  if (!showBalls || ready) {
-    const dy = showBalls ? 580 : 521;
-    const w = 437;
-    const t = pop((since-reveal)/.28);
-    const title = ready ? outcome : "何を選ぶ？";
-    const tag = ready ? snake ? red : sun : edge;
-    d.rect(269-w/2,dy-34,w,68,tag,15);
-    d.text(title,269,dy,ready ? 44+4*t : 43,ready ? navy : white,"center","Display",w-24);
-  }
-  const line = before.forced ? "行動指定あり　この手番は" + actionNames[before.forced] + "のみ" :
-    card && ready ? "手札は"+(seat.cards.length+1)+"枚に　新しい札の効果　" + card.hint :
-    d.c.detail || (seat.hasTurn && before.extra ? "コーヒーの効果で、もう一度行動できる" :
-      "この手番の選択肢　どれか１つを選ぶ");
-  d.text(line,582,597,36,card && ready ? sun : white,"left","Heavy",1271);
-  menu(d,seat.actions,653,action,extra);
-  return ready ? ja(id) + "の" + actionNames[action] + "　" + outcome : ja(id) + "が選べる行動";
+  const hand=ready&&card?atSeat(replay,d.e.position,id):seat;
+  d.rect(492,433,1369,3,"#6389a780");
+  d.text(ja(id)+"の手札　"+hand.cards.length+"枚",508,475,41,white,"left","Heavy",560);
+  if(hand.gear.length)d.text(gearLine(hand),1855,476,39,aqua,"right","Heavy",791);
+  strip(d,hand,509,558,1357,111,false,ready?card?.kind:undefined);
+  menu(d,seat.actions,655,action,extra);
+  return ready?ja(id)+"の"+actionNames[action]+"　"+outcome:
+    before.forced?"いま選べるのは"+actionNames[before.forced]+"だけ":ja(id)+"が選べる行動";
 }
 
 export function day(d: Director) {
