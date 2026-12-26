@@ -54,12 +54,14 @@ def library(root, timeline, cast, reports):
             style = f"--color:{colors[role]};--image:url('faces/{role}.png');background-size:contain;background-color:transparent"
         seats.append(f'<a class="row seatlink" href="replay/{seat}.html"><b class="seat">'
                      f'<i class="face" style="{style}"></i>{html.escape(info["name"])}</b><span>本人の視点</span></a>')
-    links = [f'<a class="row" href="{path}">{label}<span>MD</span></a>' for path, label in reports.items()]
+    links = [f'<a class="row" href="{path}">{label}<span>{Path(path).suffix[1:].upper()}</span></a>'
+             for path, label in reports.items()]
     if contest:
         links.insert(0, '<a class="row" href="qc/coverage.json">全手番とカードの掲載記録<span>JSON</span></a>')
     guide = '<a class="row" href="guide.html">手札と選択肢を見ながら再生<span>全５席 ↗</span></a>' if contest else ""
     if contest:
         guide += '<a class="row" href="../../docs/games/hellapagos.md">ルールとカード一覧<span>MD</span></a>'
+        guide += '<a class="row" href="../../docs/studio/recut.md">再編集の手順と検証<span>MD</span></a>'
     values = {"TITLE": html.escape(title), "TIME": clock(timeline[-1]["start"] + timeline[-1]["frames"]), "GUIDE": guide,
               "PROGRESS": "island02" if contest else "progress",
               "CHAPTERS": "".join(chapters), "SEATS": "".join(seats), "REPORTS": "".join(links)}
@@ -116,7 +118,8 @@ def main(name):
     if contest:
         for f in ["guide.html", "qc/coverage.json", *("faces/" + k + ".png" for k in PIECES)]:
             entries[root / f] = root / f
-        for source in ["docs/studio/island02.md", "docs/games/hellapagos.md", ".agents/skills/bodobako-play/SKILL.md",
+        for source in ["docs/studio/island02.md", "docs/studio/recut.md", "docs/games/hellapagos.md",
+                       ".agents/skills/bodobako-play/SKILL.md",
                        ".agents/skills/bodobako-play/agents/openai.yaml",
                        *(f"docs/games/hellapagos/{topic}.md" for topic in ["art", "cards", "survival", "examples", "online"])]:
             entries[Path(source)] = Path(source)
@@ -130,7 +133,18 @@ def main(name):
     if (summary["shots"] != len(timeline) or
             summary["frames"] != timeline[-1]["start"] + timeline[-1]["frames"]):
         raise ValueError("編集後の映像を studio:audit で検査してください")
-    reports = {"qc/first-review.md": "初稿の独立レビュー", "qc/final-review.md": "完成版の確認記録"}
+    reports = {"qc/final-review.md": "完成版の確認記録", "qc/first-review.md": "初稿の独立レビュー"}
+    if contest:
+        reports["qc/local-verification.json"] = "収録記録と完成版の照合"
+        # 収録した卓以外のメモや、試写作業中の画像は含めない。
+        for leaf, label in [
+            ("viewer.md", "初版の批評　初見の視聴者"), ("dialogue.md", "初版の批評　会話と人物関係"),
+            ("rules.md", "初版の批評　ルールと選択肢"), ("visual.md", "初版の批評　画面と文字"),
+            ("editor.md", "初版の批評　音声と構成"), ("intro.md", "再編集途中の冒頭試写"),
+            ("recut.md", "再試写　初見の視聴者"), ("recut-audio.md", "再試写　声と音響"),
+            ("recut-story.md", "再試写　展開と画面"), ("wipes.json", "場面転換の全箇所の検査"),
+        ]:
+            reports["qc/readability/" + leaf] = label
     reports = {path: label for path, label in reports.items() if (root / path).is_file()}
     for path in reports:
         entries[root / path] = root / path
@@ -146,7 +160,8 @@ def main(name):
             kana = audio.with_suffix(".wav.kana")
             if kana.is_file():
                 entries[kana] = kana
-        for sound in [cue.get("music"), cue.get("effect")]:
+        layers = ["thud"] if cue.get("effect") == "report" else []
+        for sound in [cue.get("music"), cue.get("effect"), *layers]:
             if sound and sound != "none":
                 if not re.fullmatch("[a-z]+", sound):
                     raise ValueError("音源名を確認してください")

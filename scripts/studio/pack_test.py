@@ -87,6 +87,15 @@ class PackTest(unittest.TestCase):
         (self.root / "guide.html").write_text("全員の手札")
         (self.root / "qc/coverage.json").write_text("{}")
         Path("docs/studio/island02.md").write_text("二戦目")
+        Path("docs/studio/recut.md").write_text("再編集")
+        (self.root / "qc/readability").mkdir()
+        for leaf in ["recut.md", "other.md", "wipes.json"]:
+            (self.root / "qc/readability" / leaf).write_text(leaf)
+        cues = json.loads(self.timeline.read_text())
+        cues[1]["effect"] = "report"
+        self.timeline.write_text(json.dumps(cues))
+        for sound in ["report", "thud"]:
+            Path(".studio/sound/" + sound + ".wav").write_text(sound)
         for name in ["docs/games/hellapagos.md", ".agents/skills/bodobako-play/SKILL.md",
                      ".agents/skills/bodobako-play/agents/openai.yaml",
                      *(f"docs/games/hellapagos/{topic}.md" for topic in ["art", "cards", "survival", "examples", "online"])]:
@@ -99,7 +108,7 @@ class PackTest(unittest.TestCase):
             (self.root / "replay" / (player + ".html")).write_text(player)
         main("mock")
         with zipfile.ZipFile(self.output / "youtube.zip") as public:
-            self.assertFalse(any("guide" in n or "faces" in n or n.startswith(("docs/", ".agents/"))
+            self.assertFalse(any("guide" in n or "faces" in n or "qc/" in n or n.startswith(("docs/", ".agents/"))
                                  for n in public.namelist()))
         with zipfile.ZipFile(self.output / "production-private.zip") as private:
             self.assertIn(".studio/mock/guide.html", private.namelist())
@@ -109,6 +118,11 @@ class PackTest(unittest.TestCase):
             self.assertIn('href="guide.html"', start)
             self.assertIn('href="qc/coverage.json"', start)
             self.assertIn('href="../../docs/studio/island02.md"', start)
+            self.assertIn('href="../../docs/studio/recut.md"', start)
+            self.assertIn('href="qc/readability/recut.md"', start)
+            self.assertIn('href="qc/readability/wipes.json"', start)
+            self.assertNotIn(".studio/mock/qc/readability/other.md", private.namelist())
+            self.assertIn(".studio/sound/thud.wav", private.namelist())
             self.assertIn('href="../../docs/games/hellapagos.md"', start)
             self.assertIn("docs/games/hellapagos/cards.md", private.namelist())
             self.assertIn(".agents/skills/bodobako-play/SKILL.md", private.namelist())

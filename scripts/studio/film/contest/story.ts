@@ -23,11 +23,18 @@ export function confidence(d:Director){
     label(d,id,x-114,662,228,84);
   }
   d.text(ja(focus)+" から "+ja(v.target)+" への信頼度",W/2,271,57,white,"center","Display",846);
-  d.text("直前",702,345,35,pale);
-  d.text("今回",1214,345,35,pale);
-  d.text(v.before,702,436,147,pale,"center","Digits");
-  d.text("→",959,427,117,white);
-  d.text(v.after,1214,437,146+18*t,decreased?"#ff8b73":aqua,"center","Digits");
+  const past="earlier" in v && v.earlier;
+  if(past){
+    d.text(past.day+"日目",653,346,36,pale);
+    d.text(past.value,653,438,126,aqua,"center","Digits");
+    d.text("→",813,434,78,white);
+  }
+  const left=past?966:702, right=past?1277:1214;
+  d.text("直前",left,346,36,pale);
+  d.text("今回",right,346,36,pale);
+  d.text(v.before,left,445,126,pale,"center","Digits");
+  d.text("→",(left+right)/2,433,81,white);
+  d.text(v.after,right,445,126+15*t,decreased?"#ff8b73":aqua,"center","Digits");
   const x=575,w=770;
   d.rect(x,557,w,55,"#364963",18);
   d.rect(x,557,w*v.before/100,55,"#8296ac",18);

@@ -27,8 +27,9 @@ export function vote(d: Director) {
   const animate=c.label==="一斉開票";
   const last=animate?lastVoter(d.replay,c.event):undefined;
   const waiting=last!==undefined&&d.t<crystalDelay;
+  const openAt=c.openAt??0;
   const n=last!==undefined?entries.length-Number(waiting):
-    animate?Math.min(entries.length,1+Math.floor(d.t*votesPerSecond)):entries.length;
+    animate?Math.max(0,Math.min(entries.length,1+Math.floor((d.t-openAt)*votesPerSecond))):entries.length;
   const done=n===entries.length && !["vote","crystal"].includes(b.phase);
   const reveal=entries.slice(0,n);
   const id=(i: number)=>b.seats[i].id;
@@ -39,51 +40,66 @@ export function vote(d: Director) {
   d.rect(0,top,W,floor-top,"#061323ed");
   const need=(b.voyage?"航海の":"今日の")+supplyNames[b.need]+"が"+shortage(b,b.need)+"人分不足";
   d.text(need,70,196,56,sun,"left","Display",904);
-  const verdict = b.phase==="crystal"||waiting ? "水晶玉の票を待つ" : !done ? (n?"開票中":"秘密投票") :
+  const verdict = !n?"秘密投票":b.phase==="crystal"||waiting ? "水晶玉の票を待つ" : !done ? (n?"開票中":"秘密投票") :
     b.nominee!==null ? ja(id(b.nominee))+"を指名" : b.phase==="tie" ? "同票　リーダーが決める" : "投票結果";
   d.text(verdict,1837,193,54,done?red:white,"right","Display",785);
-  const topY=327;
-  d.rect(1036,282,3,473,"#38536f");
-  d.text("投票者",83,273,34,pale,"left");
-  d.text("誰を外す？",566,273,34,pale,"left");
-  d.text("得票",1100,273,34,pale,"left");
   const voters=[...poll.voters].sort((a,b)=>a-b);
+  const candidates=[...poll.candidates].sort((a,b)=>a-b);
+  const step=Math.min(144,456/Math.max(voters.length,candidates.length));
+  const yAt=(i:number)=>302+step*(i+.5);
+  const height=step*.905;
+  d.rect(1036,261,3,485,"#38536f");
+  d.text("投票者",89,267,39,pale,"left");
+  d.text(n?"誰を外す？":"選べる相手",542,267,39,pale,"left");
+  d.text(n?"得票":"投票の条件",1100,267,39,pale,"left");
   voters.forEach((from,i)=>{
     const v=reveal.find(row=>row.from===from);
-    const y=topY+19+i*91;
-    d.rect(70,y-41,899,82,i%2?"#193146":"#152639",12);
-    if(from===last)d.rect(70,y-41,899,82,"#ffce1626",12,sun,3);
-    pawn(d,id(from),130,y+37,75,.57,{mute:true});
-    d.text(ja(id(from)),217,y,44,color(from),"center","Display");
+    const y=yAt(i);
+    d.rect(70,y-height/2,899,height,i%2?"#193146":"#152639",16);
+    if(from===last)d.rect(70,y-height/2,899,height,"#ffce1626",16,sun,4);
+    const size=Math.min(height-6,114);
+    pawn(d,id(from),144,y+size/2,size,.57,{mute:true});
+    d.text(ja(id(from)),249,y,53,color(from),"center","Display");
     if(from===poll.double || from===poll.crystal){
       const marks=[from===poll.double?"棍棒":"",from===poll.crystal?"水晶玉":""].filter(Boolean);
-      d.text(marks.join("・"),354,y,30,pale,"center","Heavy",178);
+      d.text(marks.join("・"),379,y,36,pale,"center","Heavy",157);
     }
-    d.text("→",492,y,49,v?white:"#5b748c");
-    if(!v) {
-      d.text(poll.crystal===from?"開票後に投票":"非公開",696,y,36,pale);
+    d.text("→",506,y,51,v||!n?white:"#5b748c");
+    if(!v){
+      if(!n){
+        const choices=candidates.filter(z=>from!==z);
+        const text=choices.map(z=>ja(id(z))).join("・");
+        d.text(text+(choices.length===1?" だけ":" から選ぶ"),756,y,50,choices.length===1?white:sun,"center","Heavy",376);
+      }else d.text(poll.crystal===from?"開票後に投票":"非公開",749,y,41,pale);
       return;
     }
-    const start=last===undefined?entries.findIndex(row=>row.from===from)/votesPerSecond:from===last?crystalDelay:-1;
-    const offset=animate?64*(1-ease((d.t-start)/.27)):0;
-    label(d,id(v.to),572+offset,y,175,62);
-    d.text(v.weight+" 票",876,y,42,v.weight>1?sun:white);
+    const start=last===undefined?openAt+entries.findIndex(row=>row.from===from)/votesPerSecond:from===last?crystalDelay:-1;
+    const offset=animate?55*(1-ease((d.t-start)/.27)):0;
+    label(d,id(v.to),574+offset,y,173,Math.min(87,height-14));
+    d.text(v.weight+" 票",881,y,52,v.weight>1?sun:white);
   });
-  [...poll.candidates].sort((a,b)=>a-b).forEach((to,i)=>{
+  if(!n){
+    d.text("自分には投票できない",1102,374,52,white,"left","Heavy",722);
+    d.text("候補　"+candidates.map(i=>ja(id(i))).join("・"),1102,501,55,sun,"left","Display",734);
+    if(poll.double!==null)
+      d.text(ja(id(poll.double))+"は棍棒で２票",1102,631,51,white,"left","Heavy",731);
+  }else candidates.forEach((to,i)=>{
     const count=tally(to);
-    const y=topY+19+i*91;
+    const y=yAt(i);
     const nominated=done&&b.nominee===to;
-    if(nominated || (done && b.phase==="tie" && poll.tied.includes(to)))d.rect(1081,y-41,751,82,"#ff525227",12,red,3);
-    d.text(ja(id(to)),1162,y,48,color(to),"center","Display");
-    d.rect(1234,y-10,406,20,"#32445a",9);
-    if(count)d.rect(1234,y-10,406*count/Math.max(total,1),20,color(to),9);
-    d.text(entries.length?String(count):"?",1761,y,57,nominated?red:paper,"center","Digits",81);
+    if(nominated || (done && b.phase==="tie" && poll.tied.includes(to)))
+      d.rect(1081,y-height/2,751,height,"#ff525227",16,red,3);
+    d.text(ja(id(to)),1162,y,58,color(to),"center","Display");
+    d.rect(1234,y-16,406,32,"#32445a",12);
+    if(count)d.rect(1234,y-16,406*count/Math.max(total,1),32,color(to),12);
+    d.text(count,1761,y,73,nominated?red:paper,"center","Digits",91);
   });
   const note=waiting ? ja(id(last))+"は先に開いた票を見てから投票できる" :
+    n<entries.length ? "最多票で指名　同票ならリーダーが決定" :
     c.detail ?? (b.phase==="crystal" ? ja(id(poll.crystal!))+"は水晶玉で開票後に投票" :
     b.phase==="tie" && done ? "リーダーの"+ja(id(b.leader))+"が同票から１人を指名" :
-    done && b.nominee!==null ? "指名後もカードで救済できる" : "指名したい相手に投票。自分には入れられない");
-  d.text(note,W/2,794,39,aqua,"center","Heavy",1768);
+    done && b.nominee!==null ? "指名後もカードで救済できる" : "自分を外す票は入れられない");
+  d.text(note,W/2,796,45,aqua,"center","Heavy",1768);
   return verdict;
 }
 

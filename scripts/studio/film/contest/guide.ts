@@ -48,7 +48,7 @@ export function guideData(replay: Replay, clips: Clip[]) {
     // 控えの手札・操作履歴にも射撃、交換、睡眠薬、開票の結果を先に出さない。
     const reveal=c.scene==="shoot"?muzzleTime:c.scene==="vote"&&c.label==="一斉開票"?
       lastVoter(replay,c.event)!==undefined?crystalDelay:
-        Math.max(0,Object.keys(positions[e.position].state.board.ballot?.revealed??{}).length-1)/votesPerSecond : c.flipAt;
+        (c.openAt??0)+Math.max(0,Object.keys(positions[e.position].state.board.ballot?.revealed??{}).length-1)/votesPerSecond : c.flipAt;
     const speech=c.to && c.source==="publicSpeech" && isPiece(c.speaker) ? {
       from:[c.speaker,...c.second?[c.second.speaker]:[]],to:c.to,
       line:display(c.text),day:positions[e.position].state.board.day,

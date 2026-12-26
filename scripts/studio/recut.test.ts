@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { colorFixture } from "./fixture.js";
 import { buildReplay } from "./replay.js";
 import { participants, seatX } from "./film/contest/stage.js";
-import { resultFrame, runInfo, sourceText, type Shot } from "./film/script.js";
+import { fps, isPiece, resultFrame, runInfo, sourceText, trustChange, type Shot } from "./film/script.js";
+import { effectTimes, voiceBalance } from "./film/mix.js";
 import { srt, timeline } from "./film/voice.js";
 import { Director } from "./film/director.js";
 import { wipe } from "./film/contest/skin.js";
@@ -111,4 +112,45 @@ test("約束は１人の実際の発言からのみ引用でき、交換や発�
   shot.pledges![1].text="青と紫は撃たない。";
   assert.throws(()=>sourceText(r,shot),/約束/);
   assert.throws(()=>recallEvidence(r,{scene:"recall",event:b,text:"",recall:{share:1,thanks:2,found:4,shot:6}}),/共有/);
+});
+
+test("発言の音像は卓の左右の順に並び、片耳にも残り、モノラル合成で音量を保つ",()=>{
+  const {ids}=buildReplay(colorFixture());
+  let prev=0;
+  for(const speaker of ids){
+    assert(isPiece(speaker));
+    const [l,r]=voiceBalance(ids,{speaker,to:[]});
+    assert.equal(l+r,2);
+    assert(Math.min(l,r)>.85 && r>prev);
+    prev=r;
+    assert.deepEqual(voiceBalance(ids,{speaker}),[1,1]);
+  }
+});
+
+test("開票前に候補を読む時間を設けると、１票目から映像と同時に音が鳴る",()=>{
+  const r=buildReplay(colorFixture());
+  const a:Shot={event:35,scene:"vote",text:"",label:"一斉開票",effect:"vote",openAt:.94};
+  assert.doesNotThrow(()=>sourceText(r,a));
+  const votes=effectTimes(r,a);
+  assert.equal(votes.length,5);
+  assert.equal(Math.round((votes[0]+.15)*fps),Math.ceil(a.openAt!*fps));
+  for(const t of [-.1,NaN,Infinity])assert.throws(()=>sourceText(r,{...a,openAt:t}),/開票/);
+  assert.throws(()=>sourceText(r,{...a,label:undefined}),/開票/);
+  assert.throws(()=>sourceText(r,{...a,event:4}),/開票/);
+});
+
+test("信頼度の再掲は同じ人が以前に申告した同じ相手の数値に限る",()=>{
+  const r=buildReplay(colorFixture());
+  const add=(id:string,score:number)=>r.timeline.push({stage:"talk",turn:r.timeline.length,position:1,id,
+    reply:{at:r.timeline.length,id,trust:{BLUE:score}},trust:{[id]:{BLUE:score}},messages:[]})-1;
+  const wrong=add("PURPLE",65),earlier=add("GREEN",85);
+  const previous=add("GREEN",20),event=add("GREEN",0);
+  const change={event,earlier,target:"BLUE",label:"再掲"};
+  const c:Shot={scene:"history",event,text:"",focus:"GREEN",change};
+  const point=trustChange(r,c)!;
+  assert.equal(point.before,20);
+  assert.equal(point.after,0);
+  assert("earlier" in point && point.earlier.value===85);
+  for(const index of [wrong,previous,event,-1])assert.throws(
+    ()=>trustChange(r,{...c,change:{...change,earlier:index}}),/過去/);
 });

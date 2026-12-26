@@ -32,7 +32,7 @@ export function effectTimes(replay: Replay, c: Shot) {
     const votes = Object.keys(board.ballot?.revealed ?? {});
     if (!votes.length) throw Error("開票前のイベントです " + c.event);
     if (colorTable(replay.ids) && lastVoter(replay,c.event) !== undefined) return [crystalDelay - .15];
-    return votes.map((_, i) => Math.ceil(i * fps / votesPerSecond) / fps - .15);
+    return votes.map((_, i) => Math.ceil(((c.openAt??0) + i / votesPerSecond) * fps) / fps - .15);
   }
   if (c.scene === "roll" && (c.effect === "wood" || c.effect === "splash")) {
     const onset = c.effect === "wood" ? .038 : .061;
@@ -42,6 +42,38 @@ export function effectTimes(replay: Replay, c: Shot) {
   if (c.scene === "action" && colorTable(replay.ids))
     return [choiceDelay(c) + revealAfter(0) - (c.effect === "card" ? .267 : .061)];
   return [0];
+}
+
+// 元の発砲音は主な打音が約18msで終わる。短い反射音と既存の低い打音を
+// 火花の位置に合わせて重ね、札めくりと区別する。２発に聞こえる長い反復は避ける。
+function reportTail(master: Float32Array, muzzle: number, crack: ReturnType<typeof source>, body: ReturnType<typeof source>) {
+  const layer=(src:typeof crack, at:number, offset:number, ratio:number, gain:number, pan=0)=>{
+    const first=muzzle+Math.round(rate*offset);
+    const start=rate*at;
+    for(let i=0;i<.36*rate && first+i<master.length/2;i++){
+      const pos=start+i*ratio,j=Math.floor(pos),fraction=pos-j;
+      if(2*j+3>=src.data.length)break;
+      const amp=gain/src.peak*clamp((.35-i/rate)/.16);
+      for(let k=0;k<2;k++){
+        const v=src.data[2*j+k]*(1-fraction)+src.data[2*j+k+2]*fraction;
+        master[2*(first+i)+k]+=v*amp*(1+(k?pan:-pan));
+      }
+    }
+  };
+  layer(body,.262,.006,1.28,.27);
+  layer(crack,.224,.002,.63,.27);
+  layer(crack,.224,.011,.43,.18);
+  for(let i=0;i<13;i++){
+    const t=.026+i*.0098+.0017*Math.sin(i*3);
+    layer(crack,.224,t,.38+.095*Math.cos(i*7),.119*Math.exp(-i/5.9),.36*Math.sin(i*5));
+  }
+}
+
+// 片耳でも台詞が消えない程度に声の位置を席に寄せる。モノラルで左右の和は変わらない。
+export function voiceBalance(ids:string[],c:Pick<Clip,"speaker"|"to">) {
+  const seat=ids.indexOf(c.speaker);
+  const pos=c.to&&seat>=0&&ids.length>1?2*seat/(ids.length-1)-1:0;
+  return [1-pos*.135,1+pos*.135] as const;
 }
 
 export function mix(replay: Replay, clips: Clip[], output: string) {
@@ -84,17 +116,20 @@ export function mix(replay: Replay, clips: Clip[], output: string) {
     if (c.effect && c.effect !== "none") {
       const { data, peak, rms } = sound(c.effect);
       const gain = Math.min(.24 / peak, .045 / rms) * (c.effect === "wind" ? .36 : c.effect === "surf" ? .32 : 1);
+      if(c.effect==="report")
+        reportTail(master,c.start*spf+Math.round(rate*muzzleTime),sound("report"),sound("thud"));
       const times = effectTimes(replay, c);
       for (const time of times) {
         const offset = 2 * Math.round(rate * time);
         const start = c.start * spf * 2 + offset;
         const trim = Math.max(0, -offset);
-        const scale = times.length === 1 ? gain : gain * .79;
+        const scale = c.effect==="report"?gain*1.62:times.length===1?gain:gain*.79;
         for (let i = trim; i < data.length && start + i < master.length; i++)
           master[start + i] += data[i] * scale * clamp((data.length - i) / 2400) * clamp((i - trim) / 240);
       }
     }
-    if (c.audio) speak(c, c.audio, c.second ? .94 : 1, c.second ? .34 : 1);
+    const [left,right]=voiceBalance(replay.ids,c);
+    if (c.audio) speak(c, c.audio, c.second ? .94 : left, c.second ? .34 : right);
     if (c.second) speak(c, c.second.audio, .34, .94);
   }
 

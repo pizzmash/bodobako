@@ -65,7 +65,7 @@ export interface Shot {
   echo?: { event: number; text: string };
   statement?: { event: number; text: string; fact: "hand" | "vote" | "play" };
   resource?: "food" | "water" | "rafts";
-  change?: { event: number; target: string; label: string };
+  change?: { event: number; target: string; label: string; earlier?: number };
   reviewIndex?: number;
   text: string;
   breakAfter?: string;
@@ -75,6 +75,7 @@ export interface Shot {
   mood?: Mood;
   hold?: number;
   chooseAt?: number;
+  openAt?: number;
   // 先に選ぶ場面や開票を見せ、結果を含む解説・字幕は同じ時刻に解禁する。
   narrateAt?: number | "result";
   prompt?: string;
@@ -172,7 +173,7 @@ export function lastVoter(r: Replay, event: number) {
 // 見出しで扱う1回の変化と、全期間を通じた初回・直近の値を混同しない。
 export function trustChange(replay: Replay, shot: Shot) {
   if (!shot.change) return;
-  const { event, target, label } = shot.change;
+  const { event, target, label, earlier } = shot.change;
   const e = replay.timeline[event];
   const after = e?.reply?.trust?.[target];
   if (shot.scene !== "history" || !shot.focus || e?.id !== shot.focus ||
@@ -180,7 +181,13 @@ export function trustChange(replay: Replay, shot: Shot) {
     throw Error("本人が申告した信頼度を指定してください " + event);
   const before = replay.timeline[event - 1]?.trust[shot.focus]?.[target];
   if (before === undefined || before === after) throw Error("変化の前後を確認できません " + event);
-  return { label, target, turn: e.turn, before, after };
+  const point={ label, target, turn: e.turn, before, after };
+  if(earlier===undefined)return point;
+  const old=replay.timeline[earlier];
+  const value=old?.reply?.trust?.[target];
+  if(earlier>=event-1||old?.id!==shot.focus||value===undefined)
+    throw Error("同じ人が過去につけた点数を指定してください "+earlier);
+  return {...point,earlier:{value,day:replay.positions[old.position].state.board.day}};
 }
 
 export function sourceText(replay: Replay, shot: Shot) {
@@ -213,6 +220,9 @@ export function sourceText(replay: Replay, shot: Shot) {
     if(shot.narrateAt==="result")resultFrame(replay,shot);
   }
   if(shot.run)runInfo(replay,shot);
+  if(shot.openAt!==undefined && (!Number.isFinite(shot.openAt)||shot.openAt<0||
+      !colorTable(replay.ids)||shot.scene!=="vote"||shot.label!=="一斉開票"||e.move?.type!=="vote"||
+      lastVoter(replay,shot.event)!==undefined))throw Error("最初の開票の開始時刻を確認してください "+shot.event);
   if(shot.received)gifts(replay,shot);
   if((shot.scene==="pledge")!==!!shot.pledges || (shot.scene==="recall")!==!!shot.recall)
     throw Error("回想の出典を指定してください "+shot.event);
