@@ -87,7 +87,7 @@ export interface Shot {
   transition?: boolean;
   // 実際の記録から抽出するルール解説の主題。
   rule?: "goal" | "action" | "ration" | "storm" | "wood" | "ballot" | "personal" | "gun" | "custom" |
-    "cost" | "minimum" | "shortfall" | "cards" | "simultaneous" | "lastChoice";
+    "cost" | "minimum" | "shortfall" | "cards" | "simultaneous" | "lastChoice" | "gifts";
 }
 
 export interface Clip extends Shot {

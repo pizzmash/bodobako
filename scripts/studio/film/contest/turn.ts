@@ -238,6 +238,7 @@ export function supplyCheck(d: Director) {
   const resources = voyage ? ["water","food","rafts"] as const : ["water","food"] as const;
   const reserved = d.replay.positions[e.position].views[""].reserved;
   const width = 1770/resources.length;
+  const t=d.t*fps/c.frames;
   resources.forEach((r,i) => {
     const have = b[r], secured = r === "rafts" ? 0 : b.secured[r].length;
     const held = r === "rafts" || !voyage ? 0 : reserved[r];
@@ -247,15 +248,22 @@ export function supplyCheck(d: Director) {
     const x = 75 + i*width, mid = x+(width-22)/2;
     const item = r === "water" ? "bottle" : r === "food" ? "sandwich" : "rafts";
     const title = r === "water" ? "水" : r === "food" ? "食料" : "いかだ";
+    const focus=ease((t-i*.49/resources.length)/.09)*(1-ease((t-(i+1)*.49/resources.length-.12)/.14));
+    const reveal=ease((t-.49-.12*i)/.15);
     plate(d,x,288,width-22,386,panel,25);
+    if(focus)d.rect(x,288,width-22,386,"#0000",25,sun,7*focus);
     d.item(item,mid-79,368,104);
     d.text(title,mid+9,366,54,white,"left","Display",210);
-    d.text(paid ? "残り "+have : have+(held?"＋"+held+"予約":"")+" / "+need,mid,484,91,white,"center","Heavy",width-80);
-    tab(d,x+31,595,width-84,93,paid ? "配給済み" : diff<0 ? Math.abs(diff)+"人分　不足" :
-      diff===0 ? "ぴったり" : diff+"　余る",diff<0 && !paid ? red : aqua);
+    d.text(paid ? "残り "+have : have+(held?"＋"+held+"予約":"")+(voyage?" / ":" − ")+need,
+      mid,484,91,white,"center","Heavy",width-80);
+    d.group(()=>{
+      d.g.globalAlpha=reveal;
+      tab(d,x+31,595+16*(1-reveal),width-84,93,paid ? "配給済み" : diff<0 ? Math.abs(diff)+"人分　不足" :
+        diff===0 ? "ぴったり" : diff+"　余る",diff<0 && !paid ? red : aqua);
+    });
   });
   d.text(c.detail ?? (voyage ? "配給とは別に、３種類を１人分ずつ用意" :
-    b.need === "food" ? "水の配給は完了。次は食料を１人に１つずつ" : "左が共有の在庫、右がこれから必要な人数"),
+    b.need === "food" ? "水の配給は完了。次は食料を１人に１つずつ" : "みんなの在庫から、生存人数ぶんを引く"),
     W/2,753,46,sun,"center","Heavy",1740);
   return "在庫と必要数";
 }

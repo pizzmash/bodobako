@@ -125,10 +125,12 @@ export function strip(d: Director, seat: SeatInfo, x: number, y: number, w: numb
     const icon = Math.max(0,Math.min(height-14,space*.35,66,Math.max(39,space-28-text.length*32)));
     const active=highlight===card.kind;
     const strong = active || (!d.c.highlights?.length && draw && card.drawn);
+    const unavailable=d.c.scene==="rescue"&&!card.usable;
     if(active)d.rect(left-3,mid-height/2,space-4,height,navy,14,white,6);
-    d.rect(left,mid-height/2+3,space-10,height-6,strong ? sun : paper,12);
-    d.item(card.kind,left+icon/2+6,mid,icon);
-    d.text(text,left+icon+11,mid,Math.min(38,height*.76),edge,"left","Heavy",space-icon-28);
+    d.rect(left,mid-height/2+3,space-10,height-6,unavailable?"#425264":strong ? sun : paper,12);
+    if(unavailable)d.text("×",left+icon/2+6,mid,40,pale);
+    else d.item(card.kind,left+icon/2+6,mid,icon);
+    d.text(text,left+icon+11,mid,Math.min(38,height*.76),unavailable?pale:edge,"left","Heavy",space-icon-28);
   }));
 }
 

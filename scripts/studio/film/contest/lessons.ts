@@ -1,34 +1,81 @@
 import type { Director } from "../director.js";
-import { ease, W } from "../paint.js";
-import { ja, palette } from "../script.js";
+import { cardName } from "../../decisions.js";
+import type { Replay } from "../../replay.js";
+import { clamp, ease, W } from "../paint.js";
+import { fps, ja, palette } from "../script.js";
 import { seatX } from "./stage.js";
-import { aqua, edge, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, white } from "./skin.js";
+import { aqua, edge, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, white } from "./skin.js";
+
+// 譲渡の申し出や、睡眠薬・射撃による移動は「渡した」件数に数えない。
+export function transfers(r:Replay,through:number){
+  return r.timeline.slice(0,through+1).flatMap(({id,move,position},event)=>{
+    if(move?.type!=="give")return [];
+    const from=r.ids.indexOf(id!);
+    const before=r.positions[position-1].state.hands[from];
+    const after=r.positions[position].state.hands[move.target];
+    const cards=move.keys.map(key=>{
+      const card=before?.find(c=>c.key===key);
+      if(!card||!after?.some(c=>c.serial===card.serial))throw Error("譲渡後の札を確認できません "+event);
+      return card.kind;
+    });
+    return [{event,from:r.ids[from],to:r.ids[move.target],cards}];
+  });
+}
+
+export function giftSummary(d:Director){
+  const records=transfers(d.replay,d.c.event);
+  if(!records.length||records.length>4||records.some(q=>q.cards.length!==1))
+    throw Error("１枚ずつの譲渡が１〜４回ある場合に使えます");
+  const w=1792/records.length;
+  records.forEach(({from,to,cards},i)=>{
+    const x=64+w*(i+.5);
+    const t=ease((d.t*fps/d.c.frames-i*.105)/.12);
+    const y=213+(1-t)*38;
+    d.group(()=>{
+      d.g.globalAlpha=t;
+      plate(d,x-w/2+12,y,w-24,463,paper,24);
+      d.text((i+1)+"回目",x,y+49,45,edge);
+      d.item(cards[0],x,y+171,176);
+      d.text(cardName(cards[0]),x,y+288,56,edge,"center","Display",w-61);
+      label(d,from,x-180,y+391,142,73);
+      d.text("→",x,y+391,61,navy);
+      label(d,to,x+38,y+391,142,73);
+    });
+  });
+  return "手札を自分から渡した回数。奪った札は含めない";
+}
 
 // 仮定の図には対戦中の在庫表示を出さない。夜の５組を消費したあと、
 // 同じ場所に残ったもう５組にだけ、いかだが加わる。
 export function cost(d:Director) {
   const voyage=d.c.page===1;
+  const t=d.t*fps/d.c.frames;
   for(const row of [0,1]){
     const active=voyage?row===1:row===0;
     const y=324+239*row;
     const accent=row?aqua:sun;
     d.rect(62,y-104,1796,208,active?"#183653":"#081327ed",25,active?accent:"#456179",5);
-    const title=row?"出航用":voyage?"配給済み":"今夜の配給";
+    const title=row?"出航用":voyage||t>.92?"配給済み":"今夜の配給";
     d.text(title,108,y-38,54,active?accent:pale,"left","Display",384);
     d.text("水５ ＋ 食料５",109,y+38,42,white,"left","Heavy",380);
     for(const [i,id] of d.replay.ids.entries()){
-      const x=602+i*266,dy=34*(1-ease((d.t-.11*i)/.37));
-      if(row===0&&voyage){
-        pawn(d,id,x,y+62,137,(2-i)*.33,{mute:true});
-        continue;
-      }
-      const move=voyage?ease((d.t-.085*i)/.43):0;
-      const lift=voyage?0:dy;
+      const x=602+i*266;
+      const served=row?0:voyage?1:ease((t-.77-.034*i)/.08);
+      // １人ずつ水、次に食料。２枚目では同じ列の残りの２品にいかだを足す。
+      const move=voyage?ease((t-.42-.057*i)/.12):0;
+      const water=voyage||row?1:ease((t-.12-.053*i)/.12);
+      const food=voyage||row?1:ease((t-.43-.052*i)/.12);
+      if(served>0)d.group(()=>{
+        d.g.globalAlpha=served;
+        pawn(d,id,x,y+62+21*(1-served),137,(2-i)*.33,{mute:true});
+      });
+      if(served===1)continue;
       d.group(()=>{
-        if(!active)d.g.globalAlpha=.66;
+        d.g.globalAlpha=(1-served)*(active?1:.61);
+        const lift=voyage?0:16*(1-ease((t-.012*i)/.09));
         plate(d,x-114,y-80+lift,228,160,paper);
-        d.item("bottle",x-51-20*move,y+lift,107-13*move);
-        d.item("sandwich",x+46-49*move,y+lift,103-18*move);
+        if(water)d.item("bottle",x-51-20*move,y+23*(1-water),(107-13*move)*water);
+        if(food)d.item("sandwich",x+46-49*move,y+23*(1-food),(103-18*move)*food);
         if(voyage&&move)d.item("rafts",x+69,y+28*(1-move),87*move);
       });
     }
@@ -64,16 +111,20 @@ export function minimum(d:Director) {
 }
 
 export function shortfall(d:Director) {
-  tab(d,235,263,618,83,"毎晩の配給",aqua,.64);
-  tab(d,1067,263,618,83,"嵐の日の出航",aqua,.64);
+  const t=d.t*fps/d.c.frames;
+  tab(d,235,263,618,83,"毎晩の配給",t<.16?sun:aqua,.64);
+  tab(d,1067,263,618,83,"嵐の日の出航",t>=.16&&t<.37?sun:aqua,.64);
   const steps=[["手札で補う","全員分そろう？"],["原則、投票","外す１人を指名"],["最後の救済","助からなければ脱落"]];
   for(const [i,[title,note]] of steps.entries()){
+    const a=[.33,.55,.76][i];
+    const focus=clamp((t-a)/.067)*clamp((a+.25-t)/.06);
     const x=65+i*620;
-    const y=375+32*(1-ease((d.t-.18*i)/.35));
-    plate(d,x,y,550,274,paper);
+    const y=381+32*(1-ease((t-.054*i)/.11))-13*focus;
+    plate(d,x,y,550,274,t>=a ? paper : pale);
+    if(focus)d.rect(x,y,550,274,"#0000",22,sun,10*focus);
     d.text(title,x+275,y+87,69,edge,"center","Display",489);
     d.text(note,x+275,y+193,49,navy,"center","Heavy",489);
-    if(i<2)d.text("→",x+586,y+129,63,sun);
+    if(i<2)d.text("→",x+586,514,63,t>=a?sun:pale);
   }
   return "指名されたあとでも、カードで助かることがある";
 }
@@ -159,7 +210,7 @@ export function lastChoice(d:Director){
     const food=b.food+(fish?fish-2:0);
     const remaining=Math.min(water-n,food-n,b.rafts);
     if(remaining<0)throw Error("配給できない場合は別に判定してください");
-    const active=focus?fish===0:fish===3;
+    const active=focus ? fish===(d.t*fps<c.frames*.496 ? 1 : 0) : fish===3;
     const accent=active?sun:!remaining?"#ff827b":white;
     d.rect(66,y-49,1788,98,active?"#483a23":i%2?"#142540":navy,16,active?sun:"#334868",active?5:2);
     if(fish){

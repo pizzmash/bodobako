@@ -2,7 +2,7 @@ import { parseAction } from "../../game.js";
 import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, W } from "../paint.js";
-import { ja, palette } from "../script.js";
+import { fps, ja, palette } from "../script.js";
 import { aqua, edge, floor, header, label, pale, pawn, player, red, sun, tab, top, white } from "./skin.js";
 
 // 同じ局面で提出された譲渡と発砲。発言だけから譲渡の意図を推定しない。
@@ -91,6 +91,7 @@ export function ammunition(d: Director) {
   if (!all.length) throw Error("まだ誰も発砲していません");
   const last = d.c.page === 1;
   const rows = all.slice(-3);
+  const quiz = !!d.c.prompt;
   header(d,d.b,"弾の履歴");
   d.rect(0,top,W,floor-top,"#071328eb");
   d.text(d.c.title ?? "誰の弾で、誰が撃たれた？",70,197,66,white,"left","Display",1287);
@@ -99,21 +100,29 @@ export function ammunition(d: Director) {
   ["順番","入手した日","持ち主の移り変わり","標的","結果"].forEach((s,i) => d.text(s,xs[i],296,38,pale));
   rows.forEach(({route,target,result,obtained},i) => {
     const y = 392+i*148;
-    const active = !last ? i < rows.length - 1 : i === rows.length - 1;
-    const line = !last ? d.t >= .17+i*.45 : true;
+    const hidden=quiz&&i===rows.length-1;
+    const reveal=!last&&quiz ? (i===0 ? .27 : .64)*d.c.frames/fps : .17+i*.45;
+    const active = last ? i===rows.length-1 : !hidden && (!quiz||i===(d.t<.57*d.c.frames/fps?0:1));
+    const line = last||d.t>=reveal;
     d.rect(65,y-65,1788,130,active ? "#453c28" : "#132942",16,active&&line ? sun : "#283951",4);
     d.text((all.length-rows.length+i+1)+"発目",xs[0],y,46,active ? sun : white);
-    d.text(obtained ? obtained+"日目" : "初期手札",xs[1],y,48,white,"center","Heavy",222);
-    const stages=route.length > 3 ? [route[0],"",route.at(-1)!] : route;
-    stages.forEach((id,j) => {
-      const x = xs[2]+(j-(stages.length-1)/2)*243;
-      if (j) d.text("→",x-121,y,56,aqua);
-      if (!id) d.text("…",x,y,61,white);
-      else label(d,id,x-84,y,168,80);
-    });
-    const dx = 43*(1-ease((d.t-(last?0:.17+i*.45))/.31));
+    if(hidden){
+      d.text("？",xs[1],y,67,sun);
+      d.text(d.c.prompt!,xs[2],y,49,last?sun:pale,"center","Heavy",715);
+    }else{
+      d.text(obtained ? obtained+"日目" : "初期手札",xs[1],y,48,white,"center","Heavy",222);
+      const stages=route.length > 3 ? [route[0],"",route.at(-1)!] : route;
+      stages.forEach((id,j) => {
+        const x = xs[2]+(j-(stages.length-1)/2)*243;
+        if (j) d.text("→",x-121,y,56,aqua);
+        if (!id) d.text("…",x,y,61,white);
+        else label(d,id,x-84,y,168,80);
+      });
+    }
+    const dx = 43*(1-ease((d.t-(last||hidden?0:reveal))/.31));
     label(d,target,xs[3]-84+dx,y,168,80);
-    if (line) tab(d,xs[4]-93,y,186,85,result,result==="脱落" ? red : aqua,.62);
+    if (line||hidden) tab(d,xs[4]-93,y,186,85,result,result==="脱落" ? red : aqua,.62);
   });
-  d.text(last ? "入手した日から、実際に撃った人まで" : "持ち主の欄は、右端が射手",W/2,799,36,sun);
+  d.text(quiz&&last ? "この弾を手に入れた、あのときの行動は？" :
+    last ? "入手した日から、実際に撃った人まで" : "持ち主の欄は、右端が射手",W/2,799,36,sun);
 }

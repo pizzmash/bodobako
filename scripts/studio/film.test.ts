@@ -15,6 +15,7 @@ import { game, parseAction, runtime } from "./game.js";
 import { traces } from "./film/charts.js";
 import { alignment, checkChapters, checkTimeline, labelBounds } from "./film/inspect.js";
 import { effectTimes } from "./film/mix.js";
+import { transfers } from "./film/contest/lessons.js";
 import { drawing, playedCard } from "./film/props.js";
 import { visualKey } from "./film/render.js";
 import { actor, captionLines, colorTable, display, fps, muzzleTime, pieces, sourceText, subtitleLines, trustChange, type Shot } from "./film/script.js";
@@ -217,6 +218,9 @@ test("同じ巡の発砲で保留になった弾の譲渡と、実際に消費�
     return r.timeline.push({ stage:"play", turn, position, id, move, messages:[], trust:{} }) - 1;
   };
   const handoff = act(donor,3,"give "+first+" 10");
+  const passed = [{event:handoff,from:donor,to:first,cards:["bullet"]}];
+  assert.deepEqual(transfers(r,handoff-1),[]);
+  assert.deepEqual(transfers(r,handoff),passed);
   const received:Shot={event:handoff+1,scene:"duet",source:"publicSpeech",to:["BLUE"],text:"ありがとう",received:[handoff]};
   r.timeline.push({stage:"play",turn:4,position:r.timeline[handoff].position,id:first,
     reply:{id:first,at:4,publicSpeech:"ありがとう"},messages:[],trust:{}});
@@ -244,6 +248,7 @@ test("同じ巡の発砲で保留になった弾の譲渡と、実際に消費�
   assert.equal(Math.round(onset*fps),Math.round(muzzleTime*fps));
   assert.equal(clip.lead-Math.round(onset*fps),9);
   assert.deepEqual(attemptedReturn(r,shot),{from:victim,to:first,turn:4});
+  assert.deepEqual(transfers(r,shot+1),passed);
   assert.deepEqual(bulletHistory(r,shot-1),[]);
   assert.deepEqual(bulletHistory(r,shot),[{event:shot,route:[donor,first],obtained:0,target:victim,result:"判定前"}]);
   assert.equal(bulletHistory(r,shot+1)[0].result,"脱落");

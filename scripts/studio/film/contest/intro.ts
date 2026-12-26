@@ -2,9 +2,9 @@ import { actionNames } from "../../../../packages/shared/src/games/hellapagos/co
 import { actionOrder } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, H, pop, W } from "../paint.js";
-import { ja, palette } from "../script.js";
+import { fps, ja, palette } from "../script.js";
 import { seatX } from "./stage.js";
-import { cards, cost, lastChoice, minimum, shortfall, simultaneous } from "./lessons.js";
+import { cards, cost, giftSummary, lastChoice, minimum, shortfall, simultaneous } from "./lessons.js";
 import { actionPicture, aqua, edge, floor, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, white } from "./skin.js";
 
 function fan(d: Director, x: number, y: number, radius: number, tint: string) {
@@ -64,6 +64,7 @@ export function rules(d: Director) {
   const slide = 46*(1-ease(d.t/.44));
   let bottom = "";
   if (rule==="cost") bottom=cost(d);
+  else if(rule==="gifts")bottom=giftSummary(d);
   else if(rule==="minimum")bottom=minimum(d);
   else if(rule==="cards")bottom=cards(d);
   else if(rule==="simultaneous")bottom=simultaneous(d);
@@ -132,15 +133,20 @@ export function rules(d: Director) {
     d.text("１発防ぐ",1620,670,41,aqua);
     bottom = "手番外も撃てる。防げなければ脱落し、手札は射手へ";
   } else if (rule === "storm") {
-    d.text("嵐が来るのは",958,266,53,white);
+    const t=d.t*fps/c.frames;
+    d.text("嵐はいつ来る？",958,266,53,white);
     for(let i=0;i<12;i++){
       const x=65+i*151;
       const warn=i>=6;
-      plate(d,x,358+slide,126,165,warn?red:pale,15);
-      d.text(i+1,x+63,436+slide,83,edge,"center","Digits");
+      const up=ease((t-(warn ? .5+(i-6)*.048 : .04+i*.053))/.1);
+      const y=372-24*up+slide;
+      const lit=warn&&up>0;
+      plate(d,x,y,126,165,lit?red:up?pale:"#2e4861",15);
+      d.text(i+1,x+63,y+78,83,up?edge:pale,"center","Digits");
+      if (up)d.rect(x,y+178,up*126,10,warn?red:aqua,5);
     }
-    d.text("１〜６日目",501,607,54,pale,"center","Display");
-    d.text("７〜12日目のどこか",1407,607,54,"#ff9078","center","Display",843);
+    d.text("１〜６日目は来ない",501,607,54,pale,"center","Display",843);
+    d.text("７〜12日目のどこか",1407,607,54,t>.5?"#ff9078":pale,"center","Display",843);
     bottom = "嵐の日が最後のチャンス。島に残ると敗北";
   } else if (rule === "ballot" || rule === "personal") {
     const steps = rule === "ballot" ?

@@ -121,11 +121,20 @@ export function conversation(d: Director) {
   seated(d,from,to,narrate?"watch":"say");
   if(c.received){
     const list=gifts(d.replay,c)!;
+    const stock=d.state.hands[d.replay.ids.indexOf(c.speaker)];
+    const kept=!hook && list.length===2 && list.every(k=>k.kind==="bullet") &&
+      stock.filter(card=>card.kind==="bullet").length===3;
+    // 本編では、元から持っていた弾を中央に残して２人から届く２発と区別する。
+    if(kept){
+      const x=seatX(d.replay.ids,c.speaker);
+      d.circle(x,625,53,edge,tint(c.speaker),6);
+      d.item("bullet",x,625,83);
+    }
     list.forEach(({from,to,kind},i)=>{
       const a=seatX(d.replay.ids,from),z=seatX(d.replay.ids,to);
       const t=ease((d.t-.11-.26*i)/.94);
-      const x=a+(z-70+142*i-a)*t;
-      const y=584+29*t-145*Math.sin(t*Math.PI);
+      const x=a+(z+(kept?127:71)*(i*2-1)-a)*t;
+      const y=584+(kept?41:29)*t-145*Math.sin(t*Math.PI);
       d.circle(x,y,56,edge,tint(from),6);
       d.item(kind,x,y,87);
     });
