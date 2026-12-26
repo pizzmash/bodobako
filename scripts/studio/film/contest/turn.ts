@@ -5,6 +5,7 @@ import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
 import { ja, palette, ballDelay, choiceDelay, fallTime, revealAfter } from "../script.js";
 import { deck, heading } from "./deck.js";
+import { seatX } from "./stage.js";
 import { actionPicture, aqua, edge, floor, header, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, top, white } from "./skin.js";
 
 function menu(d: Director, items: SeatInfo["actions"], y: number, choice?: Action, extra = 0) {
@@ -95,7 +96,6 @@ export function turn(d: Director) {
 export function day(d: Director) {
   const { b, e, c } = d;
   const { sky, name, rain } = weather(b);
-  const ids = [...b.turns,...b.seats.map((_,i)=>i).filter(i=>!b.turns.includes(i))];
   const title = sky === "storm" ? "嵐　最後の１日" : c.title ?? name;
   const leader = b.seats[b.leader].id;
   const danger = sky === "storm";
@@ -113,15 +113,15 @@ export function day(d: Director) {
   d.text(title,790,288,109,white,"left","Display",1040,17,edge);
   d.text(c.detail ?? (danger ? "配給のあと、出航できない人は敗北" :
     "行動順　時計回りで１人ずつ"),83,454,43,white,"left","Heavy",1724,9,edge);
-  for (const [i,j] of ids.entries()) {
-    const p = b.seats[j], color = palette[player(p.id)].color;
+  for (const [i,p] of b.seats.entries()) {
+    const color = palette[player(p.id)].color;
     const stat = atSeat(d.replay,e.position,p.id);
-    const x = 242+i*358;
+    const x = seatX(d.replay.ids,p.id);
     const dy = 790 + (1-pop((d.t-.065*i)/.52))*87;
     const inactive = !!(p.death || p.recoverDay);
     pawn(d,p.id,x,dy-61,209,(2-i)*.28,{out:!!p.death});
     const hand = stat.cards.length;
-    const action = p.death ? "脱落" : p.recoverDay ? "マヒ・休み" : (i+1)+"番　"+hand+"枚";
+    const action = p.death ? "脱落" : p.recoverDay ? "マヒ・休み" : (b.turns.indexOf(i)+1)+"番　"+hand+"枚";
     plate(d,x-150,dy-68,300,75,inactive ? pale : color,18);
     d.text(ja(p.id),x-103,dy-32,42,navy,"center","Display");
     d.rect(x-57,dy-52,3,43,navy+"66");

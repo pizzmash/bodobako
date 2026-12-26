@@ -3,6 +3,7 @@ import { actionOrder } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, H, pop, W } from "../paint.js";
 import { ja, palette } from "../script.js";
+import { seatX } from "./stage.js";
 import { actionPicture, aqua, edge, floor, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, white } from "./skin.js";
 
 function fan(d: Director, x: number, y: number, radius: number, tint: string) {
@@ -41,7 +42,7 @@ export function cast(d: Director) {
   tab(d,75,104,351,81,c.label ?? "今回の条件",sun);
   d.text(c.title ?? "５人とも、同じ目標。",475,103,69,white,"left","Display",1319,10,edge);
   for (const [i,id] of d.replay.ids.entries()) {
-    const x = 242+i*359;
+    const x = seatX(d.replay.ids,id);
     const delta = 75*(1-pop((d.t-.049*i)/.43));
     const color = palette[player(id)].color;
     d.circle(x,398+delta,165,color+"37",color,4);
@@ -168,7 +169,7 @@ export function finalBoard(d: Director) {
   tab(d,75,108,330,89,"対戦結果");
   d.text(c.title ?? reason,461,106,81,white,"left","Display",1324);
   for(const [i,id] of replay.ids.entries()) {
-    const x=245+357*i, p=b.seats[i], escape=b.outcome.escaped.includes(i);
+    const x=seatX(replay.ids,id), p=b.seats[i], escape=b.outcome.escaped.includes(i);
     const dy=(1-pop((d.t-.08*i)/.52))*46;
     const color = palette[player(id)].color;
     pawn(d,id,x,477+dy,253,(2-i)*.2,{out:!!p.death,mute:true,signal:escape});

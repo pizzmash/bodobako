@@ -5,6 +5,7 @@ import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
 import { crystalDelay, ja, lastVoter, muzzleTime, palette, votesPerSecond } from "../script.js";
+import { seated } from "./stage.js";
 import { gearLine, strip } from "./deck.js";
 import { aqua, edge, floor, header, label, navy, pale, paper, pawn, player, red, sun, tab, top, white } from "./skin.js";
 
@@ -46,7 +47,7 @@ export function vote(d: Director) {
   d.text("投票者",83,273,34,pale,"left");
   d.text("誰を外す？",566,273,34,pale,"left");
   d.text("得票",1100,273,34,pale,"left");
-  const voters=[...reveal.map(x=>x.from),...poll.voters.filter(i=>!reveal.some(x=>x.from===i))];
+  const voters=[...poll.voters].sort((a,b)=>a-b);
   voters.forEach((from,i)=>{
     const v=reveal.find(row=>row.from===from);
     const y=topY+19+i*91;
@@ -63,12 +64,12 @@ export function vote(d: Director) {
       d.text(poll.crystal===from?"開票後に投票":"非公開",696,y,36,pale);
       return;
     }
-    const start=last===undefined?i/votesPerSecond:from===last?crystalDelay:-1;
+    const start=last===undefined?entries.findIndex(row=>row.from===from)/votesPerSecond:from===last?crystalDelay:-1;
     const offset=animate?64*(1-ease((d.t-start)/.27)):0;
     label(d,id(v.to),572+offset,y,175,62);
     d.text(v.weight+" 票",876,y,42,v.weight>1?sun:white);
   });
-  poll.candidates.forEach((to,i)=>{
+  [...poll.candidates].sort((a,b)=>a-b).forEach((to,i)=>{
     const count=tally(to);
     const y=topY+19+i*91;
     const nominated=done&&b.nominee===to;
@@ -120,26 +121,16 @@ export function shot(d: Director) {
   const from=replay.ids[q.by],to=replay.ids[q.target];
   const seat=atSeat(replay,e.position,to);
   const shield=seat.cards.some(v=>v.modes.includes("block"));
-  const start=muzzleTime;
-  const kick=d.t>=start?Math.exp(-7*(d.t-start)):0;
-  header(d,b,"射撃");
-  d.rect(0,top,W,floor-top,"#240e1fde");
-  d.shape([0,top,1030,top,868,615,0,615],palette[player(from)].dark+"ae");
-  d.shape([1065,top,W,top,W,615,903,615],palette[player(to)].dark+"9b");
-  pawn(d,from,337-29*kick,484,338,.89,{signal:true,tilt:-.15*kick});
-  pawn(d,to,1584,484,338,-.9);
-  label(d,from,230,535,192,75);
-  label(d,to,1481,535,192,75);
-  d.text(ja(from)+" が "+ja(to)+" を撃つ",956,216,69,white,"center","Display",777,11,edge);
-  d.item("gun",701-36*kick,388,215);
-  const launch=ease((d.t-start)/.31);
-  d.rect(842,381,launch*459,14,sun,5);
-  if(launch)d.shape([825+launch*459,338,897+launch*459,388,825+launch*459,438],sun);
-  if(kick)d.star(821,366,kick*110,white);
-  d.text("弾丸を１枚消費",955,537,46,sun,"center","Heavy",662,8,edge);
-  d.text(ja(to)+"の手札",74,692,48,white,"left","Display",330);
-  d.text(shield?"防御できる":"防御できない",76,765,39,shield?aqua:red,"left","Heavy",316);
-  strip(d,seat,419,711,1437,202);
+  const fired=d.t>=muzzleTime;
+  const before=replay.positions[e.position-1].state.board;
+  header(d,fired?b:before,"射撃");
+  seated(d,[from],fired?[to]:[],"shoot");
+  if(!fired){
+    d.text(ja(from)+"が銃を構える",W/2,198,76,white,"center","Display",1640,14,edge);
+    return "誰を狙う？";
+  }
+  d.text(ja(from)+" が "+ja(to)+" を撃つ",72,198,78,white,"left","Display",870,14,edge);
+  d.text(ja(to)+(shield?"はトタン板で防げる":"は防げない"),1847,201,61,shield?aqua:"#ff867d","right","Heavy",840,13,edge);
   return c.detail ?? "マヒしていなければ、トタン板で１発を防げる";
 }
 
@@ -267,10 +258,12 @@ export function exchange(d: Director) {
   header(d,b,"受け渡し");
   d.rect(0,top,W,floor-top,"#061523e0");
   d.text(c.title??body,W/2,216,65,white,"center","Display",1672);
-  pawn(d,a,310,618,319,.8,{signal:true});
-  pawn(d,z,1610,618,319,-.8,{signal:!!second.length});
-  label(d,a,213,683,192,75);
-  label(d,z,1513,683,192,75);
+  const direction=Math.sign(to-from);
+  const left=direction>0?a:z, right=direction>0?z:a;
+  pawn(d,left,310,618,319,.8,{signal:left===a||!!second.length});
+  pawn(d,right,1610,618,319,-.8,{signal:right===a||!!second.length});
+  label(d,left,213,683,192,75);
+  label(d,right,1513,683,192,75);
   const band=(i:number,keys:number[],dir:number,y:number)=>{
     const cards=keys.map(k=>before.hands[i].find(card=>card.key===k)!);
     d.text(dir>0?"→":"←",W/2,y+42,63,sun);
@@ -280,13 +273,13 @@ export function exchange(d: Director) {
     d.item(k,x-319,y-30,104);
     d.text(str,x-241,y-26,51,white,"left","Heavy",625);
   };
-  if(c.flipAt===undefined)band(from,first,1,405);
+  if(c.flipAt===undefined)band(from,first,direction,405);
   else {
     const elapsed=d.t-c.flipAt;
     const open=elapsed>=0;
     const card=before.hands[from].find(k=>k.key===first[0])!;
-    const x=742+218*ease(d.t/.53);
-    d.text("→",W/2,652,81,sun);
+    const x=W/2-direction*218*(1-ease(d.t/.53));
+    d.text(direction>0?"→":"←",W/2,652,81,sun);
     d.group(()=>{
       d.g.translate(x,445);
       d.g.scale(.05+.95*ease(Math.abs(elapsed)/.18),1);
@@ -302,7 +295,7 @@ export function exchange(d: Director) {
       }
     });
   }
-  if(second.length)band(to,second,-1,608);
+  if(second.length)band(to,second,-direction,608);
   else if(m.type==="trade")d.text("希望　"+m.requested+"枚",W/2,590,51,pale);
   d.text(c.detail??"中身は当事者以外には非公開",W/2,779,47,aqua,"center","Heavy",1680);
   return body;

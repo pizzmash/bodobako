@@ -53,6 +53,11 @@ export interface Shot {
   chapter?: string;
   source?: "publicSpeech" | "privateComment" | "review";
   together?: number;
+  // 公開の席で誰に話しかけたか。空なら卓全体。話題の人とは区別する。
+  to?: Piece[];
+  // 同じ巡の公開発言から採用したもの。見せる順番は応答順を意味しない。
+  simultaneous?: number[];
+  topicCard?: HellapagosKind;
   echo?: { event: number; text: string };
   statement?: { event: number; text: string; fact: "hand" | "vote" | "play" };
   resource?: "food" | "water" | "rafts";
@@ -129,6 +134,21 @@ export function sourceText(replay: Replay, shot: Shot) {
   const e = replay.timeline[shot.event];
   if (!e) throw Error(`イベント #${shot.event} がありません`);
   if (!scenes.includes(shot.scene)) throw Error("画面名が不正です " + shot.scene);
+  if (shot.to || shot.simultaneous) {
+    const to = shot.to;
+    if (shot.source !== "publicSpeech" || !colorTable(replay.ids) || !to ||
+        new Set(to).size !== to.length || to.some(id=>!replay.ids.includes(id) || id===e.id ||
+          id===replay.timeline[shot.together ?? -1]?.id) ||
+        shot.partner && shot.together===undefined && (to.length!==1 || to[0]!==shot.partner))
+      throw Error("公開発言の宛先を確認してください " + shot.event);
+    const group = shot.simultaneous;
+    if (group && (group.length<2 || !group.includes(shot.event) ||
+        new Set(group.map(i=>replay.timeline[i]?.id)).size !== group.length ||
+        group.some(i=>{
+          const other=replay.timeline[i];
+          return other?.turn!==e.turn || other.stage!==e.stage || !other.reply?.publicSpeech;
+        }))) throw Error("同時の発言は同じ巡の別々の人を指定してください " + shot.event);
+  }
   if (shot.chooseAt !== undefined && (!colorTable(replay.ids) ||
       (shot.scene !== "roll" && shot.scene !== "action") || e.move?.type !== "act" ||
       !Number.isFinite(shot.chooseAt) || shot.chooseAt < .15))

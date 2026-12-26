@@ -102,8 +102,16 @@ export function lineBand(d: Director, note = "", tag = "判定") {
   d.rect(0,floor,W,6,color);
   if (!c.text && !note) return;
   if (voice) {
-    label(d,voice,60,919,190,77,c.second ? "＆" + palette[c.second.speaker].ja : "");
-    d.text(scope,155,1003,42,secret ? "#ffce76" : white,"center","Heavy",215);
+    if(c.second) {
+      for(const [i,id] of [voice,c.second.speaker].entries()){
+        d.rect(46+i*114,877,104,81,palette[id].color,18);
+        d.text(palette[id].ja,98+i*114,917,54,edge,"center","Display");
+      }
+    } else label(d,voice,60,919,190,77);
+    const arrow=c.to?.length===1?c.to[0]:undefined;
+    const caption=c.to?(arrow?palette[arrow].ja+"へ":c.to.length?c.to.map(id=>palette[id].ja).join("・")+"へ":"全員へ"):scope;
+    d.text(caption,155,1003,arrow?51:c.to && c.to.length>=3?36:42,arrow?palette[arrow].color:secret?"#ffce76":white,
+      "center","Heavy",215);
   } else {
     d.rect(63,905,183,96,"#ffffff0c",17,color,4);
     d.text(scope,154,951,47,sun,"center","Display",157);
@@ -116,8 +124,6 @@ export function lineBand(d: Director, note = "", tag = "判定") {
       lines.length === 1 ? 75 : 69,secret ? "#fff0ce" : white,"center","Heavy",1564);
     if (c.text) d.minCaption = Math.min(d.minCaption,size);
   });
-  d.rect(67,1051,1786,3,"#ffffff13");
-  d.rect(67,1051,1786*d.p,3,color + "a6");
 }
 
 export function wipe(d: Director) {

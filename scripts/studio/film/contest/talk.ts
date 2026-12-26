@@ -1,125 +1,9 @@
-import { atSeat, cardName, phaseLabel } from "../../decisions.js";
-import { questions } from "../../match.js";
+import { atSeat } from "../../decisions.js";
 import type { Director } from "../director.js";
-import { ease, pop, W } from "../paint.js";
-import { ja, palette, subtitleLines } from "../script.js";
-import { cardRows, strip } from "./deck.js";
-import { aqua, edge, floor, header, label, lanyard, navy, pale, paper, pawn, plate, player, red, sun, tab, top, white } from "./skin.js";
-
-function conversationTop(d: Director) {
-  const {c,e,b}=d;
-  if (c.scene === "hook") {
-    d.rect(0,0,W,top,navy);
-    d.ribbon(-60,0,570,top,red);
-    d.text("このあと",230,54,61,edge,"center","Display",442);
-    d.text(c.label ?? "５人のＡＩ　ヘルパゴス",581,55,50,white,"left","Display",1257);
-  } else if (e.stage === "salon") {
-    d.rect(0,0,W,top,navy);
-    d.ribbon(-50,0,576,top,sun);
-    d.text("感想戦",239,53,59,edge,"center","Display");
-    d.text("５人の手札と本音を公開したあと",600,57,52,white,"left","Heavy",1227);
-  } else header(d,b,c.label ?? phaseLabel(b));
-}
-
-function active(d: Director,id: string) {
-  return id === d.c.speaker || id === d.c.second?.speaker || (d.c.speaker === "NARRATOR" && d.c.focus === id);
-}
-
-export function table(d: Director) {
-  const { c,b,replay }=d;
-  const after=d.e.stage==="salon";
-  conversationTop(d);
-  d.shade(0,top,W,floor-top,["#0017327a","#081d3126","#02182a6c","#091629f7"]);
-  if(c.title)d.text(c.title,W/2,222,69,white,"center","Display",1753,14,edge);
-  d.group(()=>{
-    d.g.translate(W/2,809);
-    d.g.scale(1,.187);
-    d.circle(0,0,1116,"#754729","#261c23",18);
-    d.circle(0,0,1065,"#0b5954","#e2aa5f",17);
-    d.circle(0,0,1025,"#0d4b48","#e1c2838a",8);
-  });
-  for(const [i,id] of replay.ids.entries()){
-    const x=235+i*362;
-    const seat=b.seats[i], away=!!seat.death&&!after;
-    const now=active(d,id), color=palette[player(id)].color;
-    const offset=now?0:29;
-    const size=now?343:away?216:261;
-    const y=612+offset + 19*(i%2) + 19*(1-ease(d.t/.25));
-    const cards=atSeat(replay,d.e.position,id);
-    if(now) {
-      d.circle(x,487,186+d.level*6,color+"59",color,5);
-      for(let j=0;j<3;j++) {
-        const r=22+5*Math.sin(5*d.clock+j)+7*d.level;
-        d.star(x+[157,189,-175][j], [358,420,457][j],r*(j===0?1:.63),sun);
-      }
-    }
-    pawn(d,id,x,y,size,(2-i)*.32,{out:away,signal:now && d.level>.55});
-    const msg=after?"":away?"　脱落":seat.recoverDay?"　マヒ":"　"+cards.cards.length+"枚";
-    label(d,id,x-(after?82:144),682,after?164:288,now?83:73,msg,away);
-    if(!after&&!c.detail){
-      const line=seat.death ? seat.death.reason :
-        [b.leader===i?"リーダー":"",...cards.gear.map(cardName)].filter(Boolean).join(" ・ ");
-      if(line)d.text(line,x,772,35,seat.death?pale:white,"center","Heavy",342,6,edge);
-    }
-  }
-  if(c.detail)d.text(c.detail,W/2,779,41,aqua,"center","Heavy",1755,7,edge);
-}
-
-function compactHand(d: Director,id: string,x: number,y: number,w: number) {
-  const seat=atSeat(d.replay,d.e.position,id);
-  const rows=cardRows(seat,w,4);
-  const gear=seat.gear.map(cardName).join("・");
-  lanyard(d,x+17,y,pale,.83);
-  d.text(ja(id)+"の手札　"+seat.cards.length+"枚",x+52,y,36,white,"left","Heavy",273);
-  if(gear)d.text("装備　"+gear,x+w,y,31,aqua,"right","Heavy",w-333);
-  if(!rows.length)return;
-  const height=Math.min(85,157/rows.length);
-  rows.forEach((line,i)=>line.forEach(({card,text,x:dx,w:width})=>{
-    const cx=x+dx,cy=y+37+i*height;
-    const icon=height>=61 ? Math.min(width*.35,height-15,Math.max(36,width-24-text.length*32)) : 0;
-    d.rect(cx,cy,width-8,height-6,card.modes.includes("shoot")?sun:paper,12);
-    if(icon)d.item(card.kind,cx+6+icon/2,cy+height/2-3,icon);
-    d.text(text,cx+icon+10,cy+height/2-3,Math.min(height*.67,34),edge,"left","Heavy",width-icon-24);
-  }));
-}
-
-export function duet(d: Director) {
-  const {c,focus, e,b}=d;
-  const alone = !c.partner;
-  const after = e.stage==="salon", hook=c.scene==="hook";
-  const show = !after&&!hook;
-  conversationTop(d);
-  const a=palette[player(focus)];
-  const other=c.partner && player(c.partner);
-  const bar = show ? 600 : 817;
-  d.rect(0,top,W,floor-top,"#041427c7");
-  d.shape([0,top,1047,top,879,bar,0,bar],a.dark+"aa");
-  d.shape([1072,top,W,top,W,bar,907,bar],other?palette[other].dark+"ab":"#0216308c");
-  const big=hook||after;
-  const pair = other ? [focus,other] : [focus];
-  for(const [i,id] of pair.entries()) {
-    const on=active(d,id), edgeColor=palette[player(id)].color;
-    const dir=i?-1:1, x=i?1541:382;
-    const out=!!b.seats[idsIndex(d,id)].death&&!after&&!hook;
-    const size=(big?478:305)+(on?35:0);
-    if(on)d.circle(x,big?427:320,size*.498,edgeColor+"6b",edgeColor,6);
-    pawn(d,id,x,big?655:495,size,dir*.76,{signal:on&&d.level>.62,tilt:dir*(on?.031:0),out});
-    label(d,id,x-106,big?723:541,212,78,"",out);
-    if(show)compactHand(d,id,i?1010:60,638,842);
-  }
-  const x=alone?1265:961;
-  const title=c.title ?? (alone ? "卓上の発言" : "対話");
-  const width=alone?1110:613;
-  const lines=subtitleLines(title,alone?13:8);
-  const delta=(1-pop(d.t/.36))*23;
-  const y=(big?409:319) - (c.detail?39:0) + delta;
-  lines.forEach((s,i)=>d.text(s,x,y+(i-(lines.length-1)/2)*(big?117:87),big?92:72,white,
-    "center","Display",width,14,edge));
-  if(c.detail)d.text(c.detail,x,y+(lines.length>1?162:115),big?51:42,sun,"center","Heavy",width,9,edge);
-  if(show&&alone&&c.items) {
-    c.items.forEach((s,i)=>d.text(s,1014,662+61*i,40,pale,"left","Heavy",841));
-  }
-}
+import { pop, W } from "../paint.js";
+import { ja, palette } from "../script.js";
+import { strip } from "./deck.js";
+import { floor, header, label, navy, pale, paper, pawn, plate, player, sun, tab, top, white } from "./skin.js";
 
 function idsIndex(d: Director,id: string) {
   const index=d.replay.ids.indexOf(id);
@@ -140,9 +24,7 @@ export function interview(d: Director) {
   const names=["自分のプレイは？","誰を一番信じた？","一番疑ったのは？","忘れられない一手は？","後悔していることは？","次はどうする？"];
   d.text("情報を見せ合う前の回答",869,155,44,pale,"left","Heavy",940);
   d.rect(866,235,898,5,role.color);
-  d.text("Q"+(q+1),870,357,128,role.color,"left","Digits",213);
-  d.text(questions[q]??"",1093,354,53,white,"left","Heavy",682);
-  d.text(names[q]??"",858,511,87,white,"left","Display",983);
+  d.text(names[q]??"",858,430,93,white,"left","Display",983);
   const dead=b.seats[i].death;
   const summary=escaped ? "生還" : dead ? dead.day+"日目・"+dead.reason+"で脱落" : "島に残る";
   d.text("対戦結果　"+summary,868,710,45,role.color,"left","Heavy",923);
@@ -176,7 +58,10 @@ export function cardPlay(d: Director) {
   d.text(detail,997,489,48,sun,"left","Heavy",821);
   d.rect(47,602,1825,3,"#76899c80");
   d.text(ja(id)+"の手札",73,700,45,white,"left","Display",262);
-  d.text("処理後　"+after.cards.length+"枚",77,762,34,pale,"left");
-  strip(d,after,366,713,1473,178,true);
+  // 睡眠薬は次のカットで奪った札を開く。使用時点の手札からは結果を読ませない。
+  const concealed=played.kind==="pills";
+  const shown=concealed?before:after;
+  d.text((concealed?"使用前":"処理後")+"　"+shown.cards.length+"枚",77,762,36,pale,"left");
+  strip(d,shown,366,713,1473,178,true);
   return ja(id)+"が"+played.name+"を"+verb;
 }
