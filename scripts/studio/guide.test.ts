@@ -273,7 +273,7 @@ test("会話履歴は話者と宛先で戻れて、予告・今後の発言・�
     {...a,start:n,to:[],text:"今日は"},
     {...a,start:n*2,scene:"aside" as const,source:"privateComment" as const,to:undefined,text:"実は斧がある。"},
     {...a,start:n*3,text:"雨だね。"},
-    {...a,start:n*4,text:"これからの発言"}];
+    {...a,start:n*4,speaker:"RED" as const,to:["GREEN" as const,"YELLOW" as const],text:"これからの発言"}];
   const data=guideData(replay,cuts);
   assert.equal(data.cues[0].p,0);
   assert.equal(data.cues[2].speech,undefined);
@@ -309,6 +309,25 @@ test("会話履歴は話者と宛先で戻れて、予告・今後の発言・�
   await page.click("#resumeTalk");
   assert.equal(await page.evaluate(()=>document.querySelector("video")!.currentTime),3*n/30+.5);
   assert(await page.locator("#resumeTalk").isHidden());
+  assert(await page.locator("#reverseTalk").isHidden());
+  await page.selectOption("#fromVoice","RED");
+  await page.selectOption("#toVoice","GREEN");
+  assert.equal(await lines.count(),0);
+  await page.check("#reverseTalk");
+  assert.deepEqual(await lines.allTextContents(),["雨だね。"]);
+  await page.evaluate((t)=>{
+    const video=document.querySelector("video")!;
+    video.currentTime=t;
+    video.dispatchEvent(new Event("timeupdate"));
+  },4*n/30+.5);
+  assert.deepEqual(await lines.allTextContents(),["これからの発言","雨だね。"]);
+  assert.deepEqual(await page.locator("#quotes .pair").allTextContents(),["緑へ←赤から","緑から→赤へ"]);
+  assert.equal(await page.locator("#quotes").getByText("黄にも").count(),1);
+  const left=await page.locator("#quotes .pair b:first-child").evaluateAll(els=>els.map(el=>el.getBoundingClientRect().x));
+  assert.equal(left[0],left[1]);
+  await page.click("#resetTalk");
+  assert(await page.locator("#reverseTalk").isHidden());
+  assert(!await page.isChecked("#reverseTalk"));
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
 });

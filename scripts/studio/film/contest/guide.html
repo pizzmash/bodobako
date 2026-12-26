@@ -97,6 +97,8 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 #dialogue summary{color:var(--sea);font-size:16px;font-weight:bold}
 #speechFilters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 #speechFilters select{width:100%;font-size:14px}
+#reverseOption:not([hidden]){display:flex;align-items:center;gap:8px;font-size:14px;margin:-4px 0 6px;min-height:36px;cursor:pointer}
+#reverseTalk{width:18px;height:18px;accent-color:var(--sea);cursor:pointer}
 #quotes{display:grid;gap:7px;margin:10px 0;max-height:356px;overflow:auto}
 #quotes button{text-align:left;font-weight:normal;padding:9px 11px;overflow-wrap:anywhere;line-height:1.45}
 #quotes button[aria-current=true]{background:#193451;border-color:var(--sea)}
@@ -106,6 +108,11 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 #quotes small{font-size:13px}
 #quotes em{font-size:12px;font-weight:bold;color:var(--gold);font-style:normal}
 #quotes time{font-size:13px;font-variant-numeric:tabular-nums;font-weight:bold;color:#b8dfff}
+#quotes .pair{display:grid;grid-template-columns:1fr 42px 1fr;max-width:292px;gap:0}
+#quotes .pair b{justify-content:center;padding:2px;border-radius:7px;gap:2px}
+#quotes .pair .speaking{background:#061323;border:1px solid currentColor}
+#quotes .pair strong{text-align:center;font-size:22px;line-height:1}
+#quotes .pair small{color:inherit}
 #resetTalk,#resumeTalk{padding:4px 8px;font-size:14px}
 #resumeTalk{width:100%;margin:7px 0 0;color:var(--gold);background:#142b42}
 @media(max-width:580px){#dialogue{padding:9px}#quotes button{font-size:15px}#quotes{max-height:290px}}
@@ -135,6 +142,7 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 <select id="fromVoice" aria-label="誰からの発言"><option value="">話した人　全員</option></select>
 <select id="toVoice" aria-label="誰への発言"><option value="">宛先　すべて</option><option value="table">卓全体へ</option></select>
 </div>
+<label id="reverseOption" hidden><input id="reverseTalk" type="checkbox" aria-controls="quotes"><span id="reverseLabel"></span></label>
 <div class="spread"><small id="quoteCount"></small><button id="resetTalk">絞り込み解除</button></div>
 <div id="quotes"></div>
 <small>発言を押すとその場面で一時停止し、元の再生位置にも戻れます。矢印は呼びかけの相手です。発言は５人に公開され、「同時提出」は互いの発言を聞く前に決めたものです。予告と本編は分けて表示します。</small>
@@ -167,7 +175,7 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 <li><b>配給</b>　生存者全員に水と食料が１つずつ必要。足りないとカードで補うか、誰を外すかの投票です。同票ならリーダーが決めます。指名後も救済が可能。配給開始時にその資源が０なら個別に確保します。</li>
 <li><b>出航</b>　配給した後に、もう一度、全員分の水、食料、いかだが必要です。たとえば５人で出るなら、配給前の時点で水10・食料10・いかだ５人分が必要です。７〜12日目のどこかで嵐が来た日は、出航に足りない分も救済や投票で調整。翌日はありません。</li>
 </ul></details>
-<details><summary>このページの見方</summary><p>映像に合わせて発言者や手番の人に切り替わります。手札一覧では解説中の札を黄色い枠で示します。４択では選ぶ直前の手札と行動を表示し、結果が出ると手札と在庫を更新します。会話欄では、ここまでの公開発言を話者や呼びかけの相手で絞り込めます。日付と色を選び、「手番へ」で映像の該当箇所を開けます。特定の色を選んだ後は、その人を追い続けます。「自動」で映像の人物に戻ります。</p><p>局面のつまみを動かすと動画を一時停止し、映像に使わなかった操作も１手ずつ見られます。「映像に同期」を押すと再生位置に戻ります。</p></details>
+<details><summary>このページの見方</summary><p>映像に合わせて発言者や手番の人に切り替わります。手札一覧では解説中の札を黄色い枠で示します。４択では選ぶ直前の手札と行動を表示し、結果が出ると手札と在庫を更新します。会話欄では話者と宛先で検索できます。２人を選んで逆方向の発言も表示すると、席順を固定したまま２人のやりとりを読めます。日付と色を選び、「手番へ」で映像の該当箇所を開けます。特定の色を選んだ後は、その人を追い続けます。「自動」で映像の人物に戻ります。</p><p>局面のつまみを動かすと動画を一時停止し、映像に使わなかった操作も１手ずつ見られます。「映像に同期」を押すと再生位置に戻ります。</p></details>
 </section>
 <aside id="roster">
 <div class="spread"><h2>誰の手を見る？</h2><button id="auto" aria-pressed="true">自動</button></div>
@@ -334,16 +342,24 @@ function refreshTalk(){
   const current=cues[index], preview=current.preview;
   const selectedFrom=$("fromVoice").value,selectedTo=$("toVoice").value;
   const visible=cues.slice(0,index+1).filter(c=>c.speech&&!!c.preview===!!preview);
-  const last=visible.at(-1)?.speech;
-  $("talkInfo").textContent=$("dialogue").open ? "" : last?
-    "　"+names(last.from)+" → "+(last.to.length?names(last.to):"全員"):"";
+  const speaking=current.speech;
+  $("talkInfo").textContent=$("dialogue").open||!speaking ? "" :
+    "　"+names(speaking.from)+" → "+(speaking.to.length?names(speaking.to):"全員");
   if(!$("dialogue").open)return;
   const list=$("quotes");
-  const key=[visible.length,selectedFrom,selectedTo,preview,current.speech!==undefined].join("-");
+  const pair=ids.filter(id=>id===selectedFrom||id===selectedTo);
+  $("reverseOption").hidden=pair.length!==2;
+  if(pair.length!==2)$("reverseTalk").checked=false;
+  else $("reverseLabel").textContent=name(selectedTo)+"から"+name(selectedFrom)+"への発言も表示";
+  const both=$("reverseTalk").checked;
+  const key=[visible.length,selectedFrom,selectedTo,both,preview,!!speaking].join("-");
   if(list.dataset.key===key)return;
   list.dataset.key=key;
-  const matches=visible.filter(({speech:q})=>(!selectedFrom||q.from.includes(selectedFrom))&&
-    (!selectedTo||(selectedTo==="table"?!q.to.length:q.to.includes(selectedTo))));
+  const matches=visible.filter(({speech:q})=>{
+    if(both&&q.from.includes(selectedTo)&&q.to.includes(selectedFrom))return true;
+    return (!selectedFrom||q.from.includes(selectedFrom))&&
+      (!selectedTo||(selectedTo==="table"?!q.to.length:q.to.includes(selectedTo)));
+  });
   list.replaceChildren();
   const person=id=>{
     const tag=element("b");
@@ -357,10 +373,27 @@ function refreshTalk(){
   for(const cue of matches.reverse()){
     const q=cue.speech,item=element("button"),head=element("p");
     head.append(element("time",time(cue.time)),element("small",preview?"予告":q.salon?"感想戦":q.day+"日目"));
-    head.append(...q.from.map(person),"→");
-    if(!q.to.length)head.append(element("b","全員"));else head.append(...q.to.map(person));
+    if(!both){
+      head.append(...q.from.map(person),"→");
+      if(!q.to.length)head.append(element("b","全員"));else head.append(...q.to.map(person));
+    }
     if(q.simultaneous)head.append(element("em","同時提出"));
-    item.append(head,element("span",q.line));
+    item.append(head);
+    if(both){
+      // 映像と同じ席順。返答で入れ替わるのは矢印と発言の印だけ。
+      const row=element("p",undefined,"pair"),left=q.from.includes(pair[0]);
+      const who=pair.map(id=>{
+        const tag=person(id),from=q.from.includes(id);
+        if(from)tag.className="speaking";
+        tag.append(element("small",from?"から":"へ"));
+        return tag;
+      });
+      row.append(who[0],element("strong",left?"→":"←"),who[1]);
+      for(const id of q.from)if(!pair.includes(id))head.append(element("small",name(id)+"も発言"));
+      for(const id of q.to)if(!pair.includes(id))head.append(element("small",name(id)+"にも"));
+      item.append(row);
+    }
+    item.append(element("span",q.line));
     item.dataset.cue=String(cues.indexOf(cue));
     item.setAttribute("aria-current",String(cue===current));
     item.onclick=()=>{
@@ -381,7 +414,7 @@ function refreshTalk(){
   list.scrollTop=0;
 }
 $("dialogue").ontoggle=refreshTalk;
-$("fromVoice").onchange=$("toVoice").onchange=refreshTalk;
+$("fromVoice").onchange=$("toVoice").onchange=$("reverseTalk").onchange=refreshTalk;
 $("resetTalk").onclick=()=>{$("fromVoice").value=$("toVoice").value="";refreshTalk()};
 let talkIndex=-1;
 function render(){
