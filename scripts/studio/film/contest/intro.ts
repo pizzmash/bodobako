@@ -4,7 +4,7 @@ import type { Director } from "../director.js";
 import { ease, H, pop, W } from "../paint.js";
 import { ja, palette } from "../script.js";
 import { seatX } from "./stage.js";
-import { cards, cost, minimum, shortfall, simultaneous } from "./lessons.js";
+import { cards, cost, lastChoice, minimum, shortfall, simultaneous } from "./lessons.js";
 import { actionPicture, aqua, edge, floor, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, white } from "./skin.js";
 
 function fan(d: Director, x: number, y: number, radius: number, tint: string) {
@@ -68,6 +68,7 @@ export function rules(d: Director) {
   else if(rule==="cards")bottom=cards(d);
   else if(rule==="simultaneous")bottom=simultaneous(d);
   else if(rule==="shortfall")bottom=shortfall(d);
+  else if(rule==="lastChoice")bottom=lastChoice(d);
   else if (rule === "action") {
     const details = ["雨量ぶんの水","食料１〜３","木６本で１席","自分に札１枚"];
     actionOrder.forEach((a,i) => {

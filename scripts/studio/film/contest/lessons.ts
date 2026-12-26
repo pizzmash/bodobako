@@ -46,7 +46,7 @@ export function minimum(d:Director) {
     d.item(icons[i],x-74,263,92);
     d.text(terms[i],x+52,265,49,paper);
   });
-  for(const [i,count] of [5,3].entries()){
+  for(const [i,count] of [5,4].entries()){
     const y=411+i*175;
     const alpha=i ? ease((d.t-.44)/.45) : 1;
     d.group(()=>{
@@ -136,4 +136,41 @@ export function simultaneous(d:Director) {
   }
   d.rect(W/2-295,172,590,3,pale+"60");
   return "「同時提出」の発言は、互いの答えを聞く前に決めている";
+}
+
+// 手番開始時の在庫だけで計算する。投票や個人用の飲料は別の話として明示する。
+export function lastChoice(d:Director){
+  const {b,c}=d;
+  const n=b.seats.filter(s=>!s.death).length;
+  const me=b.turns[0];
+  const hands=d.state.hands[me];
+  if(b.skies.at(-1)!=="storm" || b.phase!=="act" || b.turns.length!==1 ||
+      !hands?.some(card=>card.kind==="mill") || !hands.some(card=>card.kind==="dirty") ||
+      d.state.gear[me].some(k=>k.kind==="rod"||k.kind==="flask"))
+    throw Error("嵐の日、ミルとにごった水がある最後の手番を指定してください");
+  const cells=[311,799,1243,1650];
+  const headings=["選ぶ手","配給前の水・食料",n+"人に配ったあと","出航できる人数"];
+  headings.forEach((name,i)=>d.text(name,cells[i],229,42,pale,"center","Heavy",418));
+  const cases=[3,2,1,0];
+  const focus=c.page===1;
+  cases.forEach((fish,i)=>{
+    const y=327+i*108;
+    const water=b.water+2;
+    const food=b.food+(fish?fish-2:0);
+    const remaining=Math.min(water-n,food-n,b.rafts);
+    if(remaining<0)throw Error("配給できない場合は別に判定してください");
+    const active=focus?fish===0:fish===3;
+    const accent=active?sun:!remaining?"#ff827b":white;
+    d.rect(66,y-49,1788,98,active?"#483a23":i%2?"#142540":navy,16,active?sun:"#334868",active?5:2);
+    if(fish){
+      d.circle(161,y,35,fish===3?edge:white,fish===3?"#ffac93":paper,4);
+      d.text(fish,161,y,41,fish===3?white:edge,"center","Digits");
+    }else d.item("bottle",161,y,83);
+    d.text(fish?fish+"匹 ＋ ミル":"水汲み",355,y,47,white,"center","Display",375);
+    d.text("水 "+water+"　食 "+food,cells[1],y,49,white,"center","Heavy",380);
+    d.text("→",1020,y,50,pale);
+    d.text("水 "+(water-n)+"　食 "+(food-n),cells[2],y,49,white,"center","Heavy",372);
+    d.text(remaining+"人分",cells[3],y,54,accent,"center","Display",293);
+  });
+  return "にごった水は使わない場合　　ミルは食料２を水２に変える";
 }

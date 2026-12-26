@@ -32,7 +32,7 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
   "ledger", "history", "roll", "card", "harbor", "polls", "memento", "inventory", "supply", "shoot", "exchange",
-  "armory", "compare", "roundup", "rescue", "spoils", "collision", "ammunition"] as const;
+  "armory", "compare", "roundup", "rescue", "spoils", "collision", "ammunition", "pledge", "recall"] as const;
 export const illustrations = ["RIBBON", "KEY", "LEAVES"] as const;
 export type Scene = typeof scenes[number];
 export type Music = "island" | "huddle" | "duel" | "reckoning" | "tide" | "tension" | "sunset" | "surf" | "none";
@@ -58,6 +58,10 @@ export interface Shot {
   // 同じ巡の公開発言から採用したもの。見せる順番は応答順を意味しない。
   simultaneous?: number[];
   topicCard?: HellapagosKind;
+  // 実際の譲渡のイベント番号。銃弾の受け取りを発言と合わせて振り返る。
+  received?: number[];
+  pledges?: {event:number; text:string; to:Piece; spare:Piece[]}[];
+  recall?: {share:number; thanks:number; found:number; shot:number};
   echo?: { event: number; text: string };
   statement?: { event: number; text: string; fact: "hand" | "vote" | "play" };
   resource?: "food" | "water" | "rafts";
@@ -132,6 +136,22 @@ export function runInfo(r: Replay,c: Shot) {
     throw Error("同じ日に連続した水汲みを指定してください " + c.event);
   return {index,start:start.position-1,end:end.position};
 }
+
+export function gifts(r:Replay,c:Shot){
+  const e=r.timeline[c.event];
+  return c.received?.map(event=>{
+    const gift=r.timeline[event],move=gift?.move;
+    if(!gift?.id || !e?.id || move?.type!=="give" || r.ids[move.target]!==e.id ||
+      c.source!=="publicSpeech" || gift.position>e.position || event>c.event || !c.to?.includes(gift.id as Piece) ||
+      move.keys.length!==1 || new Set(c.received).size!==c.received?.length)
+      throw Error("発言者が受け取った１枚を指定してください "+event);
+    const from=r.ids.indexOf(gift.id);
+    const card=r.positions[gift.position-1].state.hands[from].find(k=>k.key===move.keys[0]);
+    if(!card || !r.positions[gift.position].state.hands[move.target].some(k=>k.serial===card.serial))
+      throw Error("譲渡された札の移動を追えません "+event);
+    return {from:gift.id,to:e.id,kind:card.kind};
+  });
+}
 const names = new RegExp("\\b(" + [...actors, ...pieces].join("|") + ")\\b", "g");
 export const display = (s: string) => s.replace(names, id => ja(id));
 
@@ -193,6 +213,18 @@ export function sourceText(replay: Replay, shot: Shot) {
     if(shot.narrateAt==="result")resultFrame(replay,shot);
   }
   if(shot.run)runInfo(replay,shot);
+  if(shot.received)gifts(replay,shot);
+  if((shot.scene==="pledge")!==!!shot.pledges || (shot.scene==="recall")!==!!shot.recall)
+    throw Error("回想の出典を指定してください "+shot.event);
+  if(shot.pledges){
+    if(shot.pledges.length!==2||new Set(shot.pledges.map(a=>a.to)).size!==2 || !shot.focus||
+        shot.pledges.some(({event,text,to,spare})=>{
+          const speech=replay.timeline[event];
+          return event>shot.event||speech?.id!==shot.focus||!text||!speech.reply?.publicSpeech?.includes(text)||
+            !speech.reply.publicSpeech.includes(ja(to))||spare.length!==2||new Set(spare).size!==spare.length||
+            spare.some(id=>!replay.ids.includes(id)||id===shot.focus||!text.includes(ja(id)));
+        }))throw Error("同じ人が口にした２つの約束を指定してください "+shot.event);
+  }
   if (shot.flipAt !== undefined && (!colorTable(replay.ids) || shot.scene !== "exchange" ||
       e.move?.type !== "give" || e.move.keys.length !== 1 || !Number.isFinite(shot.flipAt) || shot.flipAt < .3))
     throw Error("１枚の譲渡で札を開く時刻を確認してください " + shot.event);

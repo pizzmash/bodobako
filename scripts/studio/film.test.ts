@@ -217,6 +217,13 @@ test("同じ巡の発砲で保留になった弾の譲渡と、実際に消費�
     return r.timeline.push({ stage:"play", turn, position, id, move, messages:[], trust:{} }) - 1;
   };
   const handoff = act(donor,3,"give "+first+" 10");
+  const received:Shot={event:handoff+1,scene:"duet",source:"publicSpeech",to:["BLUE"],text:"ありがとう",received:[handoff]};
+  r.timeline.push({stage:"play",turn:4,position:r.timeline[handoff].position,id:first,
+    reply:{id:first,at:4,publicSpeech:"ありがとう"},messages:[],trust:{}});
+  assert.equal(sourceText(r,received),first);
+  assert.throws(()=>sourceText(r,{...received,to:["RED"]}),/受け取った/);
+  assert.throws(()=>sourceText(r,{...received,received:[handoff,handoff]}),/受け取った/);
+  r.timeline.pop();
   const card: Shot = {event:handoff,scene:"exchange",text:"",effect:"card",hold:3,flipAt:1.7};
   const engine = {version:"no-voice",synthesize(){throw Error("音声不要")}};
   const [gift]=await timeline(r,[card],engine);

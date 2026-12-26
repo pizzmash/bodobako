@@ -1,6 +1,6 @@
 import type { Director } from "../director.js";
 import { ease, W } from "../paint.js";
-import { ja, muzzleTime, palette, type Clip } from "../script.js";
+import { gifts, ja, muzzleTime, palette, type Clip } from "../script.js";
 import { aqua, edge, floor, label, navy, paper, pawn, player, red, sun, tab, top, white } from "./skin.js";
 
 // 会話も譲渡も発砲も、席の左右は初めに紹介した順。脱落しても席を詰めない。
@@ -119,6 +119,17 @@ export function conversation(d: Director) {
     d.text(kind,1833,54,50,aqua,"right","Heavy",488);
   }
   seated(d,from,to,narrate?"watch":"say");
+  if(c.received){
+    const list=gifts(d.replay,c)!;
+    list.forEach(({from,to,kind},i)=>{
+      const a=seatX(d.replay.ids,from),z=seatX(d.replay.ids,to);
+      const t=ease((d.t-.11-.26*i)/.94);
+      const x=a+(z-70+142*i-a)*t;
+      const y=584+29*t-145*Math.sin(t*Math.PI);
+      d.circle(x,y,56,edge,tint(from),6);
+      d.item(kind,x,y,87);
+    });
+  }
   const card=c.topicCard;
   const aside=c.detail;
   const title=c.title??(from.map(ja).join("と")+"の発言");

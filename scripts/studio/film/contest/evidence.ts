@@ -99,7 +99,7 @@ export function rescue(d: Director) {
     d.text(ja(id),224,y,47,color,"center","Display");
     if (seat.cards.length)strip(d,seat,326,y,919,92);
     else d.text("該当なし",351,y,34,pale,"left");
-    if(possible)tab(d,1288,y,509,66,status,sun);
+    if(possible)tab(d,1288,y,509,66,status+"可能",sun);
     else d.text(status,1541,y,39,pale);
   });
 }

@@ -5,6 +5,10 @@ import { buildReplay } from "./replay.js";
 import { participants, seatX } from "./film/contest/stage.js";
 import { resultFrame, runInfo, sourceText, type Shot } from "./film/script.js";
 import { srt, timeline } from "./film/voice.js";
+import { Director } from "./film/director.js";
+import { wipe } from "./film/contest/skin.js";
+import { W, H } from "./film/paint.js";
+import { recallEvidence } from "./film/contest/story.js";
 
 test("話者・宛先が入れ替わっても、駒の座標と残された席を固定する",()=>{
   const {ids}=buildReplay(colorFixture());
@@ -39,6 +43,27 @@ test("呼びかけは公開発言だけに付けられ、同時提出は当該�
 
 const silent={version:"silent",synthesize(){throw Error("音声不要")}};
 
+test("帯の初コマは次の画面を完全に覆い、一度開いた位置を再び隠さない",async()=>{
+  const r=buildReplay(colorFixture());
+  const [clip]=await timeline(r,[{scene:"day",event:1,text:"",transition:true,hold:2}],silent);
+  const d=new Director(r);
+  d.c=clip;
+  const clear=new Set<number>();
+  for(let frame=0;frame<=11;frame++){
+    d.t=frame/30;
+    d.rect(0,0,W,H,"#ff00ff");
+    wipe(d);
+    const data=d.g.getImageData(0,0,W,H).data;
+    for(let y=0;y<H;y+=41)for(let x=0;x<W;x+=31){
+      const i=(y*W+x)*4;
+      const shown=data[i]===255&&data[i+1]===0&&data[i+2]===255;
+      if(frame===0)assert(!shown);
+      if(clear.has(i)||frame===11)assert(shown);
+      if(shown)clear.add(i);
+    }
+  }
+});
+
 test("水汲みの連続再生でも欠けた手番・翌日の手をつなげない",()=>{
   const r=buildReplay(colorFixture());
   const c:Shot={event:8,scene:"action",text:"",run:[6,8,10,12]};
@@ -69,4 +94,21 @@ test("外付け字幕でも、話者・名指しと卓全体への提案を見�
   const a={...c,text:"今日は雨だね。",speaker:"GREEN" as const};
   assert.match(srt([{...a,to:["RED"]}]),/【緑→赤】今日は雨だね。/);
   assert.match(srt([{...a,to:[]}]),/【緑→全員】/);
+});
+
+test("約束は１人の実際の発言からのみ引用でき、交換や発砲の捏造を拒否する",()=>{
+  const r=buildReplay(colorFixture());
+  const promises:[string,string]=["黄、黄と赤を残す。","青、青と赤は撃たない。"];
+  const [a,b]=promises.map((text,i)=>r.timeline.push({id:"GREEN",position:1,turn:52+i,stage:"talk",
+    reply:{id:"GREEN",at:52+i,publicSpeech:text},trust:{},messages:[]})-1);
+  const shot:Shot={event:b,scene:"pledge",text:"",focus:"GREEN",pledges:[
+    {event:a,text:"黄と赤を残す。",to:"YELLOW",spare:["RED","YELLOW"]},
+    {event:b,text:"青と赤は撃たない。",to:"BLUE",spare:["BLUE","RED"]},
+  ]};
+  assert.doesNotThrow(()=>sourceText(r,shot));
+  assert.throws(()=>sourceText(r,{...shot,event:a}),/約束/);
+  assert.throws(()=>sourceText(r,{...shot,focus:"RED"}),/約束/);
+  shot.pledges![1].text="青と紫は撃たない。";
+  assert.throws(()=>sourceText(r,shot),/約束/);
+  assert.throws(()=>recallEvidence(r,{scene:"recall",event:b,text:"",recall:{share:1,thanks:2,found:4,shot:6}}),/共有/);
 });

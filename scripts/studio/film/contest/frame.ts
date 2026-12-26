@@ -9,6 +9,7 @@ import { interview, cardPlay } from "./talk.js";
 import { exit, exchange, shot, spoils, vote } from "./conflict.js";
 import { armory, comparison, rescue, trustMatrix } from "./evidence.js";
 import { ammunition, collision } from "./shots.js";
+import { confidence, pledge, recall } from "./story.js";
 
 export function contestFrame(d: Director) {
   const { c, replay, t, stats } = d;
@@ -25,6 +26,8 @@ export function contestFrame(d: Director) {
     case "shoot": note = shot(d); break;
     case "collision": collision(d); break;
     case "ammunition": ammunition(d); break;
+    case "pledge": pledge(d); break;
+    case "recall": recall(d); break;
     case "spoils": spoils(d); break;
     case "exit": note = exit(d); break;
     case "exchange": note = exchange(d); break;
@@ -43,7 +46,7 @@ export function contestFrame(d: Director) {
     case "board": d.board(); break;
     case "ledger": ledger(d,replay.ids,stats.totals,c,t); break;
     case "polls": polls(d,replay.ids,stats.ballots,c,t); break;
-    case "history": trustHistory(d,replay,c,d.focus,t); break;
+    case "history": if(c.change)confidence(d);else trustHistory(d,replay,c,d.focus,t); break;
     default: throw Error("色駒用の画面がありません " + c.scene);
   }
   if (c.text || note) lineBand(d,note);
