@@ -31,7 +31,7 @@ export function contestFrame(d: Director) {
     case "spoils": spoils(d); break;
     case "exit": note = exit(d); break;
     case "exchange": note = exchange(d); break;
-    case "armory": armory(d); break;
+    case "armory": armory(d); note = c.prompt ?? ""; break;
     case "rescue": rescue(d); break;
     case "compare": comparison(d); break;
     case "trust": trustMatrix(d); break;

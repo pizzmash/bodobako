@@ -58,7 +58,7 @@ const hints: Partial<Record<Kind, string>> = {
   brush: "交換は可", key: "交換は可", ticket: "交換は可", game: "交換は可", pants: "交換は可",
   club: "投票 2票", orb: "最後に投票", plank: "いかだ＋1", matches: "飲食を安全に", venom: "マヒを防ぐ",
   pendulum: "行動指定", light: "山札を見る", basket: "全員に配給", coffee: "行動＋1",
-  bbq: "死者を食料に", barometer: "天候を見る", pills: "最大3人から", scope: "手札を見る",
+  bbq: "死者を食料に", barometer: "天候を見る", pills: "３人まで１枚ずつ奪う", scope: "手札を見る",
   shell: "指名を免除", clock: "次の長を選ぶ", doll: "1人復活", dirty: "水1・マヒ", rotten: "食1・マヒ",
 };
 

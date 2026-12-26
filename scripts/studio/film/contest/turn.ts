@@ -95,8 +95,8 @@ function status(d: Director,pick: Turn,ready:boolean,since:number){
   if(card)return call(card.name+" を入手",card.kind==="shell"?"使用日、投票では選ばれない":brief(card.kind),sun);
   if(fish)return call(result.gain+"匹 釣れた","食料　"+before.food+" → "+after.food,sun);
   if(chop){
-    if(snake)return call("黒玉！　毒ヘビ","追加はゼロ　解毒できなければマヒ","#ff8678");
     const text=result.built?"いかだ　"+before.rafts+" → "+after.rafts+" 人分":"木材　"+before.wood+" → "+after.wood+" 本";
+    if(snake)return call("黒玉！　毒ヘビ","解毒剤がなければマヒ","#ff8678");
     return call("木を "+(after.wood-before.wood+result.built*6)+" 本入手",text,sun,!result.balls.length);
   }
   d.item("bottle",757,272,202);
@@ -124,7 +124,7 @@ function water(d:Director,pick:Turn,ready:boolean){
     if(now)label(d,id,x-121,375,242,62,"の手番");
     else d.text(ja(id),x,375,44,color,"center","Display");
   }
-  d.text("水　"+start+" → "+b.water,79,537,66,aqua,"left","Display",365);
+  d.text(start===b.water?"水　開始 "+start:"水　"+start+" → "+b.water,79,537,66,aqua,"left","Display",365);
 }
 
 export function turn(d: Director) {

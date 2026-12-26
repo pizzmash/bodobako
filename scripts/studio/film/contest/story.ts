@@ -22,7 +22,7 @@ export function confidence(d:Director){
     pawn(d,id,x,603,390,Math.sign(W/2-x)*.8,{mute:true});
     label(d,id,x-114,662,228,84);
   }
-  d.text(ja(focus)+" から "+ja(v.target)+" への信頼度",W/2,271,57,white,"center","Display",846);
+  d.text(ja(focus)+"が"+ja(v.target)+"につけた信頼度",W/2,264,68,white,"center","Display",836);
   const past="earlier" in v && v.earlier;
   if(past){
     d.text(past.day+"日目",653,346,36,pale);

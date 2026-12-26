@@ -100,6 +100,27 @@ export function rules(d: Director) {
       if (i!==word.length-1) d.text("＋",x+w-34,y+171,54,white);
     });
     bottom=launch ? "配給を終えたあと、残った全員分がそろえば出航" : "全員の行動が済んだら、水、食料の順に配る";
+  } else if (rule==="wood" && c.page===1) {
+    // 最初に確保する１本と、玉で成否が決まる追加分を分ける。
+    const t=d.t*fps/c.frames;
+    d.text("必ず１本",318,266,54,white);
+    d.text("追加で２本に挑戦",941,266,54,white);
+    d.text("白が２つなら",1576,266,54,white);
+    d.item("wood",316,445+slide,217);
+    d.text("１本",316,614,68,sun,"center","Display");
+    d.text("＋",614,446,80,pale);
+    [821,1058].forEach((x,i)=>{
+      const face=ease((t-.25-i*.14)/.14);
+      const y=443+26*(1-face);
+      d.circle(x,y,91,face>.5?paper:navy,pale,5);
+      d.text(face>.5?"白":"？",x,y,69,face>.5?navy:pale);
+    });
+    d.text("２個引く",940,614,59,paper,"center","Display");
+    d.text("＝",1264,446,80,pale);
+    const raised=ease((t-.59)/.15);
+    d.item("wood",1576,445+slide,217);
+    d.text("合計３本",1576,614,67+9*raised,raised?sun:white,"center","Display");
+    bottom="黒を引いても、最初の１本は残る";
   } else if (rule === "wood") {
     d.text("白が５個　黒が１個",527,270,50,white);
     [1,1,1,2,2,3].forEach((v,i)=>{
@@ -110,11 +131,15 @@ export function rules(d: Director) {
     });
     d.text("釣りは数字、伐採は色で判定",533,597,44,aqua);
     d.rect(1024,232,3,402,"#b4f1ff52");
-    d.item("wood",1245,399+slide,210);
-    d.text("６本",1246,566,60,paper,"center","Display");
-    d.text("→",1438,411,67,sun);
-    d.item("rafts",1650,399+slide,210);
-    d.text("１人分",1646,566,60,paper,"center","Display");
+    for(const [i,action] of (["fish","chop"] as const).entries()){
+      const y=245+207*i;
+      const active=i===Number(d.t*fps/c.frames>.435);
+      const tint=i?"#ff8678":aqua;
+      d.rect(1075,y,760,186,panel,21,active?tint:"#466079",active?6:3);
+      actionPicture(d,action,1091,y+12,261,162);
+      d.text(i?"伐採で黒":"釣りで黒",1410,y+49,44,pale,"left","Heavy");
+      d.text(i?"毒ヘビ":"３匹",1408,y+122,70,tint,"left","Display");
+    }
     bottom = "伐採で黒玉を引くと追加はゼロ。毒ヘビでマヒ";
   } else if (rule === "gun") {
     const names=["銃","弾丸","トタン板"];
