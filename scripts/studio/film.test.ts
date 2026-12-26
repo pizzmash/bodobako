@@ -47,6 +47,9 @@ test("色駒は前作の原画なしで描画でき、5声とナレーション�
     piece(d, id, x, 180, 130, { mood: "angry", level: .8 });
     piece(d, id, x, 380, 130, { mood: "out" });
     assert.notDeepEqual(d.g.getImageData(x, 90, 4, 4).data, d.g.getImageData(x, 290, 4, 4).data);
+    // 頭頂の上に飾りがなく、丸い輪郭が中央まで続く。
+    assert(!d.g.getImageData(x-38, 48, 76, 14).data.some(Boolean));
+    assert.equal(d.g.getImageData(x, 67, 1, 1).data[3],255);
   }
 });
 

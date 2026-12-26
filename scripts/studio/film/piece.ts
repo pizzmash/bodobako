@@ -37,7 +37,7 @@ export function suit(d: Paint, id: Piece, x: number, y: number, size: number, co
   });
 }
 
-// 高さを単位に、目、口、腕、頭の芽を別々に動かす。台詞の振幅は母音に合わせて口にだけ反映。
+// 丸い頭の輪郭を保ち、目、口、腕を別々に動かす。台詞の振幅は口にだけ反映。
 export function piece(d: Paint, id: Piece, x: number, bottom: number, size: number, pose: Pose = {}) {
   const { mood = "calm", time = 0, level = 0, face = 0, tilt = 0, shadow = true } = pose;
   const eliminated = mood === "out";
@@ -68,7 +68,7 @@ export function piece(d: Paint, id: Piece, x: number, bottom: number, size: numb
   }
   d.group(() => {
     g.translate(x, bottom);
-    g.scale(size / 110, size / 110);
+    g.scale(size / 105, size / 99);
     g.lineCap = "round";
     g.lineJoin = "round";
     if (shadow) oval(0, -3, 44, 6, "#08152648");
@@ -77,22 +77,10 @@ export function piece(d: Paint, id: Piece, x: number, bottom: number, size: numb
     g.translate(0, -2);
     if (eliminated) { g.translate(0, -1); g.scale(1.04, .83); }
 
-    // 両足と小さな芽。全員が同じ鋳型で、顔の向きだけを変えられる。
+    // 両足。全員が同じ鋳型で、顔の向きだけを変えられる。
     for (const dir of [-1, 1]) {
       oval(dir * 22, -9, 14, 8.2, dark, 4, -.08 * dir);
     }
-    d.group(() => {
-      g.translate(-1, -79);
-      g.rotate(.085 * breath + .07 * face);
-      g.beginPath();
-      g.moveTo(0, 3);
-      g.bezierCurveTo(-20, 1, -23, -17, -16, -18);
-      g.bezierCurveTo(-10, -19, -3, -16, 0, -9);
-      g.bezierCurveTo(4, -24, 18, -29, 22, -23);
-      g.bezierCurveTo(26, -16, 15, 0, 0, 3);
-      paint(color);
-      ink(6,-11,15,-20,-2,2.7,"#fff7dca6");
-    });
     g.beginPath();
     g.moveTo(-42,-34);
     g.bezierCurveTo(-42,-64,-28,-84, 0,-84);
