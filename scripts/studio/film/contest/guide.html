@@ -106,7 +106,8 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 #quotes small{font-size:13px}
 #quotes em{font-size:12px;font-weight:bold;color:var(--gold);font-style:normal}
 #quotes time{font-size:13px;font-variant-numeric:tabular-nums;font-weight:bold;color:#b8dfff}
-#resetTalk{padding:4px 8px;font-size:14px}
+#resetTalk,#resumeTalk{padding:4px 8px;font-size:14px}
+#resumeTalk{width:100%;margin:7px 0 0;color:var(--gold);background:#142b42}
 @media(max-width:580px){#dialogue{padding:9px}#quotes button{font-size:15px}#quotes{max-height:290px}}
 @media(max-width:1000px) and (min-height:580px) and (max-aspect-ratio:4/5){
   html{scroll-padding-top:calc(var(--player-height,0px) + 8px)}
@@ -129,13 +130,14 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 <nav id="navigation" aria-label="映像の操作"><button id="back" aria-label="前のカット">◀</button><select id="chapter" aria-label="章へ移動"></select><button id="next" aria-label="次のカット">▶</button><button id="follow" aria-pressed="true">映像に同期</button></nav>
 <details id="dialogue">
 <summary>ここまでの会話を振り返る<span id="talkInfo"></span></summary>
+<button id="resumeTalk" hidden></button>
 <div id="speechFilters">
 <select id="fromVoice" aria-label="誰からの発言"><option value="">話した人　全員</option></select>
 <select id="toVoice" aria-label="誰への発言"><option value="">宛先　すべて</option><option value="table">卓全体へ</option></select>
 </div>
 <div class="spread"><small id="quoteCount"></small><button id="resetTalk">絞り込み解除</button></div>
 <div id="quotes"></div>
-<small>発言を押すと、その場面に戻れます。矢印は呼びかけの相手です。発言は５人に公開され、「同時提出」は互いの発言を聞く前に決めたものです。予告と本編は分けて表示します。</small>
+<small>発言を押すとその場面で一時停止し、元の再生位置にも戻れます。矢印は呼びかけの相手です。発言は５人に公開され、「同時提出」は互いの発言を聞く前に決めたものです。予告と本編は分けて表示します。</small>
 </details>
 <div id="table">
 <div class="spread"><h2>日付で探す</h2><span id="pos" class="sub"></span></div>
@@ -313,12 +315,28 @@ for(const id of ids){
   $("fromVoice").add(new Option(name(id)+"から",id));
   $("toVoice").add(new Option(name(id)+"へ",id));
 }
+let returnPoint;
+const resumeTalk=$("resumeTalk");
+resumeTalk.onclick=()=>{
+  if(!returnPoint)return;
+  const saved=returnPoint;
+  returnPoint=undefined;
+  resumeTalk.hidden=true;
+  video.pause();
+  fixed=saved.fixed;
+  sync=true;
+  video.currentTime=saved.time;
+  align();
+  if(saved.playing)video.play().catch(()=>{video.controls=true});
+  video.scrollIntoView({block:"nearest"});
+};
 function refreshTalk(){
   const current=cues[index], preview=current.preview;
   const selectedFrom=$("fromVoice").value,selectedTo=$("toVoice").value;
   const visible=cues.slice(0,index+1).filter(c=>c.speech&&!!c.preview===!!preview);
   const last=visible.at(-1)?.speech;
-  $("talkInfo").textContent=last?"　"+names(last.from)+" → "+(last.to.length?names(last.to):"全員"):"";
+  $("talkInfo").textContent=$("dialogue").open ? "" : last?
+    "　"+names(last.from)+" → "+(last.to.length?names(last.to):"全員"):"";
   if(!$("dialogue").open)return;
   const list=$("quotes");
   const key=[visible.length,selectedFrom,selectedTo,preview,current.speech!==undefined].join("-");
@@ -346,9 +364,16 @@ function refreshTalk(){
     item.dataset.cue=String(cues.indexOf(cue));
     item.setAttribute("aria-current",String(cue===current));
     item.onclick=()=>{
+      if(!returnPoint&&Number(item.dataset.cue)!==index){
+        returnPoint={time:video.currentTime,playing:!video.paused,fixed};
+        resumeTalk.textContent="元の場面に戻る　"+time(returnPoint.time);
+        resumeTalk.hidden=false;
+      }
       fixed="";
       video.pause();
-      seek(Number(item.dataset.cue));
+      sync=true;
+      video.currentTime=cue.time;
+      align();
       if(getComputedStyle($("player")).position!=="sticky")video.scrollIntoView({block:"nearest"});
     };
     list.append(item);

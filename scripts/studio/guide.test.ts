@@ -304,6 +304,11 @@ test("会話履歴は話者と宛先で戻れて、予告・今後の発言・�
   assert.deepEqual(await lines.allTextContents(),["今日は"]);
   await page.locator("#quotes button").first().click();
   assert.equal(await page.locator("#quotes button[aria-current=true]").count(),1);
+  assert.equal(await page.evaluate(()=>document.querySelector("video")!.currentTime),n/30);
+  assert(await page.locator("#resumeTalk").isVisible());
+  await page.click("#resumeTalk");
+  assert.equal(await page.evaluate(()=>document.querySelector("video")!.currentTime),3*n/30+.5);
+  assert(await page.locator("#resumeTalk").isHidden());
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
 });
