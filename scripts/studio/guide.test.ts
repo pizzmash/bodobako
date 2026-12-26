@@ -286,6 +286,19 @@ test("会話履歴は話者と宛先で戻れて、予告・今後の発言・�
   page.setDefaultTimeout(3500);
   await page.goto(pathToFileURL(join(folder,"guide.html")).href);
   await page.click('#shortcuts button[aria-controls="dialogue"]');
+  // select はラベルが切れてもページの横幅が変わらない。矢印を含む自然幅と比べる。
+  for (const id of ["fromVoice","toVoice"]) {
+    const { available, needed } = await page.locator("#"+id).evaluate(el=>{
+      const sample=el.cloneNode(true) as HTMLSelectElement;
+      sample.removeAttribute("id");
+      Object.assign(sample.style,{position:"absolute",visibility:"hidden",width:"max-content",maxWidth:"none"});
+      el.after(sample);
+      const needed=sample.offsetWidth;
+      sample.remove();
+      return {available:(el as HTMLSelectElement).offsetWidth,needed};
+    });
+    assert(available>=needed,`${id} に必要な幅 ${needed}px、表示幅 ${available}px`);
+  }
   const lines=page.locator("#quotes button span");
   await lines.first().waitFor();
   assert.deepEqual(await lines.allTextContents(),["予告"]);

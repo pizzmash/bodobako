@@ -96,7 +96,7 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 #dialogue{border:1px solid #365464;border-radius:12px;padding:12px 14px;margin:0 0 12px;background:#0c2132}
 #dialogue summary{color:var(--sea);font-size:16px;font-weight:bold}
 #speechFilters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
-#speechFilters select{width:100%;font-size:14px}
+#speechFilters select{width:100%;font-size:14px;padding-inline:8px}
 #reverseOption:not([hidden]){display:flex;align-items:center;gap:8px;font-size:14px;margin:-4px 0 6px;min-height:36px;cursor:pointer}
 #reverseTalk{width:18px;height:18px;accent-color:var(--sea);cursor:pointer}
 #quotes{display:grid;gap:7px;margin:10px 0;max-height:356px;overflow:auto}
@@ -139,7 +139,7 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 <summary>ここまでの会話を振り返る<span id="talkInfo"></span></summary>
 <button id="resumeTalk" hidden></button>
 <div id="speechFilters">
-<select id="fromVoice" aria-label="誰からの発言"><option value="">話した人　全員</option></select>
+<select id="fromVoice" aria-label="誰からの発言"><option value="">発言者　全員</option></select>
 <select id="toVoice" aria-label="誰への発言"><option value="">宛先　すべて</option><option value="table">卓全体へ</option></select>
 </div>
 <label id="reverseOption" hidden><input id="reverseTalk" type="checkbox" aria-controls="quotes"><span id="reverseLabel"></span></label>
