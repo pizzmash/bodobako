@@ -92,7 +92,11 @@ function status(d: Director,pick: Turn,ready:boolean,since:number){
     call(actionNames[action],chop?"追加"+extra+"本に挑戦":fish?"玉の数字が釣果に":card?"自分の手札に１枚":"今日は雨量 "+weather(before).rain,white,!card&&!result.balls.length);
     return;
   }
-  if(card)return call(card.name+" を入手",card.kind==="shell"?"使用日、投票では選ばれない":brief(card.kind),sun);
+  if(card){
+    const hint=card.kind==="shell"?"使用日、投票では選ばれない":
+      card.kind==="pills"?"最大３人から１枚ずつ奪う":brief(card.kind);
+    return call(card.name+" を入手",hint,sun);
+  }
   if(fish)return call(result.gain+"匹 釣れた","食料　"+before.food+" → "+after.food,sun);
   if(chop){
     const text=result.built?"いかだ　"+before.rafts+" → "+after.rafts+" 人分":"木材　"+before.wood+" → "+after.wood+" 本";
