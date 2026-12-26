@@ -7,6 +7,7 @@ import { fps, isPiece, resultFrame, runInfo, sourceText, trustChange, type Shot 
 import { effectTimes, voiceBalance } from "./film/mix.js";
 import { srt, timeline } from "./film/voice.js";
 import { Director } from "./film/director.js";
+import { rules } from "./film/contest/intro.js";
 import { wipe } from "./film/contest/skin.js";
 import { W, H } from "./film/paint.js";
 import { recallEvidence } from "./film/contest/story.js";
@@ -55,6 +56,32 @@ test("呼びかけは公開発言だけに付けられ、同時提出は当該�
 });
 
 const silent={version:"silent",synthesize(){throw Error("音声不要")}};
+
+test("釣りと伐採の違いを先に示し、次の図で追加の２個を順番に開く",async()=>{
+  const r=buildReplay(colorFixture());
+  const explanation:Shot={event:1,scene:"rule",rule:"wood",text:"",hold:5};
+  const [first,second]=await timeline(r,[explanation,{...explanation,page:1}],silent);
+  const d=new Director(r);
+  // 配布前の素材やインストール済みフォントに依存せず、各時点の表示を調べる。
+  d.image=()=>{};
+  const words=(c:typeof first,seconds:number)=>{
+    const list:string[]=[];
+    d.c=c;
+    d.t=seconds;
+    d.text=(value,_x,_y,size)=>{list.push(String(value));return size};
+    rules(d);
+    return list;
+  };
+  const bag=words(first,1);
+  assert.deepEqual(bag.filter(s=>/^[123]$/.test(s)),["1","1","1","2","2","3"]);
+  assert(bag.includes("釣りで黒") && bag.includes("毒ヘビ") && bag.includes("３匹"));
+  for(const [t,n] of [[.2,0],[1.8,1],[4,2]]){
+    const view=words(second,t);
+    assert(view.includes("必ず１本") && view.includes("合計３本"));
+    assert.equal(view.filter(s=>s==="白").length,n);
+    assert.equal(view.filter(s=>s==="？").length,2-n);
+  }
+});
 
 test("帯の初コマは次の画面を完全に覆い、一度開いた位置を再び隠さない",async()=>{
   const r=buildReplay(colorFixture());
