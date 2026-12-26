@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self' file:; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>5人のAIとヘルパゴス　手札を見ながら観る</title>
+<title>５人のAIとヘルパゴス　会話と手札を追う</title>
 <style>
 *{box-sizing:border-box}html{background:#081421;color:#f6f6ef;font:16px/1.55 system-ui,'Yu Gothic UI',sans-serif;--line:#2d4254;--pad:clamp(14px,2.5vw,46px);--gold:#ffda38;--pale:#b5c5d7;--sea:#77efd1;--dark:#081421}body{margin:0}
 header,.spread,.inline,nav,.intro,.cardhead,.status{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
@@ -93,25 +93,50 @@ summary::-webkit-details-marker{display:none}
 video{cursor:pointer;border-radius:10px 10px 0 0}
 @media(max-width:580px){#playbar input{order:-1;min-width:100%;height:22px}#playbar button{font-size:13px;padding:7px}#playbar output{margin-right:auto}#playbar{gap:5px}header a[href$="mp4"]{font-size:12px;padding:4px 7px}#scene{font-size:16px}}
 #shortcuts{display:none}
+#dialogue{border:1px solid #365464;border-radius:12px;padding:12px 14px;margin:0 0 12px;background:#0c2132}
+#dialogue summary{color:var(--sea);font-size:16px;font-weight:bold}
+#speechFilters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#speechFilters select{width:100%;font-size:14px}
+#quotes{display:grid;gap:7px;margin:10px 0;max-height:356px;overflow:auto}
+#quotes button{text-align:left;font-weight:normal;padding:9px 11px;overflow-wrap:anywhere;line-height:1.45}
+#quotes button[aria-current=true]{background:#193451;border-color:var(--sea)}
+#quotes p{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 4px}
+#quotes b{font-weight:800;display:inline-flex;align-items:center}
+#quotes img{width:24px}
+#quotes small{font-size:13px}
+#quotes em{font-size:12px;font-weight:bold;color:var(--gold);font-style:normal}
+#quotes time{font-size:13px;font-variant-numeric:tabular-nums;font-weight:bold;color:#b8dfff}
+#resetTalk{padding:4px 8px;font-size:14px}
+@media(max-width:580px){#dialogue{padding:9px}#quotes button{font-size:15px}#quotes{max-height:290px}}
 @media(max-width:1000px) and (min-height:580px) and (max-aspect-ratio:4/5){
   html{scroll-padding-top:calc(var(--player-height,0px) + 8px)}
   section{display:contents}
   #player{position:sticky;top:0;min-width:0;z-index:3;background:var(--dark)}
-  #shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:6px 0;border-bottom:1px solid var(--line)}
-  #shortcuts button{padding:8px 0;font-size:14px;color:var(--sea)}
+  #shortcuts{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:6px 0;border-bottom:1px solid var(--line)}
+  #shortcuts button{padding:8px 0;font-size:clamp(12px,3.4vw,14px);color:var(--sea)}
   #navigation{padding:7px 0}
   #roster{padding-top:5px}
 }
 </style>
-<header><h1><b>ボド箱</b>ヘルパゴス　全員の手札</h1><div class="inline"><small>視聴者用　対戦相手に伏せた情報も表示します</small><a href="film/movie.mp4">MP4 を開く ↗</a></div></header>
+<header><h1><b>ボド箱</b>ヘルパゴス　会話と手札</h1><div class="inline"><small>視聴者用　対戦相手に伏せた情報も表示します</small><a href="film/movie.mp4">MP4 を開く ↗</a></div></header>
 <main>
 <section>
 <div id="player">
 <video id="video" src="film/movie.mp4" controls preload="metadata" playsinline></video>
 <div id="playbar" hidden><button id="play">再生</button><output id="clock"></output><input type="range" id="seek" min="0" step="0.01" value="0" aria-label="動画の再生位置"><button id="mute">消音</button><button id="full">全画面</button></div>
-<nav id="shortcuts" aria-label="調べる"><button aria-controls="navigation">日付・章</button><button aria-controls="roster">色・行動</button><button aria-controls="handtitle">手札</button><button aria-controls="how">ルール</button></nav>
+<nav id="shortcuts" aria-label="調べる"><button aria-controls="navigation">日付・章</button><button aria-controls="dialogue">会話</button><button aria-controls="roster">色・行動</button><button aria-controls="handtitle">手札</button><button aria-controls="how">ルール</button></nav>
 </div>
 <nav id="navigation" aria-label="映像の操作"><button id="back" aria-label="前のカット">◀</button><select id="chapter" aria-label="章へ移動"></select><button id="next" aria-label="次のカット">▶</button><button id="follow" aria-pressed="true">映像に同期</button></nav>
+<details id="dialogue">
+<summary>ここまでの会話を振り返る<span id="talkInfo"></span></summary>
+<div id="speechFilters">
+<select id="fromVoice" aria-label="誰からの発言"><option value="">話した人　全員</option></select>
+<select id="toVoice" aria-label="誰への発言"><option value="">宛先　すべて</option><option value="table">卓全体へ</option></select>
+</div>
+<div class="spread"><small id="quoteCount"></small><button id="resetTalk">絞り込み解除</button></div>
+<div id="quotes"></div>
+<small>発言を押すと、その場面に戻れます。矢印は呼びかけの相手です。発言は５人に公開され、「同時提出」は互いの発言を聞く前に決めたものです。予告と本編は分けて表示します。</small>
+</details>
 <div id="table">
 <div class="spread"><h2>日付で探す</h2><span id="pos" class="sub"></span></div>
 <div id="days"></div>
@@ -138,9 +163,9 @@ video{cursor:pointer;border-radius:10px 10px 0 0}
 <li><b>伐採</b>　まず木１本。追加は０〜５本。袋は白５個と黒１個。黒を引くと追加分を失い、通常は翌日の全員の行動が終わるまでマヒ。木６本で１人分のいかだが完成します。</li>
 <li><b>カード</b>　手番外にも使えます。交換は伏せて行い、約束に拘束力はありません。銃と弾丸を揃えれば射撃。防がれなければ相手は脱落し、射手が手札と装備した銃を受け取ります。</li>
 <li><b>配給</b>　生存者全員に水と食料が１つずつ必要。足りないとカードで補うか、誰を外すかの投票です。同票ならリーダーが決めます。指名後も救済が可能。配給開始時にその資源が０なら個別に確保します。</li>
-<li><b>出航</b>　配給した後に、もう一度、全員分の水、食料、いかだが必要です。７〜12日目のどこかで嵐が来た日は、出航に足りない分も救済や投票で調整。翌日はありません。</li>
+<li><b>出航</b>　配給した後に、もう一度、全員分の水、食料、いかだが必要です。たとえば５人で出るなら、配給前の時点で水10・食料10・いかだ５人分が必要です。７〜12日目のどこかで嵐が来た日は、出航に足りない分も救済や投票で調整。翌日はありません。</li>
 </ul></details>
-<details><summary>このページの見方</summary><p>映像に合わせて発言者や手番の人に切り替わります。手札一覧では解説中の札を黄色い枠で示します。４択の場面は、その人が選ぶ直前で止めて表示します。日付と色を選び、「手番へ」で映像の該当箇所を開けます。特定の色を選んだ後は、その人を追い続けます。「自動」で映像の人物に戻ります。</p><p>局面のつまみを動かすと動画を一時停止し、映像に使わなかった操作も１手ずつ見られます。「映像に同期」を押すと再生位置に戻ります。</p></details>
+<details><summary>このページの見方</summary><p>映像に合わせて発言者や手番の人に切り替わります。手札一覧では解説中の札を黄色い枠で示します。４択では選ぶ直前の手札と行動を表示し、結果が出ると手札と在庫を更新します。会話欄では、ここまでの公開発言を話者や呼びかけの相手で絞り込めます。日付と色を選び、「手番へ」で映像の該当箇所を開けます。特定の色を選んだ後は、その人を追い続けます。「自動」で映像の人物に戻ります。</p><p>局面のつまみを動かすと動画を一時停止し、映像に使わなかった操作も１手ずつ見られます。「映像に同期」を押すと再生位置に戻ります。</p></details>
 </section>
 <aside id="roster">
 <div class="spread"><h2>誰の手を見る？</h2><button id="auto" aria-pressed="true">自動</button></div>
@@ -167,7 +192,7 @@ const sizePlayer=()=>document.documentElement.style.setProperty("--player-height
 if(window.ResizeObserver)new ResizeObserver(sizePlayer).observe($("player"));
 for (const button of $("shortcuts").children)button.onclick=()=>{
   const target=$(button.getAttribute("aria-controls"));
-  if(target.id==="how")target.open=true;
+  if(target instanceof HTMLDetailsElement)target.open=true;
   sizePlayer();
   target.scrollIntoView({block:"start"});
 };
@@ -284,10 +309,62 @@ function daySummary(day){
     list.append(line);
   }
 }
+for(const id of ids){
+  $("fromVoice").add(new Option(name(id)+"から",id));
+  $("toVoice").add(new Option(name(id)+"へ",id));
+}
+function refreshTalk(){
+  const current=cues[index], preview=current.preview;
+  const selectedFrom=$("fromVoice").value,selectedTo=$("toVoice").value;
+  const visible=cues.slice(0,index+1).filter(c=>c.speech&&!!c.preview===!!preview);
+  const last=visible.at(-1)?.speech;
+  $("talkInfo").textContent=last?"　"+names(last.from)+" → "+(last.to.length?names(last.to):"全員"):"";
+  if(!$("dialogue").open)return;
+  const list=$("quotes");
+  const key=[visible.length,selectedFrom,selectedTo,preview,current.speech!==undefined].join("-");
+  if(list.dataset.key===key)return;
+  list.dataset.key=key;
+  const matches=visible.filter(({speech:q})=>(!selectedFrom||q.from.includes(selectedFrom))&&
+    (!selectedTo||(selectedTo==="table"?!q.to.length:q.to.includes(selectedTo))));
+  list.replaceChildren();
+  const person=id=>{
+    const tag=element("b");
+    tag.style.color=cast[id].color;
+    tag.append(face(id),name(id));
+    return tag;
+  };
+  $("quoteCount").textContent=(preview?"予告　":"公開発言　")+matches.length+"件　新しい順";
+  $("resetTalk").disabled=!selectedFrom&&!selectedTo;
+  if(!matches.length)list.append(element("small","この時点では該当する発言がありません。"));
+  for(const cue of matches.reverse()){
+    const q=cue.speech,item=element("button"),head=element("p");
+    head.append(element("time",time(cue.time)),element("small",preview?"予告":q.salon?"感想戦":q.day+"日目"));
+    head.append(...q.from.map(person),"→");
+    if(!q.to.length)head.append(element("b","全員"));else head.append(...q.to.map(person));
+    if(q.simultaneous)head.append(element("em","同時提出"));
+    item.append(head,element("span",q.line));
+    item.dataset.cue=String(cues.indexOf(cue));
+    item.setAttribute("aria-current",String(cue===current));
+    item.onclick=()=>{
+      fixed="";
+      video.pause();
+      seek(Number(item.dataset.cue));
+      if(getComputedStyle($("player")).position!=="sticky")video.scrollIntoView({block:"nearest"});
+    };
+    list.append(item);
+  }
+  list.scrollTop=0;
+}
+$("dialogue").ontoggle=refreshTalk;
+$("fromVoice").onchange=$("toVoice").onchange=refreshTalk;
+$("resetTalk").onclick=()=>{$("fromVoice").value=$("toVoice").value="";refreshTalk()};
+let talkIndex=-1;
 function render(){
   const cue=cues[index];
   const covered=sync&&cue.flip!==undefined&&video.currentTime<cue.flip;
-  if(sync)p=cue.p-(covered?1:0);
+  const result=sync&&cue.result!==undefined&&video.currentTime>=cue.result;
+  if(sync)p=cue.p-(covered?1:0)+(result?1:0);
+  if(talkIndex!==index){talkIndex=index;refreshTalk()}
   const r=rows[p],day=days.find(d=>d.day===r.day);
   const mark=sync&&cue.highlights?.findLast(m=>m.time<=video.currentTime);
   selected=fixed||mark?.id||(sync&&cue.who)||r.pending||r.lead;
@@ -298,7 +375,7 @@ function render(){
   $("auto").setAttribute("aria-pressed",String(!fixed));
   $("chapter").value=String(Math.max(0,cues.findLastIndex((c,i)=>c.chapter&&i<=index)));
   $("back").disabled=index===0;$("next").disabled=index===cues.length-1;
-  $("pos").textContent=covered?"札を渡す直前の局面":sync&&cue.before?"選ぶ直前の局面":sync?"映像と連動":"手動で確認中";
+  $("pos").textContent=!sync?"手動で確認中":covered||cue.preview||cue.pills?cue.covered:result?"判定後の局面":cue.before?"選ぶ直前の局面":"映像と連動";
   $("range").value=p;
   $("total").textContent=(p+1)+" / "+rows.length;
   $("prev").disabled=!p;$("forward").disabled=p===rows.length-1;

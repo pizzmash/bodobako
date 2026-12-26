@@ -261,3 +261,59 @@ test("手札ガイドで日にち・色・札の効果・手番・手動の局�
   assert.equal(await page.locator("#shortcuts").isVisible(),false);
   assert.deepEqual(errors,[]);
 });
+
+test("会話履歴は話者と宛先で戻れて、予告・今後の発言・独白を混ぜない",async t=>{
+  const folder=mkdtempSync(join(tmpdir(),"bodo-talk-"));
+  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  const {replay,clips}=await table(folder);
+  const a={...clips[0],event:2,speaker:"GREEN" as const,scene:"duet" as const,
+    source:"publicSpeech" as const,to:["RED" as const],text:"今日は雨だね。"};
+  const n=a.frames;
+  const cuts=[{...a,scene:"hook" as const,text:"予告"},
+    {...a,start:n,to:[],text:"今日は"},
+    {...a,start:n*2,scene:"aside" as const,source:"privateComment" as const,to:undefined,text:"実は斧がある。"},
+    {...a,start:n*3,text:"雨だね。"},
+    {...a,start:n*4,text:"これからの発言"}];
+  const data=guideData(replay,cuts);
+  assert.equal(data.cues[0].p,0);
+  assert.equal(data.cues[2].speech,undefined);
+  writeGuide(replay,cuts,folder);
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:820}});
+  const errors:string[]=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  page.setDefaultTimeout(3500);
+  await page.goto(pathToFileURL(join(folder,"guide.html")).href);
+  await page.click('#shortcuts button[aria-controls="dialogue"]');
+  const lines=page.locator("#quotes button span");
+  await lines.first().waitFor();
+  assert.deepEqual(await lines.allTextContents(),["予告"]);
+  await page.evaluate((t)=>{
+    const video=document.querySelector("video")!;
+    video.currentTime=t;
+    video.dispatchEvent(new Event("timeupdate"));
+  },3*n/30+.5);
+  assert.deepEqual(await lines.allTextContents(),["雨だね。","今日は"]);
+  await page.selectOption("#toVoice","RED");
+  assert.deepEqual(await lines.allTextContents(),["雨だね。"]);
+  await page.selectOption("#fromVoice","BLUE");
+  assert.equal(await lines.count(),0);
+  await page.click("#resetTalk");
+  await page.selectOption("#toVoice","table");
+  assert.deepEqual(await lines.allTextContents(),["今日は"]);
+  await page.locator("#quotes button").first().click();
+  assert.equal(await page.locator("#quotes button[aria-current=true]").count(),1);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(errors,[]);
+});
+
+test("試写ページの手札と在庫は結果が出たフレームで更新する",async t=>{
+  const folder=mkdtempSync(join(tmpdir(),"bodo-result-"));
+  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  const {replay,clips}=await table(folder);
+  const a=clips.find(c=>c.event===4)!;
+  const [c]=guideData(replay,[{...a,chooseAt:1.15,narrateAt:"result"}]).cues;
+  assert.equal(c.p,replay.timeline[4].position-1);
+  assert.equal(c.result,(a.start+69)/30);
+});

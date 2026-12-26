@@ -21,8 +21,10 @@ export function writeDesk(replay: Replay, clips: Clip[], folder: string) {
     const quote = speech?.id ? [line,ja(speech.id)+"の公開発言　"+speech.reply?.publicSpeech].filter(Boolean).join("\n") :
       second ? who.ja + "　" + line + "\n" + second + "　" + other : line;
     const related = clip.together ?? quoteAt ?? clip.change?.event;
+    const to=clip.to?"　"+(clip.to.length?clip.to.map(ja).join("・"):"全員")+"へ":"";
     return { id, event: clip.event, from: clip.start / fps, end: (clip.start + clip.frames) / fps,
-      chapter: clip.chapter, name: second ? who.ja + "・" + second : who.ja, color: who.color, scope,
+      chapter: clip.chapter, name: second ? who.ja + "・" + second : who.ja, color: who.color,
+      scope:scope+to+(clip.simultaneous?"（同時提出）":""),
       quote, related: related !== clip.event ? related : undefined,
       stage: event.stage, day: replay.positions[event.position].state.board.day, text: display(clip.text),
       reading: recipe(clip, clip.speaker).text, track: clip.music, effect: clip.effect, scene: clip.scene };

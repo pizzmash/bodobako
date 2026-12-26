@@ -6,7 +6,8 @@ import { actionsSoFar, atSeat, cardName, dailyTurns, decisionAt, modeNames, phas
 import type { Replay } from "../../replay.js";
 import { Paint } from "../paint.js";
 import { piece } from "../piece.js";
-import { colorTable, display, fps, isPiece, ja, palette, type Clip } from "../script.js";
+import { colorTable, crystalDelay, display, fps, isPiece, ja, lastVoter, muzzleTime, palette,
+  resultFrame, votesPerSecond, type Clip } from "../script.js";
 import { player } from "./skin.js";
 
 function face(id: string) {
@@ -40,9 +41,26 @@ export function guideData(replay: Replay, clips: Clip[]) {
     const e = timeline[c.event];
     const before = (c.scene === "action" || c.scene === "roll") && e.move?.type === "act";
     const who = c.focus ?? (c.statement && timeline[c.statement.event]?.id) ?? e.id;
+    const preview=c.scene==="hook";
+    const m=e.move;
+    const pills=c.scene==="card" && m?.type==="use" &&
+      positions[e.position-1].state.hands[ids.indexOf(e.id!)].some(v=>v.key===m.key&&v.kind==="pills");
+    // 控えの手札・操作履歴にも射撃、交換、睡眠薬、開票の結果を先に出さない。
+    const reveal=c.scene==="shoot"?muzzleTime:c.scene==="vote"&&c.label==="一斉開票"?
+      lastVoter(replay,c.event)!==undefined?crystalDelay:
+        Math.max(0,Object.keys(positions[e.position].state.board.ballot?.revealed??{}).length-1)/votesPerSecond : c.flipAt;
+    const speech=c.to && c.source==="publicSpeech" && isPiece(c.speaker) ? {
+      from:[c.speaker,...c.second?[c.second.speaker]:[]],to:c.to,
+      line:display(c.text),day:positions[e.position].state.board.day,
+      salon:e.stage==="salon", simultaneous:!!c.simultaneous, topic:c.title,
+    }:undefined;
     return { time:c.start/fps, still:Math.min(c.frames/2,c.transition ? 13 : 6)/fps,
-      p:e.position-(before?1:0), event:c.event, who:isPiece(who??"") ? who : undefined,
-      flip:c.flipAt===undefined?undefined:c.start/fps+c.flipAt,
+      p:preview?0:e.position-(before||pills?1:0), event:c.event, who:isPiece(who??"") ? who : undefined,
+      flip:reveal===undefined?undefined:(c.start+Math.ceil(reveal*fps))/fps,
+      result:before&&c.narrateAt==="result"?(c.start+resultFrame(replay,c))/fps:undefined,
+      covered:preview?"予告中　初期手札":pills?"睡眠薬の使用前":c.scene==="shoot"?"射撃直前の局面":
+        c.scene==="vote"?"開票前の局面":"札を渡す直前の局面",
+      speech,preview,pills,
       highlights:c.highlights?.map(({id,kind,at})=>({id,kind,time:c.start/fps+at})),
       chapter:c.chapter, before };
   });
