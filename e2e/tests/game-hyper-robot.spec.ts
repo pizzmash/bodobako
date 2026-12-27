@@ -1,5 +1,5 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
-import type { HyperRobotState } from "@bodobako/shared";
+import type { HyperRobotState } from "../../packages/shared/src/games/hyper-robot/types";
 import { startMatch } from "../fixtures/room";
 import { findRoute } from "../helpers/hyperRobotRoute";
 

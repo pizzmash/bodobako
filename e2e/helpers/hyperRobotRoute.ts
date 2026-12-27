@@ -1,4 +1,4 @@
-import type { Direction, HyperRobotState, RobotColor } from "@bodobako/shared";
+import type { Direction, HyperRobotState, RobotColor } from "../../packages/shared/src/games/hyper-robot/types";
 import { simulateRobotMove } from "../../packages/shared/src/games/hyper-robot/logic";
 
 const directions: Direction[] = ["left", "up", "right", "down"];
