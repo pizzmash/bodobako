@@ -114,7 +114,42 @@ export function seated(d:Director,from:string[],to:string[],activity:Activity="s
   }
 }
 
-// 単独の発言は日付と顔だけで見せる。必要な場面だけ話題の札や状況を添える。
+// 「青が紫のミルを使うよう勧める」など、話題の札と話者の持ち物は別。
+// 受け渡し前に持ち主を変えない。本文を先読みせず、音声と同じ区切りで更新する。
+function heldCards(d:Director) {
+  const {c,replay}=d;
+  const elapsed=Math.round(d.t*fps)-c.lead;
+  const beat=c.captionCuts?.filter(cut=>cut.frame<=elapsed).length??0;
+  const at=c.holdings!.filter(k=>(k.cue??0)<=beat).at(-1)?.cue??0;
+  const show=c.holdings!.filter(k=>(k.cue??0)===at);
+  if(!show.length)return;
+  const one=show.every(k=>k.id===show[0].id);
+  const y=190;
+  const styles=show.map(({id,kind},i)=>{
+    const count=d.state.hands[replay.ids.indexOf(id)].filter(card=>card.kind===kind).length;
+    const name=cardName(kind)+(count>1?" ×"+count:"");
+    const owner=!one||!i;
+    const size=show.length===1?74:62;
+    return {id,kind,name,owner,size,width:(owner?184:0)+150+Math.min(441,name.length*size)};
+  });
+  const gap=45;
+  const width=styles.reduce((x,s)=>x+s.width,0)+(styles.length-1)*gap;
+  const scale=Math.min(1,1560/width);
+  d.group(()=>{
+    d.g.translate(W/2,y);
+    d.g.scale(scale,scale);
+    let x=-width/2;
+    for(const {id,kind,name,owner,size,width:w} of styles){
+      const badge=x+(owner?184:0);
+      if(owner)label(d,id,x,3,171,78);
+      d.item(kind,badge+71,-4,134);
+      d.text(name,badge+151,-4,size,white,"left","Display",444,13,edge);
+      x+=w+gap;
+    }
+  });
+}
+
+// 話題の札と見出しは同じ位置を使い、同時に読ませない。
 export function conversation(d: Director) {
   const {c,e,b}=d, {from,to}=participants(c);
   const salon=e.stage==="salon",hook=c.scene==="hook",narrate=!c.source;
@@ -143,14 +178,15 @@ export function conversation(d: Director) {
   }
   const card=c.topicCard;
   const title=c.title??(card?cardName(card):"");
+  if(c.holdings && (!c.delayTitle || Math.round(d.t*fps)<c.lead+c.captionCuts![0].frame))return heldCards(d);
   if(c.delayTitle && Math.round(d.t*fps)<c.lead+c.captionCuts![0].frame)return;
   if(title){
     const x=card ? 1058 : W/2;
     if(card){
       const cx=x-116-Math.min(503,39*[...title].length);
-      d.circle(cx,155,79,paper,edge,6);
-      d.item(card,cx,155,142);
+      d.circle(cx,171,79,paper,edge,6);
+      d.item(card,cx,171,142);
     }
-    d.text(title,x,153,78,white,"center","Display",card?988:1154,15,edge);
+    d.text(title,x,171,78,white,"center","Display",card?988:1154,15,edge);
   }
 }

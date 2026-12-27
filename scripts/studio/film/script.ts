@@ -59,6 +59,8 @@ export interface Shot {
   // 同じ巡の公開発言から採用したもの。見せる順番は応答順を意味しない。
   simultaneous?: number[];
   topicCard?: HellapagosKind;
+  // 発言者に限らず、話題になった札をその時点で持つ人。cue は０から数えた字幕。
+  holdings?: { id: Piece; kind: HellapagosKind; cue?: number }[];
   prop?: Prop;
   // 実際の譲渡のイベント番号。銃弾の受け取りを発言と合わせて振り返る。
   received?: number[];
@@ -97,7 +99,7 @@ export interface Shot {
   // 実際の記録から抽出するルール解説の主題。
   rule?: "goal" | "action" | "ration" | "storm" | "wood" | "ballot" | "personal" | "gun" | "custom" |
     "cost" | "minimum" | "shortfall" | "cards" | "simultaneous" | "lastChoice" | "gifts" |
-    "escape" | "seats" | "deadline" | "jobs" | "pocket" | "firearm" | "portions" | "provisions" | "scarcity" | "stock" | "risk" | "armor" | "surplus" | "mill" | "costs" | "basket" | "origin" | "bridge";
+    "escape" | "seats" | "deadline" | "jobs" | "pocket" | "firearm" | "portions" | "provisions" | "scarcity" | "stock" | "risk" | "armor" | "surplus" | "mill" | "costs" | "basket" | "origin" | "bridge" | "dirty" | "bottle";
 }
 
 export interface Clip extends Shot {
@@ -258,6 +260,12 @@ export function sourceText(replay: Replay, shot: Shot) {
     throw Error("字幕の切り替えは色駒の発声に指定し、固定改行と併用しないでください " + shot.event);
   if (shot.delayTitle && (!shot.title || shot.scene!=="duet" || !shot.captionCuts?.length))
     throw Error("会話の見出しと字幕の切り替えを指定してください " + shot.event);
+  if (shot.scene === "hook" && shot.topicCard === "bullet" && !shot.prop) {
+    const holder = shot.to?.[0];
+    if (shot.source !== "publicSpeech" || !holder || shot.to?.length !== 1 || shot.together !== undefined ||
+        !shot.text.includes("弾") || !replay.positions[e.position].state.hands[replay.ids.indexOf(holder)]?.some(k=>k.kind==="bullet"))
+      throw Error("弾を求めた相手とその時点の手札を確認してください " + shot.event);
+  }
   if (shot.prop) {
     const state=replay.positions[e.position].state;
     if (!["hook","duet"].includes(shot.scene) || shot.source!=="publicSpeech" || !e.id || !isPiece(e.id) ||
@@ -317,6 +325,33 @@ export function sourceText(replay: Replay, shot: Shot) {
           !Number.isFinite(at) || at<0 || at<=last) throw Error("強調する手札と順序を確認してください " + shot.event);
       last=at;
     }
+  }
+  if (shot.scene === "inventory" && shot.page === 2) {
+    const mark = shot.highlights?.[0];
+    const seat = mark ? replay.ids.indexOf(mark.id) : -1;
+    const hand = replay.positions[e.position].state.hands[seat];
+    const dealt = replay.positions[0].state.hands[seat];
+    if (shot.highlights?.length !== 1 || hand?.length !== 4 ||
+        !hand.every((card,i)=>card.serial === dealt[i]?.serial && card.kind === dealt[i].kind))
+      throw Error("最初に配られた４枚と注目する１枚を確認してください " + shot.event);
+  }
+  if (shot.scene === "inventory" && shot.page === 3) {
+    const marks=shot.highlights;
+    const hand=marks?.length && replay.positions[e.position].state.hands[replay.ids.indexOf(marks[0].id)];
+    if (!hand || hand.length>8 || !marks?.every(m=>m.id===marks[0].id))
+      throw Error("手元を映す人と手札を確認してください " + shot.event);
+  }
+  if (shot.holdings) {
+    const cards=shot.holdings;
+    const usesTitle=shot.title && !shot.delayTitle;
+    if (shot.scene!=="duet" || !colorTable(replay.ids) || usesTitle || shot.topicCard || shot.prop ||
+        !cards.length || cards.some(({id,kind,cue=0},i)=>{
+          const hand=replay.positions[e.position].state.hands[replay.ids.indexOf(id)];
+          const beat=cards.filter(k=>(k.cue??0)===cue);
+          return !hand?.some(k=>k.kind===kind) || !Number.isInteger(cue) || cue<0 || cue>(shot.captionCuts?.length??0) ||
+            (i>0 && (cards[i-1].cue??0)>cue) || beat.filter(k=>k.id===id && k.kind===kind).length>1 ||
+            beat.length>3 || (beat.length===3 && !beat.every(k=>k.id===id));
+        })) throw Error("会話で映す手札の持ち主と表示時刻を確認してください " + shot.event);
   }
   if (shot.scene==="trust" && shot.partner && (!shot.focus || e.trust[shot.focus]?.[shot.partner]===undefined))
     throw Error("強調する２人の信頼度の申告がありません " + shot.event);

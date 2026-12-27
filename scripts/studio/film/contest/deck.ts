@@ -141,18 +141,18 @@ function highlights(d:Director){
   sceneBase(d);
   const seats=d.replay.ids.filter(id=>entries.some(v=>v.id===id));
   const w=Math.min(W/seats.length,962);
-  if(d.c.title)d.text(d.c.title,W/2,115,77,white,"center","Display",1131,15,edge);
+  if(d.c.title)d.text(d.c.title,W/2,169,77,white,"center","Display",1272,15,edge);
   for(const [i,id] of seats.entries()){
     const cards=entries.filter(v=>v.id===id);
     const x=W/2+(i-(seats.length-1)/2)*w;
     const y=483;
-    const size=Math.min(365,(w-199)/cards.length*.85);
+    const size=Math.min(365,(w-254)/cards.length*.85);
     const single=seats.length===1;
-    const offset=single?440:w*.174;
+    const offset=single?440:w*.224;
     const px=x-offset;
     pawn(d,id,px,638,single?492:335,.51,{mute:true});
     label(d,id,px-94,710,188,74);
-    const start=x+(single?244:w*.194)-(cards.length-1)*size*.5;
+    const start=x+(single?244:w*.238)-(cards.length-1)*size*.5;
     for(const [j,{kind,at}] of cards.entries()){
       const t=at===0 ? 1 : d.t-at;
       const k=start+j*size;
@@ -191,7 +191,38 @@ function thought(d:Director){
 }
 
 
+// ４枚とも読めるまま、この人の作戦に関わる１枚だけを手前に出す。
+function closeHand(d: Director) {
+  const { c }=d;
+  const { id }=c.highlights![0];
+  const hand=d.state.hands[d.replay.ids.indexOf(id)];
+  const color=palette[player(id)].color;
+  const mark=c.highlights!.filter(k=>d.t>=k.at).at(-1);
+  sceneBase(d);
+  const title=c.page===2?ja(id)+"の初期手札":c.title??ja(id)+"の手札　"+hand.length+"枚";
+  d.text(title,W/2,167,82,color,"center","Display",1205,14,edge);
+  pawn(d,id,264,605,359,.91);
+  label(d,id,156,680,216,81);
+  for(const [i,card] of hand.entries()){
+    const x=1201+(i%4-(Math.min(hand.length-4*Math.floor(i/4),4)-1)/2)*342;
+    const k=card.kind===mark?.kind?pop((d.t-mark.at)/.32):0;
+    if(hand.length>4){
+      const y=i<4?378:664;
+      if(k>0)d.rect(x-159,y-134,318,268,sun,24);
+      plate(d,x-151,y-127,302,254,k>0?paper:"#d1e0e8",20);
+      d.item(card.kind,x,y-38,165);
+      d.text(cardName(card.kind),x,y+77,55,edge,"center","Display",277);
+      continue;
+    }
+    const y=493-37*k;
+    if(k>0)d.rect(x-154,y-189,308,378,sun,27);
+    islandCard(d,card.kind,x,y,274+12*k,cardName(card.kind),k>0?paper:"#d1e0e8");
+    if(k>0)d.shape([x-31,y+230,x,y+193,x+31,y+230],sun);
+  }
+}
+
 export function inventory(d: Director) {
+  if (d.c.page===2 || d.c.page===3) return closeHand(d);
   if (d.c.page===1 && d.c.highlights?.length) return highlights(d);
   header(d,d.b,d.c.label ?? "手札一覧");
   d.rect(0,top,W,floor-top,"#07192ce9");

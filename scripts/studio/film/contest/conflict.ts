@@ -4,7 +4,7 @@ import { atSeat, cardName } from "../../decisions.js";
 import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
-import { crystalDelay, ja, lastVoter, muzzleTime, palette, votesPerSecond } from "../script.js";
+import { crystalDelay, fps, ja, lastVoter, muzzleTime, palette, votesPerSecond } from "../script.js";
 import { islandCard } from "./principles.js";
 import { seated } from "./stage.js";
 import { gearLine, strip } from "./deck.js";
@@ -230,11 +230,13 @@ export function spoils(d: Director) {
       pawn(d,id,x,608,387,x<960 ? .7 : -.7,{out});
       label(d,id,x-107,693,214,82,"",out);
     }
-    const x=960+(left?1:-1)*244*(ease(d.t/1.31)-.5);
+    const start=shown.kind==="basket" && c.captionCuts?.length ? (c.lead+c.captionCuts[0].frame)/fps:0;
+    const move=ease((d.t-start)/1.31);
+    const x=960+(left?1:-1)*244*(move-.5);
     islandCard(d,shown.kind,x,386,281,shown.name);
     const amount=acquired.cards.length;
     const caption=amount>1?"手札"+amount+"枚":shown.name;
-    d.text((left?"":"←　")+caption+(left?"　→":""),960,701,69,sun,"center","Display",758,12,edge);
+    d.text(d.t<start?"未使用":(left?"":"←　")+caption+(left?"　→":""),960,701,69,sun,"center","Display",758,12,edge);
     return;
   }
   header(d,b,"札の移動");
@@ -311,6 +313,7 @@ export function exchange(d: Director) {
     const elapsed=d.t-c.flipAt;
     const open=elapsed>=0;
     const card=before.hands[from].find(k=>k.key===first[0])!;
+    if(card.kind==="bullet" && open)ammunitionLeft(d,z,true);
     const x=W/2-direction*218*(1-ease(d.t/.53));
     d.text(direction>0?"→":"←",W/2,652,81,sun);
     d.group(()=>{

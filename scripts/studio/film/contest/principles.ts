@@ -1,9 +1,11 @@
 import { living } from "../../../../packages/shared/src/games/hellapagos/common.js";
+import { weather } from "../../decisions.js";
 import { type HellapagosKind } from "../../../../packages/shared/src/games/hellapagos/cards.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
 import { piece } from "../piece.js";
-
+import { fps } from "../script.js";
+import { portionFrame } from "./supplies.js";
 import { seatX } from "./stage.js";
 import { actionPicture, aqua, edge, floor, label, navy, pale, paper, pawn, plate, player, red, sun, white } from "./skin.js";
 
@@ -21,6 +23,30 @@ export function closeUp(d: Director) {
   d.text(d.sky==="storm"?"嵐の日":b.day+"日目",162,90,68,navy,"center","Display",318);
 }
 
+// 取引の申し出。弾は持ち主の手元に残る。次の寄りでも話者の向きを変えない。
+export function requestBullet(d: Director) {
+  const { c, replay, b } = d;
+  const holder = c.to![0];
+  const toward = Math.sign(seatX(replay.ids, c.speaker) - seatX(replay.ids, holder));
+  const x = W/2 - toward*384, y = W/2 + toward*384;
+  const scale = 1 + .04 * ease(d.p);
+  d.shade(0,0,W,floor,["#18143e82","#0c112c35","#090b22e0"]);
+  d.group(()=>{
+    d.g.translate(W/2, floor/2);
+    d.g.scale(scale, scale);
+    d.g.translate(-W/2, -floor/2);
+    pawn(d,holder,x,652,474,toward*.86,{mood:"worried",mute:true});
+    pawn(d,c.speaker,y,659,594,-toward*.86,{signal:d.level>.6});
+    const hand = x + toward*185;
+    d.circle(hand,512,105,paper,edge,8);
+    d.item("bullet",hand,512,182);
+    label(d,holder,x-123,729,246,90);
+    label(d,c.speaker,y-123,729,246,90);
+  });
+  d.ribbon(-43,43,407,99,"#ff7367");
+  d.text(d.sky==="storm"?"嵐の日":b.day+"日目",162,90,68,navy,"center","Display",318);
+}
+
 export function instruction(d:Director) {
   const { c, replay } = d;
   const order=c.page===2;
@@ -35,7 +61,7 @@ export function instruction(d:Director) {
 }
 
 function lead(d:Director,text:string,ink=white){
-  d.text(text,W/2,145,88,ink,"center","Display",1722,14,edge);
+  d.text(text,W/2,178,85,ink,"center","Display",1722,14,edge);
 }
 
 export function islandCard(d:Director,kind:HellapagosKind|"rafts"|"wood",x:number,y:number,w:number,
@@ -47,15 +73,22 @@ export function islandCard(d:Director,kind:HellapagosKind|"rafts"|"wood",x:numbe
 
 function jobs(d:Director) {
   const page=d.c.page??0;
-  if(page===4){
-    lead(d,"明日とあさっての予報　雨量３");
+  if(page===4 || page===5){
+    const today=page===5;
+    const n=today ? weather(d.b).rain : 3;
+    lead(d,today ? "今日の雨量　"+n : "明日とあさっての雨量　"+n);
     d.group(()=>{
       d.rect(259,279,474,357,edge,31);
       d.g.clip();
       actionPicture(d,"water",259,279,474,357);
     });
     d.text("→",888,453,109,sun);
-    for(let j=0;j<3;j++)d.item("bottle",1126+237*j,456,208);
+    d.text("水汲み１回",496,729,62,white,"center","Display",492,12,edge);
+    for(let j=0;j<n;j++){
+      const k=pop((d.t-.18*j-.3)/.38);
+      if(k>0)d.item("bottle",1363+237*(j-(n-1)/2),456,208*k);
+    }
+    d.text("水 ＋"+n,1363,729,75,sun,"center","Display",547,12,edge);
     return;
   }
   const opts=[
@@ -109,15 +142,17 @@ function portions(d:Director){
   const launch=c.rule==="provisions",page=c.page??0;
   const n=living(b).length;
   const empty=launch && page===1;
-  const take=!launch && page===1 ? ease((d.t-.83)/1.14) : launch?1:0;
+  const paid=b.phase==="dusk";
+  const previous=paid ? d.replay.positions[d.e.position-1].state.board : b;
+  const take=!launch && page===1 ? ease((d.t*fps-portionFrame(c)+1)/25) : launch?1:0;
   const shown=launch ? 3 : 2;
   lead(d,launch?"出航には、もう１食ずつ":"毎晩の配給");
-  for(const [i,[kind,name,start]] of ([
-    ["bottle","水",b.water],["sandwich","食料",b.food],["rafts","いかだ",b.rafts],
+  for(const [i,[kind,name,start,current]] of ([
+    ["bottle","水",previous.water,b.water],["sandwich","食料",previous.food,b.food],["rafts","いかだ",previous.rafts,b.rafts],
   ] as const).entries()){
     if(i>=shown)break;
     const x=W/2+(i-(shown-1)/2)*548;
-    const available=start-(i===2 ? 0 : launch || page===1 ? n : 0);
+    const available=paid ? current : start-(i===2 ? 0 : launch || page===1 ? n : 0);
     const short=available<n;
     const reveal= !launch || i<2 || empty;
     if(!reveal)continue;
@@ -168,7 +203,7 @@ function lesson(d:Director,title:string,left:string,right:string,kind:"shot"|"vo
 // 一枚の絵で一つの判断を扱う。後で誰が脱落するかは例に使わない。
 export function principle(d:Director){
   const {c,replay}=d;
-  const rules=["escape","seats","deadline","jobs","pocket","firearm","portions","provisions","scarcity"];
+  const rules=["escape","seats","deadline","jobs","pocket","firearm","portions","provisions","scarcity","bottle"];
   if(!c.rule || !rules.includes(c.rule))return false;
   d.shade(0,0,W,floor,["#06192bcd","#05162e95","#071326f6"]);
   switch(c.rule){
@@ -185,8 +220,15 @@ export function principle(d:Director){
     case "deadline":
       d.image("weather",0,0,W,floor,0,2,1,3);
       d.shade(0,0,W,floor,["#1417333d","#080f2780","#0a152a6b"]);
+      d.rain(135);
       d.text("嵐の日が、最終日",960,435,133,sun,"center","Display",1726,23,edge);break;
     case "jobs":jobs(d);break;
+    case "bottle":
+      lead(d,"水が足りないとき");
+      islandCard(d,"bottle",522,509,321,"水ボトル");
+      d.text("→",902,505,105,pale);
+      d.text("１人を救える",1375,503,100,sun,"center","Display",787,15,edge);
+      break;
     case "pocket":pocket(d);break;
     case "firearm":
       if(!c.page)lesson(d,"撃たれて防げなければ","銃","脱落","shot");

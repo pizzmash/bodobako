@@ -13,6 +13,7 @@ import { lineBand, wipe } from "./film/contest/skin.js";
 import { W, H } from "./film/paint.js";
 import { recallEvidence } from "./film/contest/story.js";
 import { ammunitionLeft } from "./film/contest/conflict.js";
+import { portionFrame, supplyPosition } from "./film/contest/supplies.js";
 import { coveredPixels, MotionScan } from "./film/transitions.js";
 import { summarize } from "./stats.js";
 import { cardName } from "./decisions.js";
@@ -378,11 +379,126 @@ test("信頼度は本人の点数を読み上げるコマで変わり、結論�
   d.image=()=>{};
   const score=(frame:number)=>{
     const values:string[]=[];
-    d.text=(s,_x,_y,size)=>{values.push(String(s));return size};
+    d.text=(s,_x,y,size)=>{if(y>120)values.push(String(s));return size};
     d.frame(c,frame);
     return values.filter(s=>/^\d+$/.test(s));
   };
   assert.deepEqual(score(63),["75"]);
   assert.deepEqual(score(64),["5"]);
   assert.deepEqual(score(c.frames-1),["5"]);
+});
+
+test("予告で弾を持っているのは要求した本人ではなく、名指しされた相手",()=>{
+  const r=buildReplay(colorFixture());
+  const e=r.timeline[2];
+  const text="黄、弾を今渡して。赤と黄を残す。全員動いたら撃つよ。";
+  e.reply={...e.reply!,publicSpeech:text};
+  const shot:Shot={scene:"hook",event:2,source:"publicSpeech",text:"黄、弾を今渡して。赤と黄を残す。",
+    to:["YELLOW"],topicCard:"bullet"};
+  const hands=r.positions[e.position].state.hands;
+  const holder=hands[r.ids.indexOf("YELLOW")];
+  const speaker=hands[r.ids.indexOf(e.id!)];
+  speaker[0]={...speaker[0],kind:"bullet"};
+  for(const v of holder)v.kind="bottle";
+  assert.throws(()=>sourceText(r,shot),/弾を求めた相手/);
+  holder[0]={...holder[0],kind:"bullet"};
+  assert.equal(sourceText(r,shot),e.id);
+  assert.throws(()=>sourceText(r,{...shot,to:[]}),/弾を求めた相手/);
+  assert.throws(()=>sourceText(r,{...shot,text:"全員動いたら撃つよ。"}),/弾を求めた相手/);
+});
+
+test("共有物資は手札を含めず、玉が止まるコマと配給を差し引くコマで更新する",async()=>{
+  const r=buildReplay(colorFixture());
+  const [roll,water,night]=await timeline(r,[
+    {scene:"roll",event:4,text:"",hold:5},{scene:"action",event:6,text:"",hold:4},
+    {scene:"rule",rule:"portions",page:1,event:7,text:"",hold:5},
+  ],silent);
+  const d=new Director(r);
+  const stock=(c:typeof roll,f:number)=>{
+    const result:string[]=[];
+    d.image=()=>{};
+    d.item=(icon,_x,y)=>{if(y===62)result.push(icon)};
+    d.text=(s,_x,y,size)=>{if(y===61)result.push(String(s));return size};
+    d.frame(c,f);
+    return result;
+  };
+  const before=["bottle","10","sandwich","8","rafts","0"];
+  const raft=["bottle","10","sandwich","8","rafts","1"];
+  assert.deepEqual(stock(roll,resultFrame(r,roll)-1),before);
+  assert.deepEqual(stock(roll,resultFrame(r,roll)),raft);
+  assert.deepEqual(stock(water,resultFrame(r,water)-1),raft);
+  assert.deepEqual(stock(water,resultFrame(r,water)),["bottle","12","sandwich","8","rafts","1"]);
+  const paid={...night,lead:4,captionCuts:[{after:"今夜は",frame:31}]};
+  assert.equal(portionFrame(paid),35);
+  assert.equal(supplyPosition(r,paid,34),r.timeline[7].position-1);
+  assert.equal(supplyPosition(r,paid,35),r.timeline[7].position);
+  assert.equal(supplyPosition(r,{...roll,scene:"hook"},0),undefined);
+  assert.equal(supplyPosition(r,{...roll,scene:"interview"},0),undefined);
+  const recall={...roll,scene:"recall" as const,recall:{share:3,thanks:4,found:6,shot:8}};
+  for (const [i,event] of [3,6,8].entries())
+    assert.equal(supplyPosition(r,{...recall,page:i+1},11),r.timeline[event].position);
+});
+
+test("手札紹介は初期の４枚、途中の手元は同一人物の現物。会話は話者と所持者を分ける",async()=>{
+  const r=buildReplay(colorFixture());
+  const event=2;
+  const first=r.positions[0].state.hands[r.ids.indexOf("YELLOW")];
+  const hand=r.positions[1].state.hands[r.ids.indexOf("YELLOW")];
+  const start:Shot={scene:"inventory",page:2,event,text:"",highlights:[{id:"YELLOW",kind:first[0].kind,at:.2}]};
+  assert.doesNotThrow(()=>sourceText(r,start));
+  hand[1]={...hand[1],serial:177};
+  assert.throws(()=>sourceText(r,start),/最初に配られた/);
+  assert.doesNotThrow(()=>sourceText(r,{...start,page:3}));
+  assert.throws(()=>sourceText(r,{...start,page:3,highlights:[]}),/手元/);
+  const [base]=await timeline(r,[{scene:"duet",event,text:"",hold:4}],silent);
+  for(const v of hand)v.kind="key";
+  hand[0]={...hand[0],kind:"mill"};
+  const talk={...base,text:"今日は雨だね。",speaker:"GREEN" as const,source:"publicSpeech" as const,
+    to:["RED" as const],lead:5,voiceFrames:75,captionCuts:[{after:"今日は",frame:36}],
+    holdings:[{id:"YELLOW" as const,kind:"mill" as const,cue:1}]};
+  assert.equal(sourceText(r,talk),"GREEN");
+  const d=new Director(r);
+  d.image=()=>{};
+  const visible=(f:number)=>{
+    const icons:string[]=[];
+    d.item=(k)=>{icons.push(k)};
+    d.frame(talk,f);
+    return icons.includes("mill");
+  };
+  assert(!visible(40));assert(visible(41));
+  assert.throws(()=>sourceText(r,{...talk,holdings:[{id:"YELLOW",kind:"bullet"}]}),/持ち主/);
+  assert.throws(()=>sourceText(r,{...talk,holdings:[{id:"YELLOW",kind:"mill",cue:2}]}),/表示時刻/);
+  assert.throws(()=>sourceText(r,{...talk,holdings:[...talk.holdings,...talk.holdings]}),/持ち主/);
+});
+
+test("毒ヘビでは未確定の獲得数を出さず、治療を見送ったときに基本の木を計上する",async()=>{
+  const r=buildReplay(colorFixture());
+  const [roll,explain]=await timeline(r,[
+    {scene:"roll",event:4,text:"",hold:5},{scene:"rule",rule:"stock",page:3,event:5,text:"",focus:"YELLOW",hold:5},
+  ],silent);
+  const d=new Director(r);
+  d.image=()=>{};
+  const labels=(c:typeof roll,f:number)=>{
+    const list:string[]=[];
+    d.text=(s,_x,_y,size)=>{list.push(String(s));return size};
+    d.frame(c,f);
+    return list;
+  };
+  assert(labels(roll,110).includes("木　0＋6＝6本"));
+  const e=r.timeline[4];
+  const b=r.positions[e.position].state.board;
+  b.interrupt={type:"snake",target:r.ids.indexOf("YELLOW"),safe:1,offeredBy:null};
+  b.wood=3;
+  b.rafts=0;
+  Object.assign(b.actionResult!,{balls:[1,3],gain:0,built:0});
+  const pending=labels(roll,110);
+  assert(pending.includes("毒ヘビ！　追加なし"));
+  assert(!pending.some(s=>/木.*＋0/.test(s)));
+  r.timeline[5].move={...r.timeline[5].move!,type:"takeHit"};
+  Object.assign(r.positions[r.timeline[5].position].state.board,{wood:4,rafts:0});
+  const settled={...explain,text:"解毒剤なし。基本の１本。黄は休み。",lead:4,voiceFrames:109,
+    captionCuts:[{after:"解毒剤なし。",frame:35},{after:"解毒剤なし。基本の１本。",frame:70}]};
+  assert(labels(settled,38).includes("解毒剤なし"));
+  assert(labels(settled,39).includes("木　3 → 4本"));
+  assert(labels(settled,74).includes("黄はマヒ"));
 });

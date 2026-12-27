@@ -91,7 +91,7 @@ export function header(d: Director, b: HellapagosBoard, title = phaseLabel(b), p
   }
 }
 
-// 視線を置く場所を揃える。常設する情報は日付に限り、数字は変化に意味がある時だけ出す。
+// 日付は左上、共有の水・食料・いかだは右上。中央はその場の話題に空ける。
 export function sceneBase(d:Director,beside=""){
   d.shade(0,0,W,floor,["#031730ad","#0616268e","#051528dc"]);
   const danger=d.sky==="storm";

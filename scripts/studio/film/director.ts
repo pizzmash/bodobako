@@ -161,22 +161,24 @@ export class Director extends Paint {
       1, single ? 1 : 3, x);
     this.shade(0, 0, W, 354, ["#00172995", "#07183200"]);
     this.shade(0, 510, W, H - 510, ["#061f3500", "#00192896", dark, dark]);
-    if (storm || rain) {
-      const n = storm ? 135 : 27 * Number(this.sky);
-      this.g.beginPath();
-      for (let j = 0; j < n; j++) {
-        const y = (j * 137.37 + this.clock * (709 + j % 7 * 61)) % 1040;
-        const x = (j * 397.21 + 2130 - y * .19) % 2070;
-        this.g.moveTo(x, y - 10);
-        this.g.lineTo(x - 7, y + 26);
-      }
-      this.g.strokeStyle = "#cdedff66"; this.g.lineWidth = 2; this.g.stroke();
-    } else {
+    if (storm || rain) this.rain(storm ? 135 : 27 * Number(this.sky));
+    else {
       for (let i = 0; i < 19; i++) {
         const s = 1 + Math.sin(i * 37 + this.clock * 3);
         this.star((i * 107 + this.clock * 14) % W, 405 + i * 61 % 340 - s * 6, s * 5, "#ffe5a9ba");
       }
     }
+  }
+
+  rain(count: number) {
+    this.g.beginPath();
+    for (let j = 0; j < count; j++) {
+      const y = (j * 137.37 + this.clock * (709 + j % 7 * 61)) % 1040;
+      const x = (j * 397.21 + 2130 - y * .19) % 2070;
+      this.g.moveTo(x, y - 10);
+      this.g.lineTo(x - 7, y + 26);
+    }
+    this.g.strokeStyle = "#cdedff66"; this.g.lineWidth = 2; this.g.stroke();
   }
 
   header(b: HellapagosBoard) {

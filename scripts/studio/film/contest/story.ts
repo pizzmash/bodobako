@@ -17,7 +17,7 @@ export function confidence(d:Director){
   const change=last ? ease((d.t*fps-last.begin)/Math.min(11,last.end-last.begin)) :
     ease((d.t-c.frames/fps*.56)/.65);
   sceneBase(d);
-  d.text(ja(focus)+"が"+ja(v.target)+"につけた信頼度",W/2,154,76,white,"center","Display",1133,15,edge);
+  d.text(ja(focus)+"が"+ja(v.target)+"につけた信頼度",W/2,175,76,white,"center","Display",1133,15,edge);
   for(const [x,id] of [[a,focus],[W-a,v.target]] as const){
     pawn(d,id,x,607,416,Math.sign(W/2-x)*.8,{mute:true});
     label(d,id,x-114,692,228,84);
@@ -43,7 +43,7 @@ export function pledge(d:Director){
   }
   const common=rows[0].spare.find(id=>rows[1].spare.includes(id));
   sceneBase(d);
-  d.text(c.title??"紫の約束",W/2,127,82,white,"center","Display",1181,15,edge);
+  d.text(c.title??"紫の約束",W/2,175,78,white,"center","Display",1181,14,edge);
   for(const [i,row] of rows.entries()){
     const y=358+i*259;
     const tint=palette[row.to].color;

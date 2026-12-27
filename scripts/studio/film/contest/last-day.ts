@@ -2,7 +2,7 @@ import { living } from "../../../../packages/shared/src/games/hellapagos/common.
 import { cardName } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, W } from "../paint.js";
-import { ja } from "../script.js";
+import { captionCues, fps, ja } from "../script.js";
 import { islandCard } from "./principles.js";
 import { actionPicture, aqua, edge, floor, label, navy, pale, paper, pawn, plate, red, sceneBase, sun, white } from "./skin.js";
 
@@ -27,10 +27,35 @@ export function costs(d:Director){
 
 export function basket(d:Director) {
   sceneBase(d);
-  islandCard(d,"basket",537,432,411,cardName("basket"));
+  const {c}=d;
+  const beat=Math.round(d.t*fps);
+  const cues=captionCues(c);
+  const second=beat>=(cues[1]?.begin ?? 45);
+  islandCard(d,"basket",537,432+9*Math.sin(d.t*2.7),411,cardName("basket"));
+  if(c.page===2 || c.page===3){
+    const guess=c.page===2;
+    d.text(guess?"紫の勘違い":"実際の効果",1260,282,85,guess?"#cea3ff":aqua,"center","Display",825,14,edge);
+    if(!guess)d.text("配給を終える",1260,463,93,white,"center","Display",878,16,edge);
+    if(second)d.text(guess?"手札が回る？":"手札の交換なし",1260,guess?508:626,guess?103:78,
+      guess?sun:white,"center","Display",939,15,edge);
+    return;
+  }
   d.text("配給で足りないとき",1260,299,76,white,"center","Display",884,12,edge);
-  if(d.t>1.5)d.text("水も食料も０",1260,454,93,sun,"center","Display",911,14,edge);
-  if(d.t>3)d.text("配給は終了",1260,609,78,white,"center","Display",841,13,edge);
+  if(second)d.text("水も食料も０",1260,454,93,sun,"center","Display",911,14,edge);
+  if(beat>=(cues[2]?.begin??90))d.text("配給は終了",1260,609,78,white,"center","Display",841,13,edge);
+}
+
+export function dirty(d: Director) {
+  sceneBase(d);
+  const wave=10*Math.sin(d.t*2.6);
+  const ready=Math.round(d.t*fps)>=(captionCues(d.c)[1]?.begin??47);
+  islandCard(d,"dirty",502,455,373,cardName("dirty"));
+  d.text("マヒしても",502,174,76,white,"center","Display",693,14,edge);
+  if(ready){
+    d.text("乗船できる",1365,174,85,sun,"center","Display",746,13,edge);
+    d.item("rafts",1365,552+wave,457);
+    pawn(d,d.c.focus!,1365,605+wave,252,-.52,{mood:"happy",mute:true});
+  }
 }
 
 export function origin(d:Director){
@@ -64,7 +89,7 @@ export function bridge(d:Director){
   }
   if(c.page===3){
     const left=b.food-n;
-    d.text("このまま夜を迎えると",960,141,79,white,"center","Display",1176,15,edge);
+    d.text("このまま夜を迎えると",960,175,79,white,"center","Display",1176,15,edge);
     for(let i=0;i<b.food;i++){
       const x=W/2+(i-(b.food-1)/2)*324;
       const shrink=i<n?1-.85*ease((d.t-.34-i*.39)/.5):1;
@@ -78,14 +103,14 @@ export function bridge(d:Director){
   }
   const fish=c.page===1;
   const shown=fish?"３匹釣ってミルを使う":"水を汲む";
-  d.text(shown,W/2,144,81,white,"center","Display",1220,14,edge);
+  d.text(shown,W/2,175,81,white,"center","Display",1220,14,edge);
   d.group(()=>{
     d.rect(260,279,498,327,navy,30);
     d.g.clip();
     actionPicture(d,fish?"fish":"water",260,279,498,327);
   });
   d.text("→",930,442,111,pale);
-  d.text(fish?"２人分":"１人分",1387,437,139,sun,"center","Display",668,15,edge);
+  d.text(fish?"２人脱出":"１人脱出",1387,437,139,sun,"center","Display",668,15,edge);
   d.text(fish?"３匹の確率は６分の１":"手札は使わない",1380,642,63,white,"center","Display",846,12,edge);
 }
 

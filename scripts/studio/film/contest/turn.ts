@@ -16,7 +16,7 @@ function balls(d: Director, values: number[], fish: boolean, since: number) {
     const t=since-i*ballDelay;
     if (t<0)continue;
     const x=1264+(i-(values.length-1)/2)*w;
-    const y=383-(t<fallTime?110*(1-(t/fallTime)**2):Math.abs(Math.sin((t-fallTime)*19))*22*Math.exp(-6*(t-fallTime)));
+    const y=388-(t<fallTime?69*(1-(t/fallTime)**2):Math.abs(Math.sin((t-fallTime)*19))*22*Math.exp(-6*(t-fallTime)));
     const black=value===3, r=w*.426;
     d.circle(x,403,r,"#030b1c64");
     d.circle(x,y,r,black?edge:white,black?"#ffa18d":"#bcd7e5",7);
@@ -69,7 +69,7 @@ function find(d:Director,pick:Turn,ready:boolean,since:number) {
 export function turn(d: Director) {
   const {c,replay,t}=d;
   const pick=decisionAt(replay,c.event);
-  const {before,after,id,result,action,extra,snake,card}=pick;
+  const {before,id,result,action,extra,snake,card}=pick;
   const since=t-choiceDelay(c);
   const ready=t>=resultFrame(replay,c)/fps;
   sceneBase(d);
@@ -80,14 +80,16 @@ export function turn(d: Director) {
     tilt:hit?-.17:0,mood:hit?"surprised":ready&&result.built?"happy":undefined});
   label(d,id,392,726,244,88);
   const fish=action==="fish",chop=action==="chop";
-  const title=actionNames[action]+(chop&&extra?"　追加"+extra+"本":"");
-  d.text(title,1264,132,79,white,"center","Display",951,13,edge);
+  const made=ready && chop && !snake && result.built>0;
+  const title=ready && card && c.title ? c.title : made ? "木　"+before.wood+"＋"+result.gain+"＝"+(before.wood+result.gain)+"本" :
+    actionNames[action]+(chop&&extra?"　追加"+extra+"本":"");
+  d.text(title,1264,166,74,white,"center","Display",951,12,edge);
   if(card)return find(d,pick,ready,since);
   if(result.balls.length)balls(d,result.balls,fish,since);
   else d.item(chop?"wood":"bottle",1264,375,248);
   if(!ready)return;
-  const gain=after.wood-before.wood+result.built*6;
-  const text=fish?result.gain+"匹":chop?snake?"毒ヘビ！　木 ＋"+gain:result.built?"いかだ ＋"+result.built:"木 ＋"+gain:"水 ＋"+result.gain;
+  // 黒玉を引いた時点では治療するか未決。基本分の木は中断を解決したあとに見せる。
+  const text=fish?result.gain+"匹":chop?snake?"毒ヘビ！　追加なし":made?"いかだ ＋"+result.built:"木 ＋"+result.gain:"水 ＋"+result.gain;
   d.text(text,1264,629-17*lift,113,snake?red:sun,"center","Display",969,18,edge);
 }
 

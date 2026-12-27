@@ -1,7 +1,7 @@
 import { seatX } from "./stage.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
-import { ja } from "../script.js";
+import { captionCues, fps, ja } from "../script.js";
 import { islandCard } from "./principles.js";
 import { actionPicture, aqua, edge, navy, pale, paper, pawn, plate, red, sceneBase, sun, supply, white } from "./skin.js";
 
@@ -15,15 +15,28 @@ export function risk(d:Director){
   const { page=0 }=d.c;
   const chop=page>0;
   sceneBase(d);
-  if(page===2){
+  if(page===2||page===3){
+    const tryTwo=page===3;
+    d.text(tryTwo?"あと２本ほしい":"木６本で１席",W/2,174,83,white,"center","Display",1097,13,edge);
     d.item("wood",544,382,284);
-    d.text("必ず１本",544,649,77,white,"center","Display",642,15,edge);
+    d.text("安全な１本",544,649,77,white,"center","Display",642,15,edge);
+    if(!tryTwo){
+      d.text("×６",831,419,98,white,"center","Display",258,13,edge);
+      d.text("→",1065,419,87,pale);
+      d.item("rafts",1419,393,313);
+      d.text("１席",1419,649,77,sun,"center","Display",511,13,edge);
+      return;
+    }
     d.text("＋",960,411,125,aqua);
     for(let i=0;i<2;i++){
       const k=pop((d.t-.39*i-.33)/.42);
-      die(d,1239+244*i,382+77*(1-k),false);
+      const x=1239+244*i,y=410+77*(1-k);
+      d.circle(x,y,108,navy,pale,8);
+      d.text("？",x,y,95,white,"center","Display");
     }
-    d.text("白なら１本ずつ追加",1360,649,74,sun,"center","Display",887,15,edge);
+    const step=captionCues(d.c).filter(v=>v.begin<=Math.round(d.t*fps)).length;
+    d.text(step<2?"２つ引く":step===2?"白２つで ＋２本":"黒が出たら追加なし",1360,649,74,
+      step>=3?red:sun,"center","Display",887,15,edge);
     return;
   }
   d.group(()=>{
@@ -65,19 +78,34 @@ export function armor(d:Director){
   }
 }
 
-// 動かない在庫は常設しない。同じ順序を保って、今問題になる項目だけを取り出す。
+// 右上と同じ順序で、今問題になる項目だけを拡大する。
 export function stock(d:Director){
   const {b,c}=d;
   sceneBase(d);
   if(c.page===3 && c.focus){
     const id=c.focus;
     pawn(d,id,561,722,534,.58,{mood:"worried",tilt:-.11});
+    const before=d.replay.positions[d.e.position-1]?.state.board;
+    const hit=before?.interrupt;
+    const cues=captionCues(c);
+    if(cues.length===3 && d.e.move?.type==="takeHit" && hit?.type==="snake" && d.replay.ids[hit.target]===id) {
+      const frame=Math.round(d.t*fps);
+      if(frame<cues[0].end){
+        d.text("解毒剤なし",1288,444,110,white,"center","Display",892,17,edge);
+        return;
+      }
+      if(frame<cues[1].end){
+        const amount=b.rafts>before.rafts?"いかだ ＋"+(b.rafts-before.rafts):"木　"+before.wood+" → "+b.wood+"本";
+        d.text(amount,1288,444,110,sun,"center","Display",930,17,edge);
+        return;
+      }
+    }
     d.text(ja(id)+"はマヒ",1288,337,113,red,"center","Display",892,17,edge);
     d.text("明日の手番なし",1288,570,79,white,"center","Display",933,15,edge);
     return;
   }
   const all=c.page===2?["water","food"]:c.page===1?["water","food","rafts"]:[c.resource??"food"];
-  d.text(c.title??"残り",W/2,155,84,white,"center","Display",1163,12,edge);
+  d.text(c.title??"残り",W/2,178,84,white,"center","Display",1163,12,edge);
   const list=supply.filter(s=>all.includes(s.key)), step=list.length===2?678:543;
   for(const [i,s] of list.entries()){
     const x=W/2+(i-(list.length-1)/2)*step;

@@ -1,6 +1,7 @@
-import { basket, bridge, costs, origin } from "./last-day.js";
+import { basket, bridge, costs, dirty, origin } from "./last-day.js";
+import { supplyStrip } from "./supplies.js";
 import { armor, mill, risk, seatsLeft, stock } from "./stakes.js";
-import { closeUp, instruction, principle } from "./principles.js";
+import { closeUp, instruction, principle, requestBullet } from "./principles.js";
 import type { Director } from "../director.js";
 import { ledger, polls, trustHistory } from "../charts.js";
 import { focusHand, inventory } from "./deck.js";
@@ -23,6 +24,7 @@ function explain(d:Director) {
     case "mill": return mill(d);
     case "costs": return costs(d);
     case "basket": return basket(d);
+    case "dirty": return dirty(d);
     case "origin": return origin(d);
     case "bridge": return bridge(d);
     default: if (!principle(d)) rules(d);
@@ -39,6 +41,7 @@ export function contestFrame(d: Director) {
     case "hook": case "table": case "duet":
       if (c.jointRaft) raftMemory(d);
       else if (c.prop) closeUp(d);
+      else if (c.scene === "hook" && c.topicCard === "bullet") requestBullet(d);
       else conversation(d);
       break;
     case "interview": interview(d); break;
@@ -70,6 +73,7 @@ export function contestFrame(d: Director) {
     case "history": if(c.change)confidence(d);else trustHistory(d,replay,c,d.focus,t); break;
     default: throw Error("色駒用の画面がありません " + c.scene);
   }
+  supplyStrip(d);
   lineBand(d);
   wipe(d);
 }
