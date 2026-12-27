@@ -5,7 +5,7 @@ import { colorTable, palette, type Actor, type Mood } from "../script.js";
 import { edge, navy, paper, player, sun, white } from "./skin.js";
 
 export interface ColorCover {
-  type:"showdown"|"rush"|"lineup";
+  type:"showdown"|"rush"|"lineup"|"storm";
   top:string;
   question:string;
   order:Actor[];
@@ -47,6 +47,21 @@ export function contestCover(c: ColorCover) {
         g.rotate(Math.PI/16);
       }
     });
+  }
+  if(c.type==="storm"){
+    d.image("weather",0,0,W,H,0,2,1,3);
+    d.shade(0,0,W,H,["#041327d0","#01192f49","#15304c52"],true);
+    rays(1400,596);
+    const shooter=player(c.order[4]);
+    piece(d,shooter,1444,915,984,{face:-.67,mood:c.eyes[4],prop:"pistol",tilt:-.054});
+    for(let i=0;i<4;i++){
+      const x=161+205*i;
+      person(i,x,780+27*(i%2),276,.81,(i%2?1:-1)*.074);
+    }
+    d.shade(0,702,W,378,["#04122600","#0311249f","#031525e8"]);
+    text(c.top,549,149,160,1011,white,-.037);
+    text(c.question,807,918,279,1507,sun,-.042);
+    return d.canvas;
   }
   const split=c.type==="showdown";
   if(split){
