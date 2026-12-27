@@ -47,6 +47,6 @@ export type WsServerMessage =
   | { type: "game:started"; state: unknown; sync?: GameSync }
   | { type: "game:stateUpdated"; state: unknown; sync?: GameSync }
   | { type: "game:ended"; result: GameResult; resultPlayers?: Player[] }
-  | { type: "room:left" }
+  | { type: "room:left"; reason?: string }
   | { type: "error"; message: string }
   | { type: "game:rematch-updated"; playerIds: string[] }

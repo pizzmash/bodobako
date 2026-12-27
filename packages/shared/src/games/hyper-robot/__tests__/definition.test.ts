@@ -9,7 +9,9 @@ function createState(playerIds: string[]): HyperRobotState {
 
 function makeMinimalState(overrides: Partial<HyperRobotState> = {}): HyperRobotState {
   const base = createState(["p1", "p2"]);
-  return { ...base, ...overrides };
+  // 固定の移動経路に、抽選された盤面の壁が干渉しないようにする。
+  const walls = () => Array.from({ length: 16 }, () => Array<boolean>(16).fill(false));
+  return { ...base, rightWalls: walls(), bottomWalls: walls(), ...overrides };
 }
 
 describe("createInitialState", () => {
@@ -675,7 +677,7 @@ describe("targetRobotLeftTarget メカニズム", () => {
     return state;
   }
 
-  it("解決開始時にターゲット色ロボットがターゲット位置にいると targetRobotLeftTarget=false に初期化", () => {
+  it("解答開始時にターゲット色ロボットがターゲット位置にいると targetRobotLeftTarget=false に初期化", () => {
     // red ロボットがターゲット位置 (5,5) にいる状態で solving へ移行
     const target: TargetMark = { id: 1, position: { row: 5, col: 5 }, color: "red" };
     const state = enterSolvingFromBidding(target, { red: { row: 5, col: 5 } });
@@ -893,7 +895,7 @@ describe("getLogEntries - bid 宣言・更新", () => {
     expect(logs.some((e) => e.playerId === "p1" && e.message === "3 手に更新")).toBe(true);
   });
 
-  it("bidding→solving で「解決開始（N 手）」ログが生成される", () => {
+  it("bidding→solving で「解答開始（N 手）」ログが生成される", () => {
     const prevState = makeMinimalState({
       phase: "bidding",
       bids: [{ playerId: "p1", count: 4, orderId: 0 }],
@@ -905,7 +907,7 @@ describe("getLogEntries - bid 宣言・更新", () => {
       currentBidIndex: 0,
     });
     const logs = hyperRobotDefinition.getLogEntries!(prevState, newState);
-    expect(logs.some((e) => e.message === "解決開始（4 手）")).toBe(true);
+    expect(logs.some((e) => e.message === "解答開始（4 手）")).toBe(true);
   });
 });
 
@@ -935,6 +937,7 @@ describe("getLogEntries - ロボット移動ログ", () => {
       currentBidIndex: 0,
       moveCount: 1,
       robots: makeRobotPositions(9), // red が右へ移動
+      steps: [{ color: "red", direction: "right", from: { row: 5, col: 3 }, to: { row: 5, col: 9 } }],
     });
     const logs = hyperRobotDefinition.getLogEntries!(prevState, newState);
     const moveLog = logs.find((e) => e.message.includes("へ移動"));
@@ -965,6 +968,10 @@ describe("getLogEntries - ロボット移動ログ", () => {
       moveCount: 0,
       robots: makeRobotPositions(3), // snapshot にリセット済み
       lastFailureRobots: makeRobotPositions(9), // 移動後の失敗位置
+      lastFailure: {
+        playerId: "p1", reason: "move-limit",
+        step: { color: "red", direction: "right", from: { row: 5, col: 3 }, to: { row: 5, col: 9 } },
+      },
     });
     const logs = hyperRobotDefinition.getLogEntries!(prevState, newState);
     const moveLog = logs.find((e) => e.message.includes("へ移動"));
@@ -1083,8 +1090,7 @@ describe("getLogEntries - skip-target リグレッション", () => {
     const prevState = makeSkipTargetBiddingState(10);
     const newState = hyperRobotDefinition.applyMove(prevState, { type: "skip-target" }, "p1");
     const logs = hyperRobotDefinition.getLogEntries!(prevState, newState);
-    // ターゲットが変わって bids=0 の bidding→bidding 遷移 → スキップログ
-    expect(logs.some((e) => e.message === "時間切れ。次のターゲットへ")).toBe(true);
+    expect(logs).toContainEqual(expect.objectContaining({ playerId: "p1", message: "目標をスキップ" }));
   });
 
   it("revealing→next-target ではスキップログが生成されない（バグリグレッション）", () => {
@@ -1129,15 +1135,14 @@ describe("getRanking - 3人以上", () => {
     expect(ranking).toEqual(["p3", "p1", "p2"]);
   });
 
-  it("3人中 2・3位が同 chips → null（引き分け扱い）", () => {
+  it("3人中 2・3位が同 chips でも単独首位の勝利", () => {
     const state = makeMinimalState({
       phase: "finished",
       chips: { p1: 8, p2: 3, p3: 3 },
       playerIds: ["p1", "p2", "p3"],
     });
     const ranking = hyperRobotDefinition.getRanking(state);
-    // p2 と p3 が同値 → 引き分けのグループがある → null
-    expect(ranking).toBeNull();
+    expect(ranking).toEqual(["p1", "p2", "p3"]);
   });
 });
 

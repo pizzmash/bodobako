@@ -109,14 +109,16 @@ app.post("/rooms", async (c) => {
 app.get("/rooms/:code/ws", async (c) => {
   const code = c.req.param("code").toUpperCase();
   const sessionToken = c.req.query("sessionToken") ?? "";
+  const resume = c.req.query("resume") === "1";
 
   const stub = c.env.ROOM_SESSION.get(c.env.ROOM_SESSION.idFromName(code));
-  const check = await stub.fetch(new Request("http://do/exists"));
-  if (!check.ok) {
-    return c.json({ error: "ルームが見つかりません" }, 404);
+  if (!resume) {
+    const check = await stub.fetch(new Request("http://do/exists"));
+    if (!check.ok) return c.json({ error: "ルームが見つかりません" }, 404);
   }
 
-  return stub.fetch(new Request(`http://do/ws?sessionToken=${encodeURIComponent(sessionToken)}`, {
+  // 再接続時には、ルーム自体が消えていても WebSocket で復帰不可を伝える。
+  return stub.fetch(new Request(`http://do/ws?sessionToken=${encodeURIComponent(sessionToken)}${resume ? "&resume=1" : ""}`, {
     headers: c.req.raw.headers,
   }));
 });

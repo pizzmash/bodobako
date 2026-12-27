@@ -31,6 +31,10 @@ export interface GameDefinition<TState = unknown, TMove = unknown, TView = TStat
   maxPlayers: number | null;
 
   createInitialState(playerIds: string[], hostId?: string, runtime?: GameRuntime): TState;
+  /** 旧版の保存データを読み込むときに変換する。変更不要なら同じ参照を返す。 */
+  restoreState?(state: TState, runtime?: GameRuntime): TState;
+  /** 期限が来たときにサーバーが適用する手。at は Unix 時間（ミリ秒）。 */
+  getTimer?(state: TState): { at: number; move: TMove } | null;
   /** rawデータをTMove型にパース。構造が不正な場合はnullを返す。 */
   parseMove(raw: unknown): TMove | null;
   validateMove(state: TState, move: TMove, playerId: string): boolean;
