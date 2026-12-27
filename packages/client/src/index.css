@@ -1,5 +1,10 @@
 /* @layer components とメディアクエリの適用順を維持する。 */
 @import './styles/global.css';
+@import './styles/shell.css';
+@import './styles/header.css';
+@import './styles/lobby.css';
+@import './styles/account.css';
+@import './styles/match.css';
 @import './games/blokus/board.css';
 @import './games/blokus-trigon/board.css';
 @import './games/nana/styles.css';

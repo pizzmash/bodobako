@@ -21,7 +21,7 @@ export function MobileTabBar({ position, activeTab, onTabChange }: MobileTabBarP
   return (
     <div
       className={clsx(
-        "fixed bottom-0 right-0 flex bg-white border-slate-200",
+        "bb bb-game-tabs fixed bottom-0 right-0 flex bg-white border-[var(--line)]",
         side ? "flex-col border-l" : "left-0 border-t",
       )}
       style={{
@@ -37,16 +37,10 @@ export function MobileTabBar({ position, activeTab, onTabChange }: MobileTabBarP
           <button
             key={tab}
             aria-pressed={active}
-            className={clsx(
-              "flex-1 border-none cursor-pointer flex flex-col items-center justify-center gap-0.5 text-[11px]",
-              side ? "border-l-2" : "border-t-2",
-              active
-                ? "bg-indigo-500/[0.08] text-indigo-500 font-bold border-indigo-500"
-                : "bg-transparent text-slate-500 font-medium border-transparent",
-            )}
+            className="flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold"
             onClick={() => onTabChange(tab)}
           >
-            {tab === "game" ? <Gamepad2 size={20} /> : <Users size={20} />}
+            {tab === "game" ? <Gamepad2 size={20} aria-hidden /> : <Users size={20} aria-hidden />}
             {TAB_LABELS[tab]}
           </button>
         );

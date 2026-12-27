@@ -7,6 +7,25 @@ const sizes = [
   [1440, 900], [768, 1024], [844, 390], [640, 844], [639, 844], [390, 844], [320, 568],
 ] as const;
 
+test("初回の名前入力と再訪時のルーム参加を、ロビーの写真と一緒に表示する", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "プレイヤー名入力" }).fill("あおい");
+  await stabilizeFonts(page);
+  const checkLobby = async (file: string) => {
+    await page.locator("main img").evaluateAll(images => Promise.all(
+      images.filter(img => img.getBoundingClientRect().top < innerHeight)
+        .map(img => (img as HTMLImageElement).decode()),
+    ));
+    await expect(page).toHaveScreenshot(file, { animations: "disabled", maxDiffPixelRatio: 0.002 });
+  };
+  await checkLobby("lobby-entry-1440.png");
+  await page.getByRole("button", { name: "ゲームを始める" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("textbox", { name: "ルームコード入力" })).toBeVisible();
+  await checkLobby("lobby-join-390.png");
+});
+
 async function inspect(page: Page, scene: string) {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
@@ -72,6 +91,9 @@ test.describe("スマホの盤面と手札", () => {
     await page.goto("/__dev/games/aiuebattle/battle?board=1");
     await page.getByRole("button", { name: "プレイヤー", exact: true }).tap();
     await expect(page.getByRole("button", { name: /の情報を表示$/ })).toHaveCount(5);
+    const current = page.locator('.bb-seat[aria-current="true"]');
+    await expect(current.getByText("手番", { exact: true })).toBeVisible();
+    await expect(current.getByRole("button", { name: "あおい の情報を表示" })).toBeVisible();
     await stabilizeFonts(page);
     await expect(page).toHaveScreenshot("player-cards-390.png", {
       animations: "disabled", maxDiffPixelRatio: 0.002,

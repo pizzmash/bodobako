@@ -1,161 +1,195 @@
 import { getAllGames, getGameDefinition, resolveStoredGameId } from "@bodobako/shared";
-import { Star } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, ChevronLeft, ChevronRight, Search, Star, Users, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useRoom } from "../context/RoomContext";
 import { ROOM_CODE_LENGTH } from "../lib/constants";
-import { GameIcon } from "./Lobby/GameIcon";
+import { Z } from "../styles/tokens";
+import { GameArt } from "./Lobby/GameArt";
 import { useLobbyInvites } from "./Lobby/hooks/useLobbyInvites";
-import { NameEntryModal } from "./NameEntryModal";
+import { NameEntry, NameEntryModal } from "./NameEntryModal";
+import { Action } from "./ui/Action";
+import { Modal } from "./ui/Modal";
 
 const games = getAllGames();
 const GAMES_PER_PAGE = 6;
+type Game = typeof games[number];
 
-export function Lobby() {
-  const { playerName, createRoom, joinRoom, errorMsg, clearError } = useRoom();
-  const { idToken, firebaseUser, favoriteGames, toggleFavorite } = useAuth();
+function LobbyInvite() {
+  const { idToken } = useAuth();
+  const { playerName, joinRoom } = useRoom();
+  const { inviteQueue, isLoadingInvites, dismissCurrentInvite } = useLobbyInvites(idToken);
+  const [pending, setPending] = useState(false);
+  const current = inviteQueue[0];
+  if (!current || !playerName) return null;
+  const game = getGameDefinition(resolveStoredGameId(current.gameId));
+
+  async function dismiss(join: boolean) {
+    if (pending) return;
+    setPending(true);
+    await dismissCurrentInvite(current);
+    setPending(false);
+    if (join) joinRoom(current.roomCode, playerName);
+  }
+
+  return (
+    <Modal title="招待通知" onClose={() => void dismiss(false)}>
+      <h2 className="bb-title mb-4">ルーム招待</h2>
+      {game && <GameArt gameId={game.id} />}
+      <p className="my-4 text-balance">
+        {current.inviterName}さんから<span className="inline-block">{game?.name ?? "ゲーム"}への</span>
+        <span className="inline-block">招待が届きました。</span>
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="bb-note">ルームコード</span>
+        <strong className="bb-code text-xl">{current.roomCode}</strong>
+      </div>
+      {inviteQueue.length > 1 && <p className="bb-note mt-2">ほかに{inviteQueue.length - 1}件の招待があります。</p>}
+      <div className="mt-5 flex flex-wrap justify-end gap-3">
+        <Action kind="soft" onClick={() => void dismiss(false)} disabled={pending || isLoadingInvites}>閉じる</Action>
+        <Action onClick={() => void dismiss(true)} disabled={pending}>参加する</Action>
+      </div>
+    </Modal>
+  );
+}
+
+function JoinRoom() {
+  const { playerName, joinRoom, room, errorMsg, clearError } = useRoom();
   const [roomCode, setRoomCode] = useState("");
+  const [joining, setJoining] = useState(false);
+
+  useEffect(() => {
+    if (room || errorMsg) setJoining(false);
+  }, [room, errorMsg]);
+
+  return (
+    <form
+      className="bb-entry"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (joining || !roomCode.trim()) return;
+        setJoining(true);
+        clearError();
+        joinRoom(roomCode.trim().toUpperCase(), playerName);
+      }}
+    >
+      <input
+        className="bb-input bb-code"
+        placeholder="ルームコード"
+        value={roomCode}
+        readOnly={joining}
+        onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+        maxLength={ROOM_CODE_LENGTH}
+        aria-label="ルームコード入力"
+        type="text"
+        autoCapitalize="characters"
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="go"
+      />
+      <Action type="submit" disabled={joining || !roomCode.trim()} aria-label="ルームに参加" aria-busy={joining}>
+        {joining ? "参加中…" : "参加する"}<ArrowRight size={16} aria-hidden />
+      </Action>
+    </form>
+  );
+}
+
+function Introduction({ directCode }: { directCode?: string }) {
+  const { playerName } = useRoom();
+  const joining = Boolean(playerName || directCode);
+
+  return (
+    <section className="bb-hero bb-width bb-grid" data-joining={joining || undefined} aria-labelledby="lobby-title">
+      <h1 id="lobby-title">{joining ? "ルームに参加" : "ボド箱"}</h1>
+      <div className="bb-hero-art" aria-hidden>
+        <img
+          key={joining ? "table" : "pieces"}
+          width={joining ? 1120 : 1536}
+          height={joining ? 560 : 1024}
+          src={joining ? "/lobby/table.webp" : "/lobby/pieces.webp"}
+          srcSet={joining ? undefined : "/lobby/pieces-small.webp 768w, /lobby/pieces.webp 1536w"}
+          sizes="(min-width: 735px) min(44vw, 520px), min(87.5vw, 410px)"
+          fetchPriority="high"
+          alt=""
+          onError={(e) => { e.currentTarget.hidden = true; }}
+        />
+      </div>
+      <div className="bb-hero-controls">
+        {playerName ? (
+          <>
+            <p>友だちから届いた{ROOM_CODE_LENGTH}文字のコードを入力。</p>
+            <JoinRoom />
+          </>
+        ) : (
+          <>
+            {directCode ? (
+              <p>ルーム <strong className="bb-code">{directCode}</strong> で使う名前を決めてください。</p>
+            ) : (
+              <p>プレイヤー名を入力してください</p>
+            )}
+            <NameEntry label={directCode ? "参加する" : undefined} />
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function playerRange(g: Game) {
+  if (g.maxPlayers == null) return `${g.minPlayers}人〜`;
+  if (g.minPlayers === g.maxPlayers) return `${g.minPlayers}人`;
+  return `${g.minPlayers}〜${g.maxPlayers}人`;
+}
+
+function GameList() {
+  const { playerName, createRoom, clearError } = useRoom();
+  const { firebaseUser, favoriteGames, toggleFavorite } = useAuth();
+  const [selection, setSelection] = useState<Game | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-
-  const { inviteQueue, isLoadingInvites, markInviteRead, dismissCurrentInvite } =
-    useLobbyInvites(idToken);
-  const currentInvite = inviteQueue[0] ?? null;
+  const list = useRef<HTMLElement>(null);
 
   const query = searchQuery.trim().normalize("NFKC").toLowerCase();
   const filteredGames = useMemo(
-    () =>
-      games
-        .filter((g) =>
-          !query || [g.name, g.id, g.description].some((s) => s.normalize("NFKC").toLowerCase().includes(query)),
-        )
-        .sort((a, b) => {
-          const aFav = favoriteGames.includes(a.id) ? 0 : 1;
-          const bFav = favoriteGames.includes(b.id) ? 0 : 1;
-          return aFav - bFav;
-        }),
+    () => games
+      .filter((g) => !query || [g.name, g.id, g.description].some((s) =>
+        s.normalize("NFKC").toLowerCase().includes(query),
+      ))
+      .sort((a, b) => Number(favoriteGames.includes(b.id)) - Number(favoriteGames.includes(a.id))),
     [query, favoriteGames],
   );
+  const totalPages = Math.ceil(filteredGames.length / GAMES_PER_PAGE);
+  const pagedGames = filteredGames.slice((currentPage - 1) * GAMES_PER_PAGE, currentPage * GAMES_PER_PAGE);
 
-  const totalPages = Math.max(1, Math.ceil(filteredGames.length / GAMES_PER_PAGE));
-  const pagedGames = useMemo(
-    () => filteredGames.slice((currentPage - 1) * GAMES_PER_PAGE, currentPage * GAMES_PER_PAGE),
-    [filteredGames, currentPage],
-  );
+  useEffect(() => { setCurrentPage(1); }, [favoriteGames]);
+  useEffect(() => { if (playerName) setSelection(null); }, [playerName]);
 
-  // お気に入り変更時にページ1へリセット
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [favoriteGames]);
-
-  const handleCreate = (gameId: string) => {
-    createRoom(playerName, gameId);
+  const changePage = (page: number) => {
+    if (page === currentPage) return;
+    setCurrentPage(page);
+    list.current?.focus({ preventScroll: true });
+    list.current?.scrollIntoView({ block: "start" });
   };
 
-  const handleJoinFromInvite = async () => {
-    if (!currentInvite || !playerName.trim()) return;
-    try {
-      await markInviteRead(currentInvite.inviteId);
-    } catch {
-      // ignore
+  function handleCreate(game: Game) {
+    if (!playerName) {
+      setSelection(game);
+      return;
     }
-    void dismissCurrentInvite(currentInvite);
-    joinRoom(currentInvite.roomCode, playerName);
-  };
-
-  const handleJoin = () => {
-    if (!roomCode.trim()) return;
-    joinRoom(roomCode.trim().toUpperCase(), playerName);
-  };
+    clearError();
+    createRoom(playerName, game.id);
+  }
 
   return (
-    <>
-      {!playerName && <NameEntryModal />}
-
-      {/* Invite notice */}
-      {currentInvite && (
-        <div
-          className="fixed inset-0 pointer-events-none z-invite flex items-start justify-center pt-[76px]"
-          role="dialog"
-          aria-modal="true"
-          aria-label="招待通知"
-        >
-          <div className="pointer-events-auto w-[min(480px,calc(100vw-32px))] bg-white/96 backdrop-blur-xl rounded-[18px] border-2 border-indigo-200/50 shadow-[0_14px_36px_rgba(99,102,241,0.22)] p-4 flex flex-col gap-2">
-            <span className="self-start text-[0.75rem] text-indigo-700 bg-indigo-100/80 px-2 py-1 rounded-full font-bold">
-              招待が届いています
-            </span>
-            <div className="text-[1.1rem] font-bold text-indigo-900 font-poppins">ルーム招待</div>
-            <p className="m-0 text-indigo-700 text-[0.93rem] leading-[1.55]">
-              {currentInvite.inviterName}さんから
-              {getGameDefinition(resolveStoredGameId(currentInvite.gameId))?.name ?? "ゲーム"}
-              への招待が届きました。
-            </p>
-            <div className="text-[0.88rem] font-bold text-indigo-600">
-              ルームコード: {currentInvite.roomCode}
-            </div>
-            {inviteQueue.length > 1 && (
-              <div className="text-[0.8rem] text-indigo-500 font-semibold">
-                残り {inviteQueue.length - 1} 件の招待があります
-              </div>
-            )}
-            <div className="flex justify-end gap-2.5 mt-0.5">
-              <button
-                className="min-h-[44px] cursor-pointer rounded-xl border border-indigo-200/60 bg-white px-3.5 py-2.5 font-poppins font-semibold text-indigo-600 transition duration-200 hover:-translate-y-px hover:bg-indigo-50/90 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                onClick={() => void dismissCurrentInvite(currentInvite)}
-                disabled={isLoadingInvites}
-              >
-                閉じる
-              </button>
-              <button
-                className="min-h-[44px] cursor-pointer rounded-xl border-0 bg-indigo-gradient px-4 py-2.5 font-poppins font-bold text-white shadow-[0_4px_12px_rgba(99,102,241,0.3)] transition duration-200 hover:-translate-y-px hover:bg-indigo-gradient-deep hover:shadow-[0_8px_24px_rgba(99,102,241,0.4)] focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                onClick={() => void handleJoinFromInvite()}
-                disabled={!playerName.trim()}
-              >
-                参加する
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="relative flex min-h-screen flex-col items-center [overflow:clip] bg-lobby-shell pt-6 text-indigo-900">
-        {/* Background decorations */}
-        <div className="pointer-events-none absolute -right-[5%] -top-[10%] z-0 h-[520px] w-[520px] rounded-full bg-lobby-orb-indigo" />
-        <div className="pointer-events-none absolute -bottom-[15%] -left-[8%] z-0 h-[620px] w-[620px] rounded-full bg-lobby-orb-violet" />
-        <div className="pointer-events-none absolute left-[30%] top-[40%] z-0 h-[400px] w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(216,180,254,0.18)_0%,transparent_70%)]" />
-
-        {/* Error banner */}
-        {errorMsg && (
-          <div
-            className="relative z-10 mb-4 w-[calc(100%-48px)] max-w-[752px] cursor-pointer rounded-2xl border-2 border-red-300/30 bg-error-banner px-6 py-3 text-center text-[0.95rem] font-semibold text-red-800 shadow-[0_4px_12px_rgba(239,68,68,0.15)] backdrop-blur-xl"
-            onClick={clearError}
-          >
-            {errorMsg}（クリックで閉じる）
-          </div>
-        )}
-
-        {/* Search bar */}
-        <div className="w-full max-w-[800px] px-6 mb-4 relative z-10">
-          <div className="relative w-full">
-            <svg
-              className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none z-10"
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M9 17A8 8 0 1 0 9 1a8 8 0 0 0 0 16zM19 19l-4.35-4.35"
-                stroke="#6366F1"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+    <section id="games" ref={list} tabIndex={-1} className="bb-catalog" aria-labelledby="catalog-title">
+      <div className="bb-width">
+        <div className="bb-catalog-top">
+          <h2 id="catalog-title">ゲーム一覧</h2>
+          <label className="bb-search">
+            <Search size={18} aria-hidden />
             <input
-              className="w-full rounded-2xl border-2 border-indigo-200/20 bg-white/70 py-3.5 pl-12 pr-4 text-base text-indigo-900 shadow-[0_4px_12px_rgba(99,102,241,0.08)] outline-none backdrop-blur-xl transition duration-200 focus:border-indigo-500 focus:outline focus:outline-3 focus:outline-offset-2 focus:outline-indigo-500 focus:shadow-[0_0_0_4px_rgba(99,102,241,0.1),0_4px_12px_rgba(99,102,241,0.15)]"
-              placeholder="ゲームを検索..."
+              className="bb-input"
+              placeholder="ゲームを検索"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -164,152 +198,89 @@ export function Lobby() {
               aria-label="ゲーム検索"
               type="search"
             />
-          </div>
+          </label>
         </div>
 
-        {/* Game cards grid */}
-        <div className="relative z-10 flex w-full max-w-[800px] flex-wrap justify-center gap-4 px-6">
-          {pagedGames.map((g, i) => (
-            <div
-              key={g.id}
-              className="relative flex w-[360px] max-w-full cursor-pointer flex-col gap-3.5 overflow-hidden rounded-[20px] border-2 border-indigo-200/20 bg-white/80 p-6 shadow-[0_8px_24px_rgba(99,102,241,0.12),0_0_0_1px_rgba(255,255,255,0.5)_inset] backdrop-blur-xl animate-fade-in-up transition duration-200 hover:-translate-y-1 hover:scale-[1.02] hover:border-indigo-500/40 hover:bg-white/95 hover:shadow-[0_20px_40px_rgba(99,102,241,0.25),0_0_0_1px_rgba(129,140,248,0.3)] focus-within:outline focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-indigo-500"
-              style={{ animationDelay: `${i * 0.06}s` }}
-            >
-              {/* お気に入りボタン（ログイン中のみ表示） */}
-              {firebaseUser && (
-                <button
-                  className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-lg transition duration-150 hover:bg-yellow-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow-400"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void toggleFavorite(g.id);
-                  }}
-                  aria-label={`${g.name}をお気に入り${favoriteGames.includes(g.id) ? "から削除" : "に追加"}`}
-                  aria-pressed={favoriteGames.includes(g.id)}
-                >
-                  <Star
-                    size={18}
-                    fill={favoriteGames.includes(g.id) ? "#facc15" : "none"}
-                    stroke={favoriteGames.includes(g.id) ? "#eab308" : "#c7d2fe"}
-                    strokeWidth={2}
-                    className="transition duration-150"
-                  />
-                </button>
-              )}
-              <div className="flex items-center gap-3.5">
-                <GameIcon gameId={g.id} />
-                <div className="flex flex-col gap-0.5">
-                  <div className="text-xl font-semibold font-poppins text-indigo-600 tracking-tight">
-                    {g.name}
-                  </div>
-                  <div className="text-[0.85rem] text-indigo-400 font-semibold bg-indigo-50 px-2.5 py-0.5 rounded-full self-start">
-                    {g.maxPlayers == null
-                      ? `${g.minPlayers}人〜`
-                      : g.minPlayers === g.maxPlayers
-                      ? `${g.minPlayers}人`
-                      : `${g.minPlayers}-${g.maxPlayers}人`}
-                  </div>
+        <div className="bb-game-grid bb-grid">
+          {pagedGames.map((game) => {
+            const favorite = favoriteGames.includes(game.id);
+            return (
+              <article key={game.id} className="bb-game">
+                <GameArt gameId={game.id} />
+                <div className="bb-game-heading">
+                  <h3>{game.name}</h3>
+                  <span className="bb-note inline-flex items-center gap-1.5">
+                    <Users size={16} aria-hidden />{playerRange(game)}
+                  </span>
                 </div>
-              </div>
-              <p className="text-[0.9rem] text-purple-900/80 m-0 leading-relaxed">
-                {g.description}
-              </p>
-              <button
-                className="relative mt-auto min-h-[48px] cursor-pointer overflow-hidden rounded-xl border-0 bg-indigo-gradient py-3.5 font-poppins text-base font-semibold text-white shadow-[0_4px_12px_rgba(99,102,241,0.3),0_0_0_1px_rgba(255,255,255,0.2)_inset] transition duration-200 hover:-translate-y-0.5 hover:bg-indigo-gradient-deep hover:shadow-[0_8px_24px_rgba(99,102,241,0.4),0_0_0_1px_rgba(129,140,248,0.5)] focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 active:translate-y-0"
-                onClick={() => handleCreate(g.id)}
-                aria-label={`${g.name}のルームを作成`}
-              >
-                ルームを作成
-              </button>
-            </div>
-          ))}
-          {filteredGames.length === 0 && (
-            <div className="py-12 px-6 text-indigo-400 text-base text-center font-medium w-full">
-              該当するゲームが見つかりませんでした
-            </div>
-          )}
-          {pagedGames.length % 2 !== 0 && (
-            <div className="w-[360px] max-w-full" aria-hidden="true" />
-          )}
+                <p className="bb-game-description">{game.description}</p>
+                <Action
+                  kind="text"
+                  className="bb-create"
+                  onClick={() => handleCreate(game)}
+                  aria-label={`${game.name}のルームを作成`}
+                >
+                  ルームを作成<ChevronRight size={16} strokeWidth={2.5} aria-hidden />
+                </Action>
+                {firebaseUser && (
+                  <Action
+                    kind="icon"
+                    className="bb-favorite"
+                    onClick={() => void toggleFavorite(game.id)}
+                    aria-label={`${game.name}をお気に入り${favorite ? "から削除" : "に追加"}`}
+                    aria-pressed={favorite}
+                  >
+                    <Star size={18} fill={favorite ? "currentColor" : "none"} />
+                  </Action>
+                )}
+              </article>
+            );
+          })}
         </div>
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center gap-1.5 mt-2 relative z-10">
-            <button
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-indigo-200/50 bg-white/70 font-poppins text-base font-semibold text-indigo-600 shadow-[0_2px_6px_rgba(99,102,241,0.08)] transition duration-150 hover:-translate-y-px hover:bg-indigo-500/10 hover:text-indigo-600 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-default disabled:opacity-35 backdrop-blur-md"
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              aria-label="前のページ"
-            >
-              ‹
-            </button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) =>
-              page === currentPage ? (
-                <button
-                  key={page}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border-0 bg-indigo-gradient font-poppins text-base font-semibold text-white shadow-[0_4px_12px_rgba(99,102,241,0.35)] transition duration-150 hover:-translate-y-px hover:bg-indigo-gradient-deep focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                  onClick={() => setCurrentPage(page)}
-                  aria-label={`${page}ページ目`}
-                  aria-current="page"
-                >
-                  {page}
-                </button>
-              ) : (
-                <button
-                  key={page}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-indigo-200/50 bg-white/70 font-poppins text-base font-semibold text-indigo-600 shadow-[0_2px_6px_rgba(99,102,241,0.08)] transition duration-150 hover:-translate-y-px hover:bg-indigo-500/10 hover:text-indigo-600 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 backdrop-blur-md"
-                  onClick={() => setCurrentPage(page)}
-                  aria-label={`${page}ページ目`}
-                >
-                  {page}
-                </button>
-              ),
-            )}
-            <button
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-indigo-200/50 bg-white/70 font-poppins text-base font-semibold text-indigo-600 shadow-[0_2px_6px_rgba(99,102,241,0.08)] transition duration-150 hover:-translate-y-px hover:bg-indigo-500/10 hover:text-indigo-600 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-default disabled:opacity-35 backdrop-blur-md"
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
-              aria-label="次のページ"
-            >
-              ›
-            </button>
-          </div>
+        {filteredGames.length === 0 && (
+          <p role="status" className="bb-muted py-16 text-center">該当するゲームが見つかりませんでした</p>
         )}
-
-        {/* Separator */}
-        <div className="relative z-10 flex w-full max-w-[800px] items-center gap-4 px-6 py-6">
-          <div className="h-0.5 flex-1 rounded-sm bg-lobby-divider" />
-          <span className="text-[0.9rem] text-indigo-400 shrink-0 font-semibold px-2">
-            ルームコードで参加
-          </span>
-          <div className="h-0.5 flex-1 rounded-sm bg-lobby-divider" />
-        </div>
-
-        {/* Join room section */}
-        <div className="relative z-10 flex w-full max-w-[480px] flex-col gap-2.5 px-6 sm:flex-row">
-          <input
-            className="min-h-[48px] min-w-0 flex-1 rounded-2xl border-2 border-indigo-200/50 bg-white/70 px-4 py-3.5 text-center font-poppins text-[1.1rem] font-semibold uppercase tracking-[0.2em] text-indigo-600 shadow-[0_4px_12px_rgba(99,102,241,0.08)] outline-none backdrop-blur-xl transition duration-200 focus:border-indigo-500 focus:outline focus:outline-3 focus:outline-offset-2 focus:outline-indigo-500 focus:shadow-[0_0_0_4px_rgba(99,102,241,0.1),0_4px_12px_rgba(99,102,241,0.15)]"
-            placeholder="例: A3K9"
-            value={roomCode}
-            onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-            onKeyDown={(e) => e.key === "Enter" && handleJoin()}
-            maxLength={ROOM_CODE_LENGTH}
-            aria-label="ルームコード入力"
-            type="text"
-            inputMode="text"
-          />
-          <button
-            className="min-h-[48px] shrink-0 cursor-pointer whitespace-nowrap rounded-2xl border-0 bg-green-gradient px-8 py-3.5 font-poppins text-base font-semibold text-white shadow-[0_4px_12px_rgba(34,197,94,0.35),0_0_0_1px_rgba(255,255,255,0.2)_inset] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(34,197,94,0.35)] focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-green-500 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
-            onClick={handleJoin}
-            disabled={!roomCode.trim()}
-            aria-label="ルームに参加"
-          >
-            参加する
-          </button>
-        </div>
-
-        <div className="h-12" />
+        {totalPages > 1 && (
+          <nav className="bb-pager" aria-label="ゲーム一覧のページ">
+            <Action kind="icon" onClick={() => changePage(currentPage - 1)} disabled={currentPage === 1} aria-label="前のページ">
+              <ChevronLeft size={20} />
+            </Action>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <Action
+                key={page}
+                kind="icon"
+                onClick={() => changePage(page)}
+                aria-label={`${page}ページ目`}
+                aria-current={page === currentPage ? "page" : undefined}
+              >
+                {page}
+              </Action>
+            ))}
+            <Action kind="icon" onClick={() => changePage(currentPage + 1)} disabled={currentPage === totalPages} aria-label="次のページ">
+              <ChevronRight size={20} />
+            </Action>
+          </nav>
+        )}
       </div>
-    </>
+      {selection && !playerName && <NameEntryModal game={selection} onClose={() => setSelection(null)} />}
+    </section>
+  );
+}
+
+export function Lobby({ directCode }: { directCode?: string }) {
+  const { playerName, errorMsg, clearError } = useRoom();
+
+  return (
+    <main id="lobby" tabIndex={-1} className="bb bb-lobby">
+      {!directCode && <LobbyInvite />}
+      {!directCode && errorMsg && (
+        <div role="alert" className="bb-notice" style={{ zIndex: Z.headerPopover }}>
+          <span>{errorMsg}</span>
+          <Action kind="icon" onClick={clearError} aria-label="エラーを閉じる"><X size={18} /></Action>
+        </div>
+      )}
+      <Introduction directCode={directCode} />
+      {(!directCode || playerName) && <GameList />}
+    </main>
   );
 }

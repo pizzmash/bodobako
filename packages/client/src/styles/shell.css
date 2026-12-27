@@ -1,0 +1,216 @@
+/* 盤面に色・フォント・操作のスタイルを継承させない。 */
+@layer components {
+  .bb {
+    --ink: #1d1d1f;
+    --muted: #55555c;
+    --line: #d2d2d7;
+    --surface: #f5f5f7;
+    --soft: #e8e8ed;
+    --accent: #06c;
+    --focus: #005fcc;
+    --error: #a22820;
+    --gutter: max(20px, 6.25vw);
+    --gap: 16px;
+    --cols: 4;
+    --bar: 48px;
+    --tap: 140ms cubic-bezier(.22, .68, .21, 1);
+    color-scheme: light;
+    font-family: system-ui, "Hiragino Sans", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--ink);
+    line-break: strict;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+
+  .bb-width {
+    width: min(1216px, 100% - var(--gutter) * 2);
+    margin-inline: auto;
+  }
+  .bb-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: var(--gap);
+  }
+  .bb-grid > * { min-width: 0; grid-column: 1 / -1; }
+  @media (min-width: 735px) {
+    .bb { --cols: 8; --gap: 20px; }
+  }
+  @media (min-width: 834px) {
+    .bb { --bar: 52px; }
+  }
+  @media (min-width: 1069px) {
+    .bb { --cols: 12; --gap: 24px; }
+  }
+
+  .bb-muted { color: var(--muted); }
+  .bb-label { @apply block mb-2 text-sm font-bold; }
+  .bb-note { @apply text-sm leading-relaxed; color: var(--muted); }
+  .bb-error { @apply text-sm leading-relaxed; color: var(--error); }
+  .bb-saved { @apply text-sm leading-relaxed; color: #14683d; }
+  .bb-divider { border-block-start: 1px solid var(--line); }
+  .bb-title { @apply font-bold text-2xl tracking-tight text-balance; }
+  .bb :where(button, a, input, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+  .bb :where(button, a, input, [id]) {
+    scroll-margin-block-start: calc(var(--app-header-height, var(--bar)) + 16px);
+  }
+  .bb :where(button:disabled) { cursor: default; }
+  .bb-action {
+    --fill: var(--accent);
+    --over: #0057b0;
+    --down: #00488f;
+    --label: white;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    border-radius: 999px;
+    text-align: center;
+    vertical-align: middle;
+    touch-action: manipulation;
+    letter-spacing: normal;
+  }
+  .bb-face {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 36px;
+    padding: 8px 16px;
+    background-color: var(--fill);
+    border-radius: inherit;
+    color: var(--label);
+    font-size: .875rem;
+    font-weight: 500;
+    line-height: 1.42857;
+    transition: background-color var(--tap), color var(--tap);
+  }
+  .bb-face svg { flex-shrink: 0; }
+  @media (min-width: 735px) {
+    .bb-action:not([data-small]) .bb-face {
+      min-height: 44px;
+      padding: 12px 22px;
+      font-size: 1.0625rem;
+      line-height: 1.17647;
+    }
+  }
+  .bb-action:is([data-kind="soft"], [data-kind="icon"]) {
+    --label: var(--ink);
+    --fill: var(--soft);
+    --over: #dedee4;
+    --down: #cfcfd6;
+  }
+  .bb-action[data-kind="icon"] { flex: none; }
+  .bb-action[data-kind="icon"] .bb-face {
+    width: 36px;
+    min-height: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  .bb-action[data-kind="google"] {
+    --label: var(--ink);
+    --fill: white;
+    --over: var(--surface);
+    --down: var(--soft);
+  }
+  .bb-action[data-kind="google"] .bb-face {
+    gap: 10px;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .bb-action:is([data-kind="text"], [data-kind="danger"]) {
+    --label: var(--accent);
+    --fill: transparent;
+    border-radius: 6px;
+  }
+  .bb-action[data-kind="danger"] { --label: var(--error); }
+  .bb-action:is([data-kind="text"], [data-kind="danger"]) .bb-face {
+    min-height: 24px;
+    padding: 0;
+    text-underline-offset: .2em;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .bb-action[data-small]:is([data-kind="text"], [data-kind="danger"]) .bb-face { font-size: .875rem; }
+  /* 盤面に重なる再戦ダイアログでも、内側のボタンにだけフォーカス枠を出す。 */
+  .bb .bb-action:focus-visible { outline: none; }
+  .bb-action:focus-visible > .bb-face { outline: 2px solid var(--focus); outline-offset: 3px; }
+  @media (hover: hover) and (pointer: fine) {
+    .bb-action:enabled:hover .bb-face { background-color: var(--over); }
+    .bb-action:is([data-kind="text"], [data-kind="danger"]):enabled:hover .bb-face {
+      color: var(--over);
+      background: transparent;
+      text-decoration: underline;
+    }
+    .bb-action[data-kind="danger"] { --over: #801911; --down: #66150f; }
+  }
+  .bb-action:enabled:active .bb-face { background-color: var(--down); transition: background-color 80ms linear; }
+  .bb-action:is([data-kind="text"], [data-kind="danger"]):enabled:active .bb-face {
+    color: var(--down);
+    background: transparent;
+    text-decoration: underline;
+  }
+  .bb .bb-action:disabled { opacity: 1; }
+  .bb-action:disabled .bb-face { background: #f0f0f2; color: #686870; transition: none; }
+  .bb-action[data-kind="text"]:disabled .bb-face { background: transparent; }
+
+  .bb-input {
+    display: block;
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 14px;
+    border: 1px solid #8b8b92;
+    border-radius: 12px;
+    background: white;
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .bb-input::placeholder { color: #686870; letter-spacing: normal; font-weight: 400; }
+  .bb-input:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .bb-search { position: relative; display: block; }
+  .bb-search svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .bb-search .bb-input { padding-inline-start: 44px; background-color: var(--surface); border-color: transparent; border-radius: 999px; }
+  .bb-code { font-weight: 650; letter-spacing: .15em; font-variant-numeric: tabular-nums; }
+  .bb-code-row { display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: center; }
+  .bb-code-row [role="status"]:empty { display: none; }
+  .bb-code-row [role="status"] { width: 100%; color: var(--muted); }
+
+  /* 対戦のレイヤーとは独立したトップレイヤー。 */
+  html:has(.bb-modal[open]) { overflow: hidden; }
+  .bb-modal {
+    margin: auto;
+    width: min(460px, 100% - 32px);
+    max-width: 100%;
+    max-height: calc(100dvh - 32px);
+    background: white;
+    border-radius: 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 16px 64px rgb(0 0 0 / 15%);
+  }
+  .bb-modal::backdrop { background: rgb(0 0 0 / 40%); }
+  .bb-modal-body { padding: clamp(20px, 5vw, 32px); }
+  .bb-modal-head { @apply flex items-center justify-between gap-3 mb-4; }
+  .bb-modal-head h2 { @apply font-bold text-xl; }
+  @media (prefers-reduced-motion: no-preference) {
+    .bb-modal[open] { animation: bb-open 240ms cubic-bezier(.28, .11, .32, 1); }
+    .bb-modal[open]::backdrop { animation: fade-in 140ms ease-out; }
+  }
+  @media (forced-colors: active) {
+    .bb-action .bb-face, .bb-input, .bb-modal { border: 1px solid ButtonText; }
+    .bb :focus-visible, .bb-action:focus-visible > .bb-face { outline-color: Highlight; }
+  }
+}
+
+@keyframes bb-open {
+  from { opacity: .6; transform: translateY(8px); }
+}

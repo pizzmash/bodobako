@@ -21,7 +21,7 @@ export function GameResultOverlay({ background = "rgba(15,23,42,0.34)", heading,
   const winner = gameResult.ranking?.[0];
   return (
     <div
-      className="fixed flex justify-center overflow-y-auto overscroll-contain p-4 backdrop-blur-sm"
+      className="fixed flex justify-center overflow-y-auto overscroll-contain p-4"
       style={{
         background,
         paddingBlock: children ? 8 : undefined,

@@ -11,7 +11,7 @@ interface SpinnerProps {
  */
 export function Spinner({
   size = 32,
-  colorClass = "border-indigo-200 border-t-indigo-500",
+  colorClass = "border-[var(--soft)] border-t-[var(--accent)]",
 }: SpinnerProps) {
   const spinnerStyle = {
     "--spinner-size": `${size}px`,
@@ -19,9 +19,9 @@ export function Spinner({
   } as CSSProperties;
 
   return (
-    <div
+    <span
       style={spinnerStyle}
-      className={`h-[var(--spinner-size)] w-[var(--spinner-size)] rounded-full border-[var(--spinner-border)] animate-spin ${colorClass}`}
+      className={`inline-block shrink-0 h-[var(--spinner-size)] w-[var(--spinner-size)] rounded-full border-[length:var(--spinner-border)] animate-spin ${colorClass}`}
       role="status"
       aria-label="読み込み中"
     />

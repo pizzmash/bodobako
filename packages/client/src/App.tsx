@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { createBrowserRouter, Outlet, RouterProvider } from "react-router-dom";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { createBrowserRouter, Outlet, RouterProvider, useLocation, useMatch } from "react-router-dom";
 import { AppHeader } from "./components/AppHeader";
 import { Lobby } from "./components/Lobby";
 import { Room } from "./components/Room";
@@ -8,20 +8,27 @@ import { Sidebar } from "./components/Sidebar";
 import { AuthProvider } from "./context/AuthContext";
 import { RoomProvider, useRoom } from "./context/RoomContext";
 
-/**
- * Lobby を常時マウントするレイアウトコンテンツ。
- * ルート遷移でアンマウントされないため、入場アニメーションが再実行されない。
- */
-function LayoutContent() {
+/** 待機室から戻っても検索語とページを維持する。 */
+function LayoutContent({ onMenuClick }: { onMenuClick: () => void }) {
+  const roomCode = useMatch("/room/:code")?.params.code;
+  const location = useLocation();
   const { room, isCreatingRoom } = useRoom();
   const isPlaying =
     room != null &&
     (room.status === "playing" || room.status === "finished");
 
+  // 通常のアンカー遷移で履歴の位置を失うと、部屋から戻るときの退出確認が働かない。
+  useLayoutEffect(() => {
+    if (roomCode || !["#lobby", "#games"].includes(location.hash)) return;
+    const section = document.getElementById(location.hash.slice(1));
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  }, [location, roomCode]);
+
   return (
     <>
-      {/* Lobby は常時マウント。ゲーム中は非表示 */}
-      {!isPlaying && <Lobby />}
+      <AppHeader onMenuClick={onMenuClick} directEntry={!!roomCode} />
+      {!isPlaying && <Lobby directCode={roomCode} />}
       {/* / ルートでのルーム作成中ローディングモーダル */}
       {isCreatingRoom && <Room />}
       {/* /room/:code のオーバーレイ */}
@@ -46,7 +53,7 @@ function Layout() {
     script.src = "https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js";
     script.setAttribute("data-id", username);
     script.setAttribute("data-description", "Support me on Buy me a coffee!");
-    script.setAttribute("data-color", "#6366F1");
+    script.setAttribute("data-color", "#0066CC");
     script.setAttribute("data-position", "Right");
     script.setAttribute("data-x_margin", "18");
     script.setAttribute("data-y_margin", "18");
@@ -56,9 +63,8 @@ function Layout() {
   return (
     <AuthProvider>
       <RoomProvider>
-        <AppHeader onMenuClick={() => setIsSidebarOpen(true)} />
+        <LayoutContent onMenuClick={() => setIsSidebarOpen(true)} />
         <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-        <LayoutContent />
       </RoomProvider>
     </AuthProvider>
   );

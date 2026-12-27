@@ -16,9 +16,6 @@ export const FRIEND_CODE_INPUT_MAX_LENGTH = 9;
 /** ルームコードの文字数 */
 export const ROOM_CODE_LENGTH = 4;
 
-/** ルームのホスト・スタートボタンに使うアクセントカラー */
-export const ROOM_HOST_COLOR = "#4a6fa5";
-
 /** モバイルタブバーの高さ (px) */
 export const MOBILE_TAB_BAR_HEIGHT = 52;
 

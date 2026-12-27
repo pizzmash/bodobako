@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="#1d1d1f">
+  <path d="M14 1.5a4.6 4.6 0 0 1 4 0L28.7 7 16 13.9 3.3 7zM2 9l12.8 7v14L4 24a4 4 0 0 1-2-3.5zm28 0-12.8 7v14L28 24a4 4 0 0 0 2-3.5z"/>
+  <g fill="white">
+    <ellipse cx="16" cy="7.3" rx="3.3" ry="1.9"/>
+    <g transform="matrix(1 .55 0 1 2 9)">
+      <ellipse cx="3.5" cy="4.2" rx="1.7" ry="1.9"/>
+      <ellipse cx="9" cy="10" rx="1.7" ry="1.9"/>
+    </g>
+    <g transform="matrix(1 -.55 0 1 17.2 16)">
+      <ellipse cx="3.2" cy="10" rx="1.5" ry="1.7"/>
+      <ellipse cx="6.4" cy="7" rx="1.5" ry="1.7"/>
+      <ellipse cx="9.6" cy="4" rx="1.5" ry="1.7"/>
+    </g>
+  </g>
+</svg>
