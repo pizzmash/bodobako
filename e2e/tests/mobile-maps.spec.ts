@@ -103,55 +103,72 @@ test("シティチェイスは4人卓の横向きでも全席から選べ、回�
 
 test("ハイパーロボットは指で色と方向を選べ、回転やギブアップの取消後も同じ盤面で解答できる", async ({ page }) => {
   await page.goto("/__dev/games/hyper-robot/solving?board=1");
-  const red = button(page, "赤のロボット");
-  const down = button(page, "下に移動");
+  const red = button(page, "赤ロボットを選択");
+  const down = page.getByRole("button", { name: /^下に移動/ });
   await expect(red).toBeInViewport({ ratio: 0.99 });
-  await expect(down).toBeDisabled();
+  await expect(red).toHaveAttribute("aria-pressed", "true");
+  await button(page, "青ロボットを選択").tap();
+  await expect(red).toHaveAttribute("aria-pressed", "false");
   await red.tap();
   await expect(red).toHaveAttribute("aria-pressed", "true");
   for (const [width, height] of [[639, 844], [640, 844], [844, 390], [568, 320], [320, 568]]) {
     await page.setViewportSize({ width, height });
-    await expect(page.getByRole("group", { name: "ロボットの盤面" })).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByRole("region", { name: "16×16の盤面" })).toBeInViewport({ ratio: 0.99 });
     await expect(red).toHaveAttribute("aria-pressed", "true");
+    const chip = page.getByRole("img", { name: "中央の目的地チップ、赤ロボ、炎、F14" });
+    await expect(chip).toBeInViewport({ ratio: .99 });
+    const offset = await chip.evaluate(el => {
+      const board = el.parentElement!.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      return Math.hypot(rect.left + rect.width / 2 - board.left - board.width / 2,
+        rect.top + rect.height / 2 - board.top - board.height / 2);
+    });
+    expect(offset).toBeLessThan(1);
     await expect(down).toBeInViewport({ ratio: 0.99 });
   }
   await down.tap();
   await expect(down).toBeDisabled();
-  await expect(page.getByText("残り手数 7")).toBeVisible();
-  await button(page, "ギブアップ（次の宣言者へ）").tap();
-  await button(page, "解答を続ける").tap();
+  await expect(page.locator(".hr-moves strong")).toHaveText("7");
+  await button(page, "ギブアップ").tap();
+  await button(page, "戻る").tap();
   await expect(red).toHaveAttribute("aria-pressed", "true");
-  await button(page, "右に移動").tap();
+  await page.getByRole("button", { name: /^右に移動/ }).tap();
   await expect(page.getByText("チップを獲得！")).toBeVisible();
-  await button(page, "次のターゲットへ").tap();
+  await page.getByRole("button", { name: /^次のターゲットへ/ }).tap();
   await expect(page.getByLabel("チップ 1 / 5 枚")).toBeVisible();
   await expect(button(page, "宣言する")).toBeInViewport({ ratio: 0.99 });
 });
 
 test("ハイパーロボットは10人卓でも設定・宣言・更新・確定をタブに隠さず行える", async ({ page }) => {
   await page.goto("/__dev/games/hyper-robot/full?board=1");
+  await button(page, "全員の情報を開く（10人）").tap();
+  await expect(page.getByRole("dialog", { name: "参加者" }).getByRole("listitem")).toHaveCount(10);
+  await button(page, "閉じる").tap();
   await button(page, "チップ数を増やす").tap();
   await expect(button(page, "ゲーム開始")).toBeInViewport({ ratio: 0.99 });
   await button(page, "ゲーム開始").tap();
   await expect(page.getByLabel("チップ 0 / 4 枚")).toHaveCount(10);
-  await button(page, "この問題をスキップ").tap();
-  await button(page, "スキップする").tap();
+  await button(page, "遊び方").tap();
+  await button(page, "ホスト操作・この目標をスキップ").tap();
+  await button(page, "スキップ").tap();
   await expect(page.getByText("残り目標: 15 / 17")).toBeVisible();
   await button(page, "増やす").tap();
   await button(page, "宣言する").tap();
-  await expect(button(page, "この問題をスキップ")).toHaveCount(0);
+  await button(page, "遊び方").tap();
+  await expect(button(page, "ホスト操作・この目標をスキップ")).toHaveCount(0);
+  await button(page, "閉じる").tap();
   await button(page, "減らす").tap();
   await button(page, "更新").tap();
-  await expect(button(page, "宣言を確定する")).toBeInViewport({ ratio: 0.99 });
-  await button(page, "宣言を確定する").tap();
+  await expect(button(page, "宣言を確定する（1手）")).toBeInViewport({ ratio: 0.99 });
+  await button(page, "宣言を確定する（1手）").tap();
   await expect(page.getByText("最少 1手")).toBeVisible();
-  await expect(button(page, "取り消す")).toBeInViewport({ ratio: 0.99 });
+  await expect(button(page, "確定を取り消す")).toBeInViewport({ ratio: 0.99 });
   await button(page, "全員の情報を開く（10人）").tap();
   const scores = page.getByRole("dialog", { name: "チップと宣言一覧" });
   await expect(scores.getByRole("listitem")).toHaveCount(10);
   await expect(scores.getByText("確定済み")).toBeVisible();
   await button(page, "閉じる").tap();
-  await expect(button(page, "取り消す")).toBeEnabled();
+  await expect(button(page, "確定を取り消す")).toBeEnabled();
 });
 
 test("シティチェイスで縦横と画面幅を切り替えてもヘッダーと地図が同時に収まる", async ({ page }) => {

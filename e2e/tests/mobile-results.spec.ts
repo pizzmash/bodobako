@@ -5,7 +5,7 @@ test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }
 for (const scene of [
   { game: "nana", name: "ナナ", moves: ["確認してセット獲得"], summary: "みんなの獲得セット", count: 5, score: "7" },
   { game: "ciao-ciao", name: "チャオチャオ", moves: ["信じる"], summary: "最終得点", count: 4, score: "6" },
-  { game: "hyper-robot", name: "ハイパーロボット", moves: ["赤のロボット", "下に移動", "右に移動"], summary: "獲得チップ", count: 10, score: "1枚" },
+  { game: "hyper-robot", name: "ハイパーロボット", moves: ["赤ロボットを選択", "下に移動 D14", "右に移動 F14"], summary: "獲得チップ", count: 10, score: "1枚" },
 ]) {
   test(`${scene.name}は終局後もゲームタブに全員の成績と再戦操作を表示する`, async ({ page }) => {
     await page.goto(`/__dev/games/${scene.game}/finish?board=1`);
