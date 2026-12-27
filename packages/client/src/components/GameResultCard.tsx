@@ -30,6 +30,7 @@ interface GameResultCardProps {
   resultPlayers?: Player[];
   /** ゲームの最小プレイ人数（GameDefinition.minPlayers）。省略時は 2 */
   minPlayers?: number;
+  rematchUnavailableReason?: string;
   onRematchRequest?: () => void;
 }
 
@@ -44,6 +45,7 @@ export function GameResultCard({
   rematchRequests,
   resultPlayers,
   minPlayers = 2,
+  rematchUnavailableReason,
   onRematchRequest,
 }: GameResultCardProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -91,7 +93,9 @@ export function GameResultCard({
         </>
       )}
       <div className="flex w-full flex-wrap gap-2 justify-center [&>*]:grow" data-result-actions>
-        {rematchAction ? (
+        {rematchUnavailableReason ? (
+          <p className="text-sm text-slate-700">{rematchUnavailableReason}</p>
+        ) : rematchAction ? (
           <button
             className={`${primaryButtonClass} border-0 bg-green-gradient shadow-action-green hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(34,197,94,0.35)]`}
             onClick={rematchAction}
@@ -112,7 +116,7 @@ export function GameResultCard({
           ロビーに戻る
         </button>
       </div>
-      {isModalOpen && (
+      {isModalOpen && !rematchUnavailableReason && (
         <RematchConfirmModal
           rematchRequests={rematchRequests ?? []}
           allPlayers={resultPlayers ?? []}

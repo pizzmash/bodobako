@@ -192,7 +192,7 @@ export function GameSidebarContent({
   const popoverTop = Math.max(APP_HEADER_HEIGHT + 8, popoverAnchorTop);
 
   return (
-    <div className="flex flex-col h-full p-3 gap-3">
+    <div data-game-sidebar={room.gameId} className="flex flex-col h-full p-3 gap-3">
       {/* プレイヤーリスト */}
       <div>
         <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400 mb-2">

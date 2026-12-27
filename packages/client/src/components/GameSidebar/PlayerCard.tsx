@@ -1,7 +1,7 @@
 import type { BgPattern } from "@bodobako/shared";
 import { isSvgBgPattern } from "@bodobako/shared";
 import type { CSSProperties, ReactNode } from "react";
-import { PLAYER_COLORS, withAlpha } from "../../lib/color";
+import { PLAYER_COLORS, playerLabelColor, withAlpha } from "../../lib/color";
 import { bgPatternStyleForCard, svgPatternOverlayStyle } from "../../lib/patternStyle";
 import { Avatar } from "../ui/Avatar";
 
@@ -130,7 +130,8 @@ export function PlayerCard({
         {/* プレイヤー名 */}
         <span
           className="text-[0.875rem] font-bold truncate flex-1 leading-tight"
-          style={{ color: accentColor }}
+          style={{ color: playerLabelColor(accentColor) }}
+          title={playerName}
         >
           {playerName}
         </span>
@@ -141,7 +142,7 @@ export function PlayerCard({
             className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
             style={{
               background: withAlpha(accentColor, 0.15),
-              color: accentColor,
+              color: playerLabelColor(accentColor),
             }}
           >
             あなた

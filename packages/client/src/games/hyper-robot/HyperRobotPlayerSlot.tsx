@@ -1,115 +1,47 @@
-import type { HyperRobotState, TargetMark } from "@bodobako/shared";
+import type { TargetMark } from "@bodobako/shared";
+import { Check, Flag } from "lucide-react";
 import type { PlayerSlotProps } from "../../components/GameSidebar/PlayerCard";
 import { useRoom } from "../../context/RoomContext";
-import { C, FONT, TARGET_COLORS } from "./constants";
+import { TARGET_COLORS } from "./constants";
 import { useTargetIconMap } from "./hooks/useTargetIconMap";
 import { TargetChip } from "./TargetChip";
 
-const EMPTY_TARGETS: TargetMark[] = [];
+const EMPTY: TargetMark[] = [];
 
 export function HyperRobotPlayerSlot({ playerId }: PlayerSlotProps) {
-  const { gameState } = useRoom();
-  const state: HyperRobotState | null =
-    gameState?.gameId === "hyper-robot" ? gameState.state : null;
+  const { gameState, gameResult } = useRoom();
+  const s = gameState?.gameId === "hyper-robot" ? gameState.state : null;
+  const iconMap = useTargetIconMap(s?.allTargets ?? EMPTY);
+  if (!s) return null;
 
-  const iconMap = useTargetIconMap(state?.allTargets ?? EMPTY_TARGETS);
-
-  if (!state) return null;
-
-  const chips = state.chips[playerId] ?? 0;
-  const winChips = state.winChips;
-  const wonIds = state.wonTargets?.[playerId] ?? [];
-
-  const myBid = state.bids.find((b) => b.playerId === playerId);
-  const isCurrentSolver =
-    state.phase === "solving" &&
-    state.bids[state.currentBidIndex]?.playerId === playerId;
+  const bid = s.bids.find((b) => b.playerId === playerId);
+  const confirmed = s.confirmedBidders.includes(playerId);
+  const solving = !gameResult && s.phase === "solving" && s.bids[s.currentBidIndex]?.playerId === playerId;
+  if (!gameResult && s.phase === "configuring") {
+    return <span className="text-xs text-slate-600">{s.hostPlayerId === playerId ? "ホスト・設定中" : "待機中"}</span>;
+  }
 
   return (
-    <div
-      className="flex items-center gap-2 text-xs"
-      style={{ fontFamily: FONT }}
-    >
-      {/* チップカウンター */}
-      <div className="flex flex-col gap-1">
-        <div
-          className="flex items-center gap-1.5 px-2 py-1 rounded-lg"
-          style={{
-            background: chips > 0 ? `${C.primary}22` : "rgba(255,255,255,0.04)",
-            border: `1px solid ${chips > 0 ? C.cardBorder : "rgba(255,255,255,0.08)"}`,
-          }}
-        >
-          <span
-            className="tabular-nums font-bold"
-            style={{ color: chips > 0 ? C.secondary : C.muted }}
-          >
-            {chips}
+    <div className="text-xs font-bold text-slate-700">
+      <div className="flex items-center justify-between gap-2">
+        <span className="tabular-nums">チップ {s.chips[playerId]} / {s.winChips}</span>
+        {!gameResult && s.phase === "bidding" && (
+          <span className="flex items-center gap-1">
+            {confirmed && (bid ? <Check size={14} aria-label="確定" /> : <Flag size={13} aria-hidden="true" />)}
+            {bid ? `${bid.count}手` : confirmed ? "パス" : "考え中"}
           </span>
-          <span style={{ color: C.muted, fontWeight: 400 }}>/ {winChips}</span>
-        </div>
-
-        {/* 獲得チップグリッド */}
-        {winChips > 0 && (
-          <div className="flex gap-1 flex-wrap" style={{ maxWidth: 104 }}>
-            {Array.from({ length: winChips }, (_, i) => {
-              const wonTargetId = wonIds[i];
-              const wonTarget = wonTargetId != null
-                ? state.allTargets.find(t => t.id === wonTargetId)
-                : null;
-              const Icon = wonTarget ? iconMap.get(wonTarget.id) : null;
-              const color = wonTarget ? TARGET_COLORS[wonTarget.color] : undefined;
-              return Icon && color ? (
-                <TargetChip key={i} Icon={Icon} color={color} size={17} />
-              ) : (
-                <CoinSlot key={i} size={17} />
-              );
-            })}
-          </div>
         )}
+        {solving && <span className="rounded-md bg-indigo-100 px-2 py-1 text-indigo-800">解答中</span>}
       </div>
-
-      {/* フェーズ別バッジ */}
-      {state.phase === "bidding" && myBid && (
-        <span
-          className="px-1.5 py-0.5 rounded font-bold tabular-nums"
-          style={{ background: `${C.accent}22`, color: C.accent }}
-        >
-          {myBid.count}手
-        </span>
-      )}
-
-      {isCurrentSolver && (
-        <span
-          className="px-1.5 py-0.5 rounded font-bold"
-          style={{
-            background: `${C.primary}33`,
-            color: C.secondary,
-            border: `1px solid ${C.cardBorder}`,
-          }}
-        >
-          解決中
-        </span>
-      )}
+      <div className="mt-1.5 flex flex-wrap gap-1" aria-hidden="true">
+        {Array.from({ length: s.winChips }, (_, i) => {
+          const target = s.allTargets.find((t) => t.id === s.wonTargets[playerId]?.[i]);
+          const Icon = target && iconMap.get(target.id);
+          return Icon && target
+            ? <TargetChip key={i} Icon={Icon} color={TARGET_COLORS[target.color]} />
+            : <span key={i} className="h-[18px] w-[18px] rounded-full border border-slate-300 bg-slate-200/60" />;
+        })}
+      </div>
     </div>
-  );
-}
-
-/** 空のコインスロット（凹み） */
-function CoinSlot({ size = 17 }: { size?: number }) {
-  return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: "50%",
-        background: "rgba(0,0,0,0.42)",
-        boxShadow: [
-          "inset 0 2px 5px rgba(0,0,0,0.72)",
-          "inset 0 0 6px rgba(0,0,0,0.4)",
-        ].join(", "),
-        border: "1px solid rgba(255,255,255,0.06)",
-        flexShrink: 0,
-      }}
-    />
   );
 }

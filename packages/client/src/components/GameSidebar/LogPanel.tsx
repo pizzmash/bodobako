@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { GameLogItem } from "../../hooks/useGameLog";
-import { PLAYER_COLORS } from "../../lib/color";
+import { PLAYER_COLORS, playerLabelColor } from "../../lib/color";
 
 function getPlayerColor(
   playerId: string,
@@ -25,7 +25,7 @@ export function LogPanel({
   renderLogItemExtra?: (item: GameLogItem) => ReactNode;
 }) {
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="h-full overflow-y-auto" role="region" aria-label="ゲームログ" tabIndex={0}>
       <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400 mb-3">
         ゲームログ
       </div>
@@ -41,7 +41,7 @@ export function LogPanel({
         >
           <span
             className="font-bold shrink-0 max-w-[45%] [overflow-wrap:anywhere]"
-            style={{ color: getPlayerColor(entry.playerId, players, playerColorMap) }}
+            style={{ color: playerLabelColor(getPlayerColor(entry.playerId, players, playerColorMap)) }}
           >
             {entry.playerName}:
           </span>

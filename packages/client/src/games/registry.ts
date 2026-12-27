@@ -9,8 +9,15 @@ import { getCiaoCiaoPlayerColorMap } from "./ciao-ciao/sidebarExtras";
 import { CoyoteEmblem } from "./coyote/CoyoteEmblem";
 import { renderHyperRobotLogItemExtra } from "./hyper-robot/sidebarExtras";
 
+export interface BoardLayout {
+  active: boolean;
+  preview: boolean;
+  expanded: boolean;
+  onExpand: (value: boolean) => void;
+}
+
 interface GameUI<K extends GameId> {
-  Board: ComponentType<{ photoURLs: Record<string, string | undefined> }>;
+  Board: ComponentType<BoardLayout & { photoURLs: Record<string, string | undefined> }>;
   PlayerSlot: ComponentType<PlayerSlotProps>;
   getPlayerColorMap?: (state: GamePlayerView<K>) => Record<string, string>;
   renderLogItemExtra?: (item: GameLogItem) => ReactNode;
