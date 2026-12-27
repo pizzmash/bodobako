@@ -1,0 +1,4 @@
+interface:
+  display_name: "ボド箱の対戦を動画にする"
+  short_description: "AI対戦の記録から初見で追える動画を編集し、字幕と演出を試写する"
+  default_prompt: "$bodobako-video で収録済みの対戦から、初めて見る人にも交渉の流れが伝わる動画を作ってください。"

@@ -1,0 +1,168 @@
+"""Python 標準機能だけで収録用 ZIP とローカル再生ページの境界を検査する。"""
+import hashlib
+import json
+import os
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+from pack import main
+
+
+class PackTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(temp.name)
+        self.root = Path(".studio/mock")
+        self.output = Path(".studio/delivery/mock")
+        self.root.mkdir(parents=True)
+        for name in ["titles.txt", "credits.txt", "description.txt", "chapters.txt", "thumbnail.jpg",
+                     "edit.json", "cover.json", "review.html", "production.json", "qc/labels.json",
+                     "film/movie.mp4", "film/mix.wav", "film/mix.mp3", "film/chapters.ffmeta",
+                     "film/subtitles.srt", "film/readings.tsv", "replay/editor.html", "replay/spectator.html",
+                     "replay/replay.json", "replay/verification.json", "replay/stats.json", "table.bin",
+                     "replay/A.html", "replay/SPICA.html", ".env"]:
+            path = self.root / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(name)
+        (self.root / "titles.txt").write_text("見出し & <script>test</script>\n第二候補\n")
+        (self.root / "record.json").write_text(json.dumps({
+            "cast": {"A": {"name": "<A>"}, "SPICA": {"name": "スピカ", "profile": "private-role"}}}))
+        (self.root / "qc/report.json").write_text('{"summary":{"frames":661,"shots":2}}')
+        self.timeline = self.root / "film/timeline.json"
+        self.timeline.write_text(json.dumps([
+            {"start": 0, "frames": 332, "scene": "title", "audio": "", "music": "none"},
+            {"start": 332, "frames": 329, "scene": "duet", "audio": "", "chapter": "A < B",
+             "second": {"audio": ".studio/voice/" + "a" * 32 + ".wav"}}]))
+        for person in ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"]:
+            for ext in ["png", "txt"]:
+                path = Path(".studio/art") / (person + "." + ext)
+                path.parent.mkdir(exist_ok=True)
+                path.write_text(person)
+        for f in ["BarlowCondensed-ExtraBold.ttf", "DelaGothicOne-Regular.ttf", "ZenKakuGothicNew-Black.ttf",
+                  "ZenKakuGothicNew-Bold.ttf", "barlowcondensed-OFL.txt", "delagothicone-OFL.txt",
+                  "zenkakugothicnew-OFL.txt", "other.ttf"]:
+            path = Path(".studio/fonts") / f
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(f)
+        for f in [".studio/sound/prompts.txt", ".studio/sound/unrelated.wav", ".studio/voice/" + "a" * 32 + ".wav",
+                  "docs/studio/README.md", "docs/studio/credits.md", "docs/studio/design.md", "docs/studio/progress.md"]:
+            path = Path(f)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f)
+
+    def test_scope_and_links(self):
+        main("mock")
+        with zipfile.ZipFile(self.output / "youtube.zip") as public:
+            self.assertEqual(set(public.namelist()), {"movie.mp4", "thumbnail.jpg", "subtitles.srt", "credits.txt",
+                                                     "description.txt", "chapters.txt", "titles.txt", "SHA256SUMS.txt"})
+        with zipfile.ZipFile(self.output / "production-private.zip") as private:
+            entries = private.namelist()
+            self.assertFalse(any(file.endswith((".env", "table.bin", "other.ttf", "unrelated.wav")) for file in entries))
+            self.assertIn(".studio/voice/" + "a" * 32 + ".wav", entries)
+            self.assertIn(".studio/mock/replay/A.html", entries)
+            start = private.read("START.html").decode()
+            self.assertIn('<base href=".studio/mock/">', start)
+            local = private.read(".studio/mock/index.html").decode()
+            self.assertNotIn("<base ", local)
+            self.assertIn('data-start="11.066667"', local)
+            self.assertIn("00:11", local)
+            self.assertIn("A &lt; B", local)
+            self.assertIn("見出し &amp; &lt;script&gt;", local)
+            self.assertIn("&lt;A&gt;", local)
+            self.assertNotIn("private-role", local)
+            self.assertNotIn("第二候補", local)
+            rows = private.read("SHA256SUMS.txt").decode().splitlines()
+            self.assertEqual(len(rows), len(entries) - 1)
+            for row in rows:
+                checksum, file = row.split("  ")
+                self.assertEqual(hashlib.sha256(private.read(file)).hexdigest(), checksum)
+
+    def test_color_guide_is_private_and_does_not_depend_on_first_art(self):
+        cast = {key: {"name": key} for key in ["GREEN", "YELLOW", "PURPLE", "RED", "BLUE"]}
+        (self.root / "record.json").write_text(json.dumps({"cast": cast}))
+        (self.root / "guide.html").write_text("全員の手札")
+        (self.root / "qc/coverage.json").write_text("{}")
+        Path("docs/studio/island02.md").write_text("二戦目")
+        Path("docs/studio/recut.md").write_text("再編集")
+        Path("docs/studio/viewer.md").write_text("本編")
+        (self.root / "qc/frames.json").write_text("[]")
+        (self.root / "qc/readability").mkdir()
+        for leaf in ["recut.md", "other.md", "wipes.json", "captions.json", "whole-motion.json",
+                     "youtube-final.md", "youtube-unrelated.md"]:
+            (self.root / "qc/readability" / leaf).write_text(leaf)
+        cues = json.loads(self.timeline.read_text())
+        cues[0].update({"scene": "aside", "source": "privateComment"})
+        cues[1]["effect"] = "report"
+        self.timeline.write_text(json.dumps(cues))
+        for sound in ["report", "thud", "bell"]:
+            Path(".studio/sound/" + sound + ".wav").write_text(sound)
+        for name in ["docs/games/hellapagos.md",
+                     *(f".agents/skills/bodobako-{role}/{leaf}"
+                       for role in ("play", "video")
+                       for leaf in ("SKILL.md", "agents/openai.yaml", "references/hellapagos.md", "references/other.md")),
+                     *(f"docs/games/hellapagos/{topic}.md" for topic in ["art", "cards", "survival", "examples", "online"])]:
+            path = Path(name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(name)
+        (self.root / "faces").mkdir()
+        for player in cast:
+            (self.root / "faces" / (player + ".png")).write_text(player)
+            (self.root / "replay" / (player + ".html")).write_text(player)
+        main("mock")
+        with zipfile.ZipFile(self.output / "youtube.zip") as public:
+            self.assertEqual(set(public.namelist()), {"movie.mp4", "thumbnail.jpg", "subtitles.srt", "credits.txt",
+                                                     "description.txt", "chapters.txt", "titles.txt", "SHA256SUMS.txt"})
+        with zipfile.ZipFile(self.output / "production-private.zip") as private:
+            self.assertIn(".studio/mock/guide.html", private.namelist())
+            self.assertIn(".studio/mock/qc/coverage.json", private.namelist())
+            self.assertFalse(any(".studio/art/" in n for n in private.namelist()))
+            start = private.read("START.html").decode()
+            self.assertIn('href="guide.html"', start)
+            self.assertIn('href="qc/coverage.json"', start)
+            self.assertIn('href="../../docs/studio/island02.md"', start)
+            self.assertIn('href="../../docs/studio/recut.md"', start)
+            self.assertIn('href="../../docs/studio/viewer.md"', start)
+            self.assertIn('href="qc/frames.json"', start)
+            for leaf in ["captions.json", "whole-motion.json", "youtube-final.md"]:
+                self.assertIn(f'href="qc/readability/{leaf}"', start)
+                self.assertIn(".studio/mock/qc/readability/" + leaf, private.namelist())
+            self.assertIn('href="qc/readability/recut.md"', start)
+            self.assertIn('href="qc/readability/wipes.json"', start)
+            self.assertNotIn(".studio/mock/qc/readability/other.md", private.namelist())
+            self.assertNotIn(".studio/mock/qc/readability/youtube-unrelated.md", private.namelist())
+            self.assertIn(".studio/sound/thud.wav", private.namelist())
+            self.assertIn(".studio/sound/bell.wav", private.namelist())
+            self.assertIn('href="../../docs/games/hellapagos.md"', start)
+            self.assertIn("docs/games/hellapagos/cards.md", private.namelist())
+            for role in ("play", "video"):
+                base = f".agents/skills/bodobako-{role}/"
+                self.assertNotIn(base + "references/other.md", private.namelist())
+                for leaf in ["SKILL.md", "agents/openai.yaml", "references/hellapagos.md"]:
+                    path = base + leaf
+                    self.assertEqual(private.read(path), Path(path).read_bytes())
+            for k in cast:
+                self.assertIn("faces/" + k + ".png", start)
+                self.assertIn(".studio/mock/faces/" + k + ".png", private.namelist())
+
+    def test_refuse_unchecked_cut_and_paths(self):
+        with self.assertRaises(ValueError):
+            main("../mock")
+        data = json.loads(self.timeline.read_text())
+        data[1]["frames"] -= 1
+        self.timeline.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "studio:audit"):
+            main("mock")
+        data[1]["frames"] += 1
+        data[1]["second"]["audio"] = "../table.bin"
+        self.timeline.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "音声キャッシュ"):
+            main("mock")
+        self.assertFalse((self.output / "youtube.zip").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

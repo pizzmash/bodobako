@@ -24,10 +24,22 @@
     "test:e2e": "playwright test",
     "test:visual": "playwright test game-lab.spec visual.spec",
     "check": "npm run type-check && npm run lint && npm run docs:check && npm run test:unit",
-    "verify": "npm run check && npm run build && npm run test:e2e"
+    "verify": "npm run check && npm run build && npm run test:e2e",
+    "studio:link": "node scripts/studio/link.mjs",
+    "studio:test": "tsx --test scripts/studio/core/*.test.ts scripts/studio/games/*/*.test.ts",
+    "studio": "tsx scripts/studio/room.ts",
+    "studio:replay": "tsx scripts/studio/export.ts",
+    "studio:film": "tsx scripts/studio/games/hellapagos/film/export.ts",
+    "studio:audit": "tsx scripts/studio/games/hellapagos/film/audit.ts",
+    "studio:storyboard": "tsx scripts/studio/games/hellapagos/film/storyboard.ts",
+    "studio:thumbnail": "tsx scripts/studio/games/hellapagos/film/thumbnail.ts",
+    "studio:pack": "python3 scripts/studio/pack.py",
+    "studio:preview": "tsx scripts/studio/games/hellapagos/film/preview.ts",
+    "studio:sample": "tsx scripts/studio/games/hellapagos/film/sample.ts"
   },
   "devDependencies": {
     "@fontsource-variable/noto-sans-jp": "5.3.2",
+    "@napi-rs/canvas": "1.2.1",
     "@playwright/test": "^1.58.2",
     "@types/node": "24.19.5",
     "@typescript-eslint/eslint-plugin": "8.77.0",

@@ -10,3 +10,8 @@ packages/worker/.dev.vars
 test-results/
 playwright-report/
 blob-report/
+
+# AI 対戦の非公開記録、ローカル音声エンジン、動画素材
+# 実体と別の Worktree からのシンボリックリンクを両方除外する
+/.studio
+/scripts/studio/**/__pycache__/

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>ボド箱 ｜ ヘルパゴス対戦記録</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:28px 20px 100px;max-width:1040px;background:#092932;color:#effbf4;font:17px/1.6 system-ui,sans-serif}header,.bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}header{border-bottom:1px solid #ffffff38;padding:0 0 16px}b{font-weight:800;color:#ffd878}h1{font-size:clamp(20px,3vw,34px);margin:18px 0 12px}small{font-size:14px;color:#abd9d2}h2{font-size:16px;margin:10px 0;color:#95dad7}
+button,input,select{accent-color:#ffba53;cursor:pointer;background:#18515a;color:inherit;border:1px solid #51919a;border-radius:10px;padding:10px;font-size:16px}button:disabled{opacity:.4}button:hover{background:#266772}input{width:100%;padding:12px 0}main{display:grid;grid-template-columns:2fr 3fr;gap:24px}#resources{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:18px}#resources div{padding:10px;text-align:center;background:#13434e;border-radius:14px}#resources strong{display:block;font-size:28px}
+#seats div{padding:10px;border-bottom:1px solid #fff2}#seats .speaker{border-left:4px solid #ffb54f;background:#ffffff0a}#seats .gone{opacity:.55}
+#scene{background:#fffae8;border-radius:18px;color:#12333d;padding:22px;min-height:190px;overflow-wrap:anywhere;font-size:19px;white-space:pre-wrap}#scene b{color:#007465}#scene aside{border-top:1px dashed #735995;padding-top:12px;margin-top:12px;color:#674483}#hand,#trust{white-space:pre-wrap;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}summary{cursor:pointer}details{margin:15px 0;color:#9ed3d0}#secret{color:#ffbf82}#counter{font-variant-numeric:tabular-nums}
+@media(max-width:660px){body{padding:16px 12px 70px}main{display:flex;flex-direction:column-reverse;gap:6px}#scene{padding:16px;font-size:17px}#resources div{font-size:14px;padding:8px 2px}#resources strong{font-size:23px}header select{max-width:95vw}.bar{gap:4px}button{padding:8px}}
+</style>
+<header><div><b>ボド箱</b>　ヘルパゴス <small>対戦記録</small></div><select aria-label="視点" id="lens"></select></header>
+<small id="secret"></small>
+<div class="bar"><h1 id="title">記録を展開中…</h1><small id="counter"></small></div>
+<div class="bar"><button id="back">← 前へ</button><select id="days" aria-label="日付に移動"></select><button id="play">再生</button><button id="next">次へ →</button></div>
+<input aria-label="イベント番号" id="time" type="range" min="0" value="0">
+<label id="editorJump" hidden>編集用イベント # <input type="number" id="source" aria-label="編集用イベント番号" min="0" value="0" style="width:6em"></label>
+<div id="resources"></div>
+<main><section><h2>漂流者と装備</h2><div id="seats"></div><h2>手札と確認情報</h2><div id="hand"></div></section>
+<section><div id="scene"></div><h2 id="trustTitle">信頼度</h2><div id="trust"></div><details><summary>この時点のデータ</summary><pre id="raw"></pre></details></section></main>
+<script>
+const $=s=>document.getElementById(s);
+const el=(tag,text,parent,css='')=>{const n=document.createElement(tag);n.textContent=text;n.className=css;parent.append(n);return n};
+async function init(){
+const binary=Uint8Array.from(atob("REPLAY_DATA"),c=>c.charCodeAt(0));
+const {viewer,cards,ids,rows}=await new Response(new Blob([binary]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+const lens=$('lens'), time=$('time'),days=$('days');
+const all=viewer==='*';
+$('secret').textContent=all?'編集用ファイルには全席の秘密を収録しています。視点を変えても外部共有はしないでください。':viewer?'本人用記録・非公開':'公開情報のみ';
+for(const id of all?['','*',...ids]:[viewer]) lens.add(new Option(id==='*'?'編集者・全情報':id?id+' 視点':'観戦者',id));
+lens.value=viewer;
+const first=new Map();
+rows.forEach((e,i)=>{const d=e.view.board.day;if(!first.has(d))first.set(d,i)});
+for(const [d,i] of first) days.add(new Option(d+'日目',i));
+const phases={dawn:'朝',act:'行動',rest:'手番の確認',camp:'配給前',discuss:'不足の相談',individual:'個別確保',confirm:'生存確認',vote:'秘密投票',crystal:'後出し投票',tie:'同票の裁定',rescue:'救済',dusk:'出航判定',finished:'終了'};
+time.max=rows.length-1;
+$('editorJump').hidden=!all;
+$('source').max=time.max;
+let idx=0, timer;
+const fmt=o=>JSON.stringify(o,null,2);
+function show(i){
+ idx=Math.max(0,Math.min(rows.length-1,Math.trunc(+i)||0)); time.value=idx;
+ $('source').value=idx;
+ const e=rows[idx],who=lens.value,omn=who==='*',mine=omn||who===e.who;
+ const v=all?e.perspectives[omn?'':who]:e.view,b=v.board;
+ const weather=b.phase==='dawn'?'天候待ち':(['晴天','小雨','雨','大雨'][b.skies.at(-1)]||'嵐');
+ $('title').textContent=b.day+'日目　'+weather+' ・ '+(e.stage==='salon'?'感想戦':e.stage==='interview'&&mine?'個別取材':b.interrupt?.type==='shot'?'射撃':b.interrupt?'毒ヘビ':phases[b.phase]);
+ $('counter').textContent=(idx+1)+' / '+rows.length; days.value=first.get(b.day);
+ $('back').disabled=!idx;$('next').disabled=idx===rows.length-1;
+ $('resources').replaceChildren();
+ for(const [label,key] of [['水','water'],['食料','food'],['木材','wood'],['いかだ','rafts']])el('strong',b[key],el('div',label,$('resources')));
+ $('seats').replaceChildren();
+ ids.forEach((id,j)=>{
+ const p=b.seats[j],s=el('div','',$('seats'),[p.death?'gone':'',((mine||e.speech)&&id===e.who)?'speaker':''].join(' '));
+ el('b',(j+1)+'　'+id+(j===b.leader?'　リーダー':''),s);
+ el('div',p.death?p.death.day+'日目 '+p.death.reason:(p.recoverDay?'マヒ ・ ':'')+'手札'+v.counts[j]+'枚　'+v.equipment[j].map(k=>cards[k]).join('、'),s);
+ });
+ const sc=$('scene');sc.replaceChildren();
+ if(e.who&&(mine||e.speech))el('b',e.who+(mine&&e.emotion?'　'+e.emotion:''),sc);
+ if(e.speech)el('div','「'+e.speech+'」',sc);
+ if(mine&&e.privateComment)el('aside','本人の本音　'+e.privateComment,sc);
+ if(mine&&e.review)el('div',e.review.join('\n'),sc);
+ if(mine&&e.move)el('div',e.move.type+(e.move.target!==undefined?' → '+ids[e.move.target]:''),sc);
+ for(const m of e.messages)el('div',m,sc);
+ if(b.ballot)for(const [a,t] of Object.entries(b.ballot.revealed))el('div',ids[a]+' → '+ids[t]+(+a===b.ballot.double?'（2票）':''),sc);
+ if(b.outcome)el('div',b.outcome.reason+'　'+b.outcome.escaped.map(j=>ids[j]).join('・'),sc);
+ if(!sc.textContent)el('div',idx?'公開の更新なし':'漂流開始',sc);
+ const hand=h=>h.map(c=>cards[c.kind]).join('、')||'なし';
+ $('hand').textContent=omn?e.full.hands.map((h,j)=>ids[j]+'　'+hand(h)).join('\n'):who?hand(v.hand)+(v.peeks.length?'\n'+fmt(v.peeks):''):'非公開';
+ const trust=omn?e.trust:all?e.trust?.[who]:e.trust;
+ const series=t=>Object.entries(t||{}).map(([id,n])=>id+' '+n).join('　');
+ $('trustTitle').hidden=!who;$('trust').textContent=omn?Object.entries(trust||{}).map(([id,t])=>id+' → '+series(t)).join('\n'):who?series(trust):'';
+ $('raw').textContent=fmt(omn?e.full:v);
+ if(idx===rows.length-1) stop();
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='再生'}
+$('back').onclick=()=>show(idx-1);$('next').onclick=()=>show(idx+1);
+$('play').onclick=()=>{if(timer)return stop();if(idx===rows.length-1)show(0);$('play').textContent='一時停止';timer=setInterval(()=>show(idx+1),2100)};
+time.oninput=()=>show(time.value);lens.onchange=()=>show(idx);days.onchange=()=>show(days.value);
+document.onkeydown=e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowRight')show(idx+1);else if(e.key==='ArrowLeft')show(idx-1)};
+$('source').onchange=()=>{stop();show($('source').value)};
+const jump=()=>{stop();show(all?location.hash.match(/^#event=(\d+)$/)?.[1]??0:0)};
+window.addEventListener('hashchange',jump);
+jump();
+}
+init().catch(e=>{$('title').textContent='展開に失敗しました。新しいChromeで開いてください。';console.error(e)});
+</script>
+</html>
