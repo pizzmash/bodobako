@@ -3,16 +3,19 @@ import { decisionAt } from "../../decisions.js";
 import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, W } from "../paint.js";
-import { ja, fps, palette, trustChange, type Shot } from "../script.js";
+import { captionCues, ja, fps, palette, raftBuilders, trustChange, type Shot } from "../script.js";
 import { sceneBase, aqua, edge, floor, label, navy, pawn, plate, red, sun, tab, white } from "./skin.js";
 import { seatX } from "./stage.js";
+import { bulletHistory } from "./shots.js";
 
 // 本人が他の１人につけた点数。起点を初日の点数と取り違えないよう、１回の変化だけを示す。
 export function confidence(d:Director){
   const {focus,replay,c}=d;
   const v=trustChange(replay,c)!;
   const a=seatX(replay.ids,focus)<seatX(replay.ids,v.target)?330:1590;
-  const change=ease((d.t-c.frames/fps*.56)/.65);
+  const last=c.captionCuts && captionCues(c).at(-1);
+  const change=last ? ease((d.t*fps-last.begin)/Math.min(11,last.end-last.begin)) :
+    ease((d.t-c.frames/fps*.56)/.65);
   sceneBase(d);
   d.text(ja(focus)+"が"+ja(v.target)+"につけた信頼度",W/2,154,76,white,"center","Display",1133,15,edge);
   for(const [x,id] of [[a,focus],[W-a,v.target]] as const){
@@ -20,11 +23,12 @@ export function confidence(d:Director){
     label(d,id,x-114,692,228,84);
   }
   const x=615,w=690;
-  const now=Math.round(v.before+(v.after-v.before)*change);
+  const now=(last?Math.round(d.t*fps)>=last.begin:change>.5)?v.after:v.before;
+  const bar=v.before+(v.after-v.before)*change;
   const tone=now<25?red:aqua;
   d.text(now,W/2,407,227,tone,"center","Digits",703,12,edge);
   d.rect(x,561,w,54,navy,23);
-  if(now>0)d.rect(x,561,w*now/100,54,tone,23);
+  if(bar>0)d.rect(x,561,w*bar/100,54,tone,23);
 }
 
 // 実際に誰を撃ったかは、その時点までの処理だけを参照する。
@@ -87,7 +91,26 @@ export function recallEvidence(r:Replay,c:Shot){
 }
 
 export function recall(d:Director){
-  const {giver,shooter,day}=recallEvidence(d.replay,d.c);
+  const {giver,shooter,day,today}=recallEvidence(d.replay,d.c);
+  if (d.c.page===3) {
+    const bullet=bulletHistory(d.replay,d.c.recall!.shot).at(-1)!;
+    const [first,thief,last]=bullet.route;
+    if (bullet.route.length!==3 || first!==shooter || last!==shooter || bullet.target!==giver)
+      throw Error("同じ弾が拾った本人に戻った記録がありません");
+    d.shade(0,0,W,floor,["#191e36af","#4316346e","#050e23c5"]);
+    tab(d,58,109,450,97,"回想　"+today+"日目");
+    const x=d.replay.ids.indexOf(first)<d.replay.ids.indexOf(thief)?352:W-352;
+    const direction=Math.sign(W/2-x);
+    const when=(d.c.lead+(d.c.captionCuts?.[0].frame??43))/fps;
+    const move=ease((d.t-.19)/.94)-ease((d.t-when-.41)/.87);
+    const lost=d.t>when+.39;
+    pawn(d,first,x,636,403,direction*.78,{mute:true});
+    label(d,first,x-108,718,216,87);
+    pawn(d,thief,W-x,636,403,-direction*.78,{out:lost,mute:true});
+    label(d,thief,W-x-108,718,216,87,"",lost);
+    islandCard(d,"bullet",W/2+direction*(move-.5)*416,435-128*Math.sin(Math.PI*move),311,"弾");
+    return;
+  }
   const search=d.c.page===2;
   const id=search?shooter:giver;
   d.image("shore",0,0,W,floor);
@@ -95,14 +118,33 @@ export function recall(d:Director){
   tab(d,58,109,450,97,"回想　"+day+"日目");
   pawn(d,id,584,662,483,.74,{mood:"happy",mute:true});
   label(d,id,473,725,222,80);
-  const turn=search?ease((d.t-1.96)/.27):1;
+  const turn=search?ease((d.t-2.03)/.27):1;
   d.group(()=>{
     d.g.translate(1318,439);
-    d.g.scale(.03+.97*Math.abs(1-2*turn),1);
+    const width=.03+.97*Math.abs(1-2*turn);
+    d.g.scale(width,1);
     if(turn<.5){
       plate(d,-194,-241,388,482,navy);
       d.star(0,0,105,aqua);
-    }else if(search)islandCard(d,"bullet",0,0,388,"弾");
+    }else if(search)islandCard(d,"bullet",0,0,388,width>.6?"弾":"");
     else islandCard(d,"sandwich",0,0,388,"サンド");
+  });
+}
+
+// ２人の最後の会話で、完成した日の構図をもう一度見せる。
+export function raftMemory(d:Director){
+  const {ids,day,seats}=raftBuilders(d.replay,d.c)!;
+  const past=d.e.stage==="salon";
+  d.image("shore",0,0,W,floor);
+  d.shade(0,0,W,floor,["#2417388f","#f88e462e","#00253ddd"]);
+  tab(d,63,107,past?424:284,96,(past?"回想　":"")+day+"日目");
+  d.text("いかだ "+seats+"席目",W/2,177,92,white,"center","Display",885,16,edge);
+  const swell=13*Math.sin(3*d.t);
+  d.item("rafts",W/2,484+swell,445);
+  ids.forEach((id,i)=>{
+    const x=479+962*i;
+    const hop=Math.sin(Math.PI*ease((d.t-i*.14)/.52));
+    pawn(d,id,x,653-44*hop,425,i?-.78:.78,{mood:"happy",mute:past,signal:!past});
+    label(d,id,x-108,731,216,85);
   });
 }

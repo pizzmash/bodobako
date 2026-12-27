@@ -6,7 +6,7 @@ import { captureBoards } from "./board.js";
 import { Director } from "./director.js";
 import { checkTimeline, labelBounds } from "./inspect.js";
 import { loadAssets, type Paint, W, H } from "./paint.js";
-import { choiceDelay, colorTable, fps, muzzleTime, resultFrame, type Clip } from "./script.js";
+import { captionCues, choiceDelay, colorTable, fps, muzzleTime, resultFrame, type Clip } from "./script.js";
 
 // 静止画で文字の大きさと位置を点検。締め切りやフェードの影響を避け、発話中を選ぶ。
 class Proof extends Director {
@@ -57,6 +57,7 @@ async function main() {
     if (i % page === 0) { g.fillStyle = "black"; g.fillRect(0, 0, sheet.width, sheet.height); }
     // 一覧の代表画像に写らない札名も、解説の切り替えごとに検査する。
     const times = shot.highlights?.map(mark=>mark.at+.05) ?? [];
+    if (shot.captionCuts) times.push(...captionCues(shot).map(cue=>(cue.begin+1)/fps));
     if (shot.flipAt !== undefined) times.push(shot.flipAt-.24,shot.flipAt+.24);
     if(shot.narrateAt!==undefined)times.push(Math.max(0,(shot.lead-1)/fps));
     if(shot.scene==="shoot")times.push(muzzleTime-1/fps,muzzleTime+.4);

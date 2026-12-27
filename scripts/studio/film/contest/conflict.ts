@@ -95,6 +95,16 @@ export function exit(d: Director) {
   d.text(reason + "　／　残り " + living(b).length + " 人",W/2,746,55,white,"center","Heavy",1741);
 }
 
+// 薬で奪われた時も、撃って取り返した時も同じ位置で残弾を追う。
+export function ammunitionLeft(d:Director,id:string,after:boolean) {
+  const seat=d.replay.ids.indexOf(id);
+  const state=d.replay.positions[d.e.position-(after?0:1)].state;
+  const n=state.hands[seat].filter(k=>k.kind==="bullet").length;
+  const color=palette[player(id)].color;
+  d.ribbon(-67,43,519,106,color);
+  d.text(ja(id)+"の弾 "+n+"発",196,94,66,edge,"center","Display",356);
+}
+
 // 命中・防御を先取りしない。発砲と処理結果は別の操作。
 export function shot(d: Director) {
   const { b,e,replay }=d;
@@ -103,9 +113,7 @@ export function shot(d: Director) {
   const from=replay.ids[q.by],to=replay.ids[q.target];
   const fired=d.t>=muzzleTime;
   seated(d,[from],fired?[to]:[],"shoot");
-  const n=replay.timeline.slice(0,d.c.event+1).filter(m=>m.move?.type==="use"&&m.move.mode==="shoot").length;
-  d.ribbon(-67,43,433,106,"#ff856d");
-  d.text(n+"発目",160,94,66,edge,"center","Display");
+  ammunitionLeft(d,from,fired);
   if(fired)d.text(ja(from)+" が "+ja(to)+" を撃つ",W/2,129,93,white,"center","Display",1030,17,edge);
 }
 
@@ -190,6 +198,8 @@ export function spoils(d: Director) {
     const count=c.page-1;
     if(count>change.rows.length)throw Error("奪った札の枚数を超えています");
     sceneBase(d);
+    const last=change.rows[count-1];
+    if(last?.card.kind==="bullet" && d.t>.24)ammunitionLeft(d,last.from,true);
     for(const [i,{from,card}] of change.rows.entries()){
       const x=373+i*587;
       const show=i<count;
@@ -199,7 +209,7 @@ export function spoils(d: Director) {
       d.group(()=>{
         d.g.translate(x,548);
         d.g.scale(.06+.94*t,1);
-        if(show)islandCard(d,card.kind,0,0,319,card.name,now?sun:paper);
+        if(show)islandCard(d,card.kind,0,0,319,t>.65?card.name:"",now?sun:paper);
         else{
           d.rect(-159,-198,318,396,"#153858",31,pale,6);
           d.star(0,0,90,aqua);
@@ -214,6 +224,7 @@ export function spoils(d: Director) {
     const departed=!!b.seats[d.replay.ids.indexOf(from)].death;
     const shown=acquired.cards.find(v=>v.kind===c.topicCard)??acquired.cards[0];
     sceneBase(d);
+    if(shown.kind==="bullet")ammunitionLeft(d,to,d.t>=.72);
     for(const [id,x] of [[from,left?409:1511],[to,left?1511:409]] as const){
       const out=id===from&&departed;
       pawn(d,id,x,608,387,x<960 ? .7 : -.7,{out});
@@ -275,8 +286,15 @@ export function exchange(d: Director) {
   if(m.type!=="give"||c.title)d.text(c.title??body,W/2,145,65,white,"center","Display",1045);
   const direction=Math.sign(to-from);
   const left=direction>0?a:z, right=direction>0?z:a;
-  pawn(d,left,310,618,319,.8,{signal:left===a||!!second.length});
-  pawn(d,right,1610,618,319,-.8,{signal:right===a||!!second.length});
+  const key=c.flipAt!==undefined && d.t>c.flipAt+.14 && first.length===1 &&
+    before.hands[from].some(k=>k.key===first[0] && k.kind==="key");
+  for(const [id,x] of [[left,310],[right,1610]] as const){
+    const surprise=key && id===z;
+    const recoil=surprise?Math.sin(Math.PI*ease((d.t-c.flipAt!-.14)/.42)):0;
+    pawn(d,id,x+direction*24*recoil,618-28*recoil,319,x<960?.8:-.8,{
+      signal:id===a||!!second.length,tilt:direction*.1*recoil,mood:surprise?"surprised":undefined,
+    });
+  }
   label(d,left,213,683,192,75);
   label(d,right,1513,683,192,75);
   const band=(i:number,keys:number[],dir:number,y:number)=>{

@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import type { Replay } from "../replay.js";
 import { chapters } from "./metadata.js";
-import { actor, fps, sourceText, type Clip } from "./script.js";
+import { actor, captionCues, fps, sourceText, type Clip } from "./script.js";
 import { rate, samplesPerFrame as spf, srt, waveform } from "./voice.js";
 
 // Paint.text は上下中央が基準。カードを回したり拡大したりした後の画面座標に戻す。
@@ -133,7 +133,7 @@ export function inspect(replay: Replay, clips: Clip[], folder: string) {
   const summary = {
     shots: clips.length, frames, duration, chapters: chapterCount, loudness, truePeak, range, events,
     voices: Object.fromEntries([...new Set(lines.map(l => l.speaker))].map(id => [id, lines.filter(l => l.speaker === id).length])),
-    subtitles: clips.filter(c => c.text).length, minCorrelation: Math.min(...lines.map(l => l.correlation)),
+    subtitles: clips.flatMap(captionCues).length, minCorrelation: Math.min(...lines.map(l => l.correlation)),
     maxLagMs: Math.max(...lines.map(l => Math.abs(l.lagMs))), review,
   };
   return { summary, streams, lines };

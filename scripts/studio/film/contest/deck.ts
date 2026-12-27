@@ -159,11 +159,12 @@ function highlights(d:Director){
       const visible=t>=0;
       d.group(()=>{
         d.g.translate(k,y);
-        d.g.scale(.06+.94*ease(Math.abs(t)/.155),1);
+        const width=.06+.94*ease(Math.abs(t)/.155);
+        d.g.scale(width,1);
         if(!visible){
           plate(d,-size*.46,-size*.58,size*.92,size*1.16,"#233755",24);
           d.star(0,0,size*.244,aqua);
-        } else islandCard(d,kind,0,0,size*.92,cardName(kind));
+        } else islandCard(d,kind,0,0,size*.92,width>.65?cardName(kind):"");
       });
     }
   }
@@ -185,7 +186,8 @@ function thought(d:Director){
   const x=related?655:W/2;
   tab(d,62,99,413,87,ja(focus)+"の心の声",who.color);
   pawn(d,focus,x,780,740,related ? .61 : .11);
-  if(related)islandCard(d,related,1351,435,390,cardName(related));
+  if(related)islandCard(d,related,1351,c.title?385:435,390,cardName(related));
+  if(c.title)d.text(c.title,1351,725,62,white,"center","Display",921,10,edge);
 }
 
 

@@ -13,7 +13,7 @@ export function closeUp(d: Director) {
   const z = gun ? ease(d.t/2.4) : 1-ease(d.t/1.8);
   d.shade(0,0,W,floor,gun ? ["#18143e82","#0c112c35","#090b22e0"] : ["#ffde803e","#fffabe2c","#05133384"]);
   d.group(()=>{
-    d.g.translate(1190,442);
+    d.g.translate(1298,442);
     d.g.scale(1+z*.085,1+z*.085);
     piece(d,player(c.speaker),0,382,822,{time:clock,level,mood:c.mood,face:-.72,prop:c.prop});
   });
@@ -42,13 +42,13 @@ export function islandCard(d:Director,kind:HellapagosKind|"rafts"|"wood",x:numbe
   name:string,color=paper) {
   plate(d,x-w/2,y-w*.62,w,w*1.24,color,w*.084);
   d.item(kind,x,y-w*.135,w*.76);
-  d.text(name,x,y+w*.394,w*.2,edge,"center","Display",w*.88);
+  if(name)d.text(name,x,y+w*.394,w*.2,edge,"center","Display",w*.88);
 }
 
 function jobs(d:Director) {
   const page=d.c.page??0;
   if(page===4){
-    lead(d,"雨量３の日");
+    lead(d,"明日とあさっての予報　雨量３");
     d.group(()=>{
       d.rect(259,279,474,357,edge,31);
       d.g.clip();

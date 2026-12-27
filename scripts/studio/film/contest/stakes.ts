@@ -49,7 +49,7 @@ export function armor(d:Director){
     pawn(d,id,496,703,417,.55,{mute:true});
     islandCard(d,"gun",881,498,259,"銃");
     islandCard(d,"bullet",1168,498,259,"弾");
-    d.text("いつでも",1560,503,78,sun,"center","Display",483,13,edge);
+    d.text("手番の外も",1560,503,78,sun,"center","Display",483,13,edge);
   }else{
     if(c.page===1)islandCard(d,"shield",606,494,350,"トタン板");
     else{
@@ -97,8 +97,12 @@ export function seatsLeft(d:Director){
   for(const [i,id] of all.entries()){
     pawn(d,id,seatX(all,id),413,288,.2*(2-i),{mood:"happy",mute:true});
   }
+  if(d.c.page===1){
+    const deficit=all.length-b.rafts;
+    d.text(deficit>0?deficit+"席 足りない":"全員分ある",W/2,106,75,deficit>0?sun:aqua,"center","Display",1044,13,edge);
+  }
   for(let i=0;i<b.rafts;i++){
-    const t=ease((d.t-1.08-i*.22)/.31);
+    const t=d.c.page===1?1:ease((d.t-1.08-i*.22)/.31);
     if(t)d.item("rafts",W/2+301*(i-.5*(b.rafts-1)),636,236*t);
   }
 }

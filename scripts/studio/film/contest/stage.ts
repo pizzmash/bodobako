@@ -1,7 +1,7 @@
 import { cardName } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, W } from "../paint.js";
-import { gifts, ja, muzzleTime, palette, type Clip } from "../script.js";
+import { fps, gifts, ja, muzzleTime, palette, type Clip } from "../script.js";
 import { aqua, edge, floor, label, navy, paper, pawn, player, red, sun, white } from "./skin.js";
 
 // 会話も譲渡も発砲も、席の左右は初めに紹介した順。脱落しても席を詰めない。
@@ -99,9 +99,11 @@ export function seated(d:Director,from:string[],to:string[],activity:Activity="s
       }
     }
     const kick=activity==="shoot"&&isFrom&&d.t>=muzzleTime?Math.sign(destination-origin)*Math.exp(-9*(d.t-muzzleTime)):0;
+    const reaction=activity!=="shoot" ? undefined : isFrom ? "confident" :
+      isTo ? (d.t<muzzleTime+.74 ? "surprised" : "worried") : undefined;
     d.group(()=>{
       if(!active&&!away)d.g.globalAlpha=to.length ? .56 : .8;
-      pawn(d,id,x-10*kick,bottom,size,face,{out:away,signal:isFrom&&(talk?d.level>.69:!!kick),tilt:-.09*kick});
+      pawn(d,id,x-10*kick,bottom,size,face,{out:away,mood:reaction,signal:isFrom&&(talk?d.level>.69:!!kick),tilt:-.09*kick});
     });
     const w=active?207:away?239:155;
     if(active||away)label(d,id,x-w/2,755,w,active?83:62,away?"　脱落":"",away);
@@ -141,6 +143,7 @@ export function conversation(d: Director) {
   }
   const card=c.topicCard;
   const title=c.title??(card?cardName(card):"");
+  if(c.delayTitle && Math.round(d.t*fps)<c.lead+c.captionCuts![0].frame)return;
   if(title){
     const x=card ? 1058 : W/2;
     if(card){

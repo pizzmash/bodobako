@@ -3,7 +3,7 @@ import type { HellapagosAction, HellapagosBoard } from "../../../../packages/sha
 import { phaseLabel, weather } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { W, H, ease, type Paint } from "../paint.js";
-import { fps, isPiece, palette, captionLines, captionWindow, type Mood } from "../script.js";
+import { fps, isPiece, palette, captionCues, type Mood } from "../script.js";
 import { piece, suit } from "../piece.js";
 
 export const navy = "#09182b", paper = "#fff5d8", white = "#fffdf5", sun = "#ffda38",
@@ -103,9 +103,9 @@ export function sceneBase(d:Director,beside=""){
 export function lineBand(d: Director) {
   const { c, e } = d;
   d.rect(0,floor,W,H-floor,"#071326");
-  const range = captionWindow(c);
   const frame = Math.round(d.t*fps);
-  if (!range || frame < range.begin || frame >= range.end) return;
+  const active = captionCues(c).find(cue=>cue.begin<=frame && frame<cue.end);
+  if (!active) return;
   const voice = isPiece(c.speaker) ? c.speaker : undefined;
   const secret = c.source === "privateComment";
   const color = voice ? palette[voice].color : sun;
@@ -128,7 +128,7 @@ export function lineBand(d: Director) {
     d.rect(63,905,183,96,"#ffffff0c",17,color,4);
     d.text(scope,154,951,47,sun,"center","Display",157);
   }
-  const lines = captionLines(c);
+  const {lines} = active;
   const x = 1062;
   lines.forEach((value, i) => {
     const size = d.text(value,x, (lines.length === 1 ? 952 : 908 + i*88),

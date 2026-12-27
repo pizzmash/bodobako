@@ -12,7 +12,22 @@ import { interview, cardPlay } from "./talk.js";
 import { exit, exchange, shot, spoils, vote } from "./conflict.js";
 import { armory, comparison, rescue, trustMatrix } from "./evidence.js";
 import { ammunition, collision } from "./shots.js";
-import { confidence, pledge, recall } from "./story.js";
+import { confidence, pledge, raftMemory, recall } from "./story.js";
+
+function explain(d:Director) {
+  switch (d.c.rule) {
+    case "risk": return risk(d);
+    case "armor": return armor(d);
+    case "stock": return stock(d);
+    case "surplus": return seatsLeft(d);
+    case "mill": return mill(d);
+    case "costs": return costs(d);
+    case "basket": return basket(d);
+    case "origin": return origin(d);
+    case "bridge": return bridge(d);
+    default: if (!principle(d)) rules(d);
+  }
+}
 
 export function contestFrame(d: Director) {
   const { c, replay, t, stats } = d;
@@ -20,20 +35,12 @@ export function contestFrame(d: Director) {
   switch (c.scene) {
     case "title": opening(d); break;
     case "cast": if (c.page) instruction(d); else cast(d); break;
-    case "rule":
-      if (c.rule==="risk") risk(d);
-      else if (c.rule==="armor") armor(d);
-      else if (c.rule==="stock") stock(d);
-      else if (c.rule==="surplus") seatsLeft(d);
-      else if (c.rule==="mill") mill(d);
-      else if (c.rule==="costs") costs(d);
-      else if (c.rule==="basket") basket(d);
-      else if (c.rule==="origin") origin(d);
-      else if (c.rule==="bridge") bridge(d);
-      else if (!principle(d)) rules(d);
+    case "rule": explain(d); break;
+    case "hook": case "table": case "duet":
+      if (c.jointRaft) raftMemory(d);
+      else if (c.prop) closeUp(d);
+      else conversation(d);
       break;
-    case "hook": if (c.prop) closeUp(d); else conversation(d); break;
-    case "table": case "duet": if (c.prop) closeUp(d); else conversation(d); break;
     case "interview": interview(d); break;
     case "card": cardPlay(d); break;
     case "vote": vote(d); break;

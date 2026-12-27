@@ -53,14 +53,15 @@ function find(d:Director,pick:Turn,ready:boolean,since:number) {
   d.group(()=>{
     const flip=since-revealAfter(0);
     d.g.translate(1264,469);
-    d.g.scale(.07+.93*ease(Math.abs(flip)/.17),1);
+    const width=.07+.93*ease(Math.abs(flip)/.17);
+    d.g.scale(width,1);
     plate(d,-188,-229,376,458,ready?paper:panel,24);
     if(ready){
       d.item(card.kind,0,-51,279);
-      d.text(card.name,0,145,69,navy,"center","Display",337);
+      if(width>.62)d.text(card.name,0,145,69,navy,"center","Display",337);
     } else {
       d.rect(-169,-210,338,420,"#193455",19,aqua,5);
-      d.text("？",0,0,163,sun,"center","Display");
+      if(width>.54)d.text("？",0,0,163,sun,"center","Display");
     }
   });
 }
@@ -86,7 +87,7 @@ export function turn(d: Director) {
   else d.item(chop?"wood":"bottle",1264,375,248);
   if(!ready)return;
   const gain=after.wood-before.wood+result.built*6;
-  const text=fish?result.gain+"匹":chop?snake?"毒ヘビ！":result.built?"いかだ ＋"+result.built:"木 ＋"+gain:"水 ＋"+result.gain;
+  const text=fish?result.gain+"匹":chop?snake?"毒ヘビ！　木 ＋"+gain:result.built?"いかだ ＋"+result.built:"木 ＋"+gain:"水 ＋"+result.gain;
   d.text(text,1264,629-17*lift,113,snake?red:sun,"center","Display",969,18,edge);
 }
 

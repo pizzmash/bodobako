@@ -91,7 +91,8 @@ export async function render(replay: Replay, edit: Shot[], folder: string, mode:
     const moment = replay.timeline[c.event];
     const file = digest([version, visualKey(c), c.scene === "board" ? boards.get(c.event) : null,
       ["ledger", "history", "polls", "roundup", "ammunition", "collision", "pledge", "recall"].includes(c.scene) ||
-      c.echo || c.statement || c.run || c.received ? logVersion : null, moment, replay.ids, replay.positions[moment.position],
+      c.echo || c.statement || c.run || c.received || c.jointRaft || c.scene==="interview" ? logVersion : null,
+      moment, replay.ids, replay.positions[moment.position],
       contest && moment.position ? replay.positions[moment.position - 1].state : null,
       dir.expressions[c.event],
       moment.position ? replay.positions[moment.position - 1].state.hands : []]) + ".mp4";

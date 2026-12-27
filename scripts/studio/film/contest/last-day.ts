@@ -1,4 +1,5 @@
 import { living } from "../../../../packages/shared/src/games/hellapagos/common.js";
+import { cardName } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, W } from "../paint.js";
 import { ja } from "../script.js";
@@ -26,9 +27,10 @@ export function costs(d:Director){
 
 export function basket(d:Director) {
   sceneBase(d);
-  islandCard(d,"basket",537,432,411,"果物かご");
-  d.text("配給は終わる",1260,325,87,white,"center","Display",884,12,edge);
-  if(d.t>1.5)d.text("水も食料も０",1260,532,101,sun,"center","Display",911,14,edge);
+  islandCard(d,"basket",537,432,411,cardName("basket"));
+  d.text("配給で足りないとき",1260,299,76,white,"center","Display",884,12,edge);
+  if(d.t>1.5)d.text("水も食料も０",1260,454,93,sun,"center","Display",911,14,edge);
+  if(d.t>3)d.text("配給は終了",1260,609,78,white,"center","Display",841,13,edge);
 }
 
 export function origin(d:Director){
@@ -60,6 +62,20 @@ export function bridge(d:Director){
     for(const y of [331,499])d.text(goal,1593,y,123,aqua,"center","Digits",191,12,edge);
     return;
   }
+  if(c.page===3){
+    const left=b.food-n;
+    d.text("このまま夜を迎えると",960,141,79,white,"center","Display",1176,15,edge);
+    for(let i=0;i<b.food;i++){
+      const x=W/2+(i-(b.food-1)/2)*324;
+      const shrink=i<n?1-.85*ease((d.t-.34-i*.39)/.5):1;
+      d.group(()=>{
+        d.g.globalAlpha=shrink;
+        d.item("sandwich",x,425,268*shrink);
+      });
+    }
+    if(d.t>1.7)d.text("残る食料は "+left+"人分",960,685,91,sun,"center","Display",1295,16,edge);
+    return;
+  }
   const fish=c.page===1;
   const shown=fish?"３匹釣ってミルを使う":"水を汲む";
   d.text(shown,W/2,144,81,white,"center","Display",1220,14,edge);
@@ -70,7 +86,7 @@ export function bridge(d:Director){
   });
   d.text("→",930,442,111,pale);
   d.text(fish?"２人分":"１人分",1387,437,139,sun,"center","Display",668,15,edge);
-  d.text(fish?"３匹は、６回に１回":"こちらは確実",1380,642,63,white,"center","Display",846,12,edge);
+  d.text(fish?"３匹の確率は６分の１":"手札は使わない",1380,642,63,white,"center","Display",846,12,edge);
 }
 
 export function rescuePair(d:Director,id:string,exempt:string){

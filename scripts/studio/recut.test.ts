@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { colorFixture } from "./fixture.js";
 import { buildReplay } from "./replay.js";
 import { participants, seatX } from "./film/contest/stage.js";
-import { fps, isPiece, resultFrame, runInfo, sourceText, trustChange, type Shot } from "./film/script.js";
+import { captionCues, fps, isPiece, raftBuilders, resultFrame, runInfo, sourceText, trustChange, type Shot } from "./film/script.js";
 import { effectTimes, voiceBalance } from "./film/mix.js";
 import { srt, timeline } from "./film/voice.js";
 import { Director } from "./film/director.js";
@@ -12,7 +12,10 @@ import { rules } from "./film/contest/intro.js";
 import { lineBand, wipe } from "./film/contest/skin.js";
 import { W, H } from "./film/paint.js";
 import { recallEvidence } from "./film/contest/story.js";
+import { ammunitionLeft } from "./film/contest/conflict.js";
 import { coveredPixels } from "./film/transitions.js";
+import { summarize } from "./stats.js";
+import { cardName } from "./decisions.js";
 
 test("圧縮後の帯も、最初と開き途中のどちらの映り込みも検出する",()=>{
   const size=240*136, data=new Uint8Array(size*11).fill(22);
@@ -135,6 +138,10 @@ test("外付け字幕でも、話者・名指しと卓全体への提案を見�
   const a={...c,voiceFrames:50,text:"今日は雨だね。",speaker:"GREEN" as const};
   assert.match(srt([{...a,to:["RED"]}]),/【緑→赤】今日は雨だね。/);
   assert.match(srt([{...a,to:[]}]),/【緑→全員】/);
+  assert.match(srt([{...a,source:"review"}]),/【緑・振り返り】/);
+  const aside={...a,source:"privateComment" as const,captionCuts:[{after:"今日は",frame:20}]};
+  assert.deepEqual(srt([aside]).split("\n").filter(line=>line.startsWith("【")),
+    ["【緑・心の声】今日は","【緑・心の声】雨だね。"]);
 });
 
 test("約束は１人の実際の発言からのみ引用でき、交換や発砲の捏造を拒否する",()=>{
@@ -242,4 +249,121 @@ test("過去の自分の発言でも、手元にない銃や別の手番を予�
   assert.throws(()=>sourceText(r,{...shot,prop:"pistol"}),/小道具/);
   hand[0]={...first,kind:"gun"};
   assert.equal(sourceText(r,{...shot,prop:"pistol"}),e.id);
+});
+
+test("録音はつなげたまま、台詞の続きは本人が言う瞬間まで隠す",async()=>{
+  const r=buildReplay(colorFixture());
+  const [base]=await timeline(r,[{scene:"table",event:2,text:"",hold:4}],silent);
+  const a={...base,lead:6,text:"答えは、青。",voiceFrames:90,captionCuts:[{after:"答えは、",frame:60}]};
+  const cues=captionCues(a);
+  assert.deepEqual(cues,[{begin:6,end:66,lines:["答えは、"]},{begin:66,end:96,lines:["青。"]}]);
+  assert.equal(srt([a]),"1\n00:00:00,200 --> 00:00:02,200\n答えは、\n\n2\n00:00:02,200 --> 00:00:03,200\n青。\n");
+  assert.equal(cues.flatMap(v=>v.lines).join(""),a.text);
+  for(const frame of [12,82,90,-1,57.3])assert.throws(()=>captionCues({...a,captionCuts:[{after:"答えは、",frame}]}));
+  assert.throws(()=>captionCues({...a,captionCuts:[{after:"別の文",frame:60}]}));
+  assert.throws(()=>sourceText(r,{...a,breakAfter:"答えは、"}));
+  assert.throws(()=>captionCues({...a,text:"答えは、　青。",captionCuts:[...a.captionCuts,{after:"答えは、　",frame:75}]}));
+});
+
+test("同じ会話中に切り替わる字幕と見出しが答えを先取りしない",async()=>{
+  const r=buildReplay(colorFixture());
+  const [base]=await timeline(r,[{scene:"duet",event:2,text:"",hold:3}],silent);
+  const c={...base,text:"今日は雨だね。",speaker:"GREEN" as const,source:"publicSpeech" as const,
+    to:["RED" as const],lead:6,voiceFrames:68,captionCuts:[{after:"今日は",frame:38}],
+    delayTitle:true,title:"大雨"};
+  assert.equal(sourceText(r,c),"GREEN");
+  assert.throws(()=>sourceText(r,{...c,captionCuts:undefined}),/見出し/);
+  const d=new Director(r);
+  d.image=()=>{};
+  const labels=(frame:number)=>{
+    const list:string[]=[];
+    d.text=(s,_x,_y,size)=>{list.push(String(s));return size};
+    d.frame(c,frame);
+    return list;
+  };
+  const before=labels(43),after=labels(44);
+  assert(before.includes("今日は") && !before.includes("雨だね。") && !before.includes("大雨"));
+  assert(!after.includes("今日は") && after.includes("雨だね。") && after.includes("大雨"));
+  for(const list of [before,after]){
+    assert(list.includes("赤へ"));
+    assert(!list.some(v=>/同時提出|非公開|判定|注目/.test(v)));
+  }
+});
+
+test("回想は同じ日に２人で１席を完成させた場合だけ。左右は元の席順を保つ",()=>{
+  const r=buildReplay(colorFixture());
+  const [a,b]=[6,8].map(i=>r.timeline[i]);
+  for(const [i,e] of [a,b].entries()){
+    assert(e.move?.type==="act");
+    e.move.action="chop";
+    const after=r.positions[e.position].state.board, before=r.positions[e.position-1].state.board;
+    before.wood=i*3;after.wood=3-i*3;
+    before.rafts=0;after.rafts=i;
+    Object.assign(after.actionResult!,{action:"chop",actor:r.ids.indexOf(e.id!),gain:3,built:i});
+  }
+  const text="あのいかだ、覚えてる？";
+  const event=r.timeline.push({id:"BLUE",position:b.position,turn:98,stage:"salon",
+    reply:{id:"BLUE",at:98,publicSpeech:text},trust:{},messages:[]})-1;
+  const c:Shot={scene:"duet",event,source:"publicSpeech",text,jointRaft:[6,8],to:["GREEN"]};
+  assert.deepEqual(raftBuilders(r,c),{ids:["GREEN","BLUE"],day:1,seats:1});
+  assert.equal(sourceText(r,c),"BLUE");
+  assert.throws(()=>sourceText(r,{...c,to:["RED"]}),/１席/);
+  assert.throws(()=>sourceText(r,{...c,jointRaft:[8,6]}),/木/);
+  r.positions[b.position].state.board.rafts=0;
+  assert.throws(()=>sourceText(r,c),/１席/);
+});
+
+test("感想戦の釣果には手札から出した食料が含まれない",()=>{
+  const r=buildReplay(colorFixture());
+  const e=r.timeline[6];
+  assert(e.move?.type==="act");
+  e.move.action="fish";
+  const board=r.positions[e.position].state.board;
+  Object.assign(board.actionResult!,{action:"fish",gain:2});
+  board.log.unshift({...board.log[0],playerId:e.id!,message:"食料 ＋3",seq:board.log[0].seq+1});
+  const total=summarize(r).totals[e.id!];
+  assert.equal(total.fishCaught,2);
+  assert(total.foodAdded>=3);
+  assert.equal(cardName("basket"),"バスケット");
+});
+
+test("残弾の表示には発砲・略奪の前後それぞれの本人の手札だけを使う",()=>{
+  const r=buildReplay(colorFixture());
+  const d=new Director(r);
+  d.e=r.timeline[6];
+  const {position}=d.e, seat=r.ids.indexOf("PURPLE");
+  const bullet=(serial:number)=>({key:serial,serial,kind:"bullet" as const});
+  const before=r.positions[position-1].state.hands,after=r.positions[position].state.hands;
+  before[seat]=[bullet(1),bullet(2),{key:3,serial:3,kind:"gun"}];
+  after[seat]=before[seat].slice(1);
+  after[r.ids.indexOf("RED")]=[bullet(4)];
+  const labels:string[]=[];
+  d.text=(s,_x,_y,size)=>{labels.push(String(s));return size};
+  ammunitionLeft(d,"PURPLE",false);
+  ammunitionLeft(d,"PURPLE",true);
+  after[seat]=[];
+  ammunitionLeft(d,"PURPLE",true);
+  assert.deepEqual(labels,["紫の弾 2発","紫の弾 1発","紫の弾 0発"]);
+});
+
+test("信頼度は本人の点数を読み上げるコマで変わり、結論を先に見せない",async()=>{
+  const r=buildReplay(colorFixture());
+  const add=(score:number)=>r.timeline.push({stage:"talk",turn:r.timeline.length,position:1,id:"PURPLE",
+    reply:{at:r.timeline.length,id:"PURPLE",trust:{GREEN:score}},trust:{PURPLE:{GREEN:score}},messages:[]})-1;
+  add(75);
+  const event=add(5);
+  const [base]=await timeline(r,[{scene:"history",event,text:"",focus:"PURPLE",hold:4,
+    change:{event,target:"GREEN",label:"鍵を受け取った紫"}}],silent);
+  const c={...base,text:"７５点から、５点。",lead:9,voiceFrames:89,captionCuts:[{after:"７５点から、",frame:55}]};
+  const d=new Director(r);
+  d.image=()=>{};
+  const score=(frame:number)=>{
+    const values:string[]=[];
+    d.text=(s,_x,_y,size)=>{values.push(String(s));return size};
+    d.frame(c,frame);
+    return values.filter(s=>/^\d+$/.test(s));
+  };
+  assert.deepEqual(score(63),["75"]);
+  assert.deepEqual(score(64),["5"]);
+  assert.deepEqual(score(c.frames-1),["5"]);
 });

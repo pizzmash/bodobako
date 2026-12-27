@@ -76,6 +76,22 @@ export function voiceBalance(ids:string[],c:Pick<Clip,"speaker"|"to">) {
   return [1-pos*.135,1+pos*.135] as const;
 }
 
+// 心の声の直前だけ、伴奏を静かにして船のベルの余韻を低く響かせる。
+// 口にした言葉とひとりごとが続く場面を、耳でも区別できるようにする。
+function thoughtCue(track:Float32Array,c:Clip,bell:ReturnType<typeof source>){
+  const start=c.start*spf, duration=c.frames*spf;
+  for(let i=0;i<duration;i++){
+    const soft=clamp(Math.min(i/(rate*.07),(duration-i)/(rate*.18)));
+    const at=(start+i)*2;
+    const sample=Math.floor(i*.65);
+    const gain=i<rate*.7 ? .145/bell.peak*clamp((.7-i/rate)/.54)*clamp(i/180) : 0;
+    for(let k=0;k<2;k++){
+      track[at+k]*=1-.50*soft;
+      if(gain)track[at+k]+=gain*(bell.data[sample*2+k]??0);
+    }
+  }
+}
+
 export function mix(replay: Replay, clips: Clip[], output: string) {
   const end = clips.at(-1)!;
   const n = (end.start + end.frames) * spf;
@@ -113,6 +129,8 @@ export function mix(replay: Replay, clips: Clip[], output: string) {
   }
 
   for (const c of clips) {
+    if (c.source==="privateComment" && !c.effect && colorTable(replay.ids))
+      thoughtCue(master,c,sound("bell"));
     if (c.effect && c.effect !== "none") {
       const { data, peak, rms } = sound(c.effect);
       const gain = Math.min(.24 / peak, .045 / rms) * (c.effect === "wind" ? .36 : c.effect === "surf" ? .32 : 1);

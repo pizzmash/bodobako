@@ -6,15 +6,13 @@ import { lineBand } from "./contest/skin.js";
 import { Director } from "./director.js";
 import { loadFonts } from "./fonts.js";
 import { H, W } from "./paint.js";
-import { captionWindow, fps, type Clip } from "./script.js";
+import { captionCues, fps, type Clip } from "./script.js";
 
 // 色の境界線を避け、名前・宛先も含めて字幕帯の中身を調べる。
 const block=8, height=224, size=(W/block)*(height/block);
 const opening=Math.ceil(.34*fps);
 
-function expected(d:Director,c:Clip){
-  const cue=captionWindow(c);
-  if(!cue)return;
+function expected(d:Director,c:Clip,cue:{begin:number;end:number}){
   d.c=c;
   d.e=d.replay.timeline[c.event];
   d.t=cue.begin/fps;
@@ -47,7 +45,7 @@ export function compareBand(frame:Uint8Array,reference?:Uint8Array){
 export async function inspectCaptions(replay:Replay,clips:Clip[],movie:string){
   await loadFonts();
   const d=new Director(replay);
-  const refs=clips.map(c=>expected(d,c));
+  const refs=clips.map(c=>captionCues(c).map(cue=>expected(d,c,cue)));
   const crop="crop="+W+":"+height+":0:"+(H-height);
   const video=spawn("ffmpeg",["-v","error","-xerror","-threads","4","-i",movie,"-an","-vf",
     crop+",scale="+W/block+":"+height/block+":flags=area,format=gray","-f","rawvideo","pipe:1"],
@@ -62,21 +60,21 @@ export async function inspectCaptions(replay:Replay,clips:Clip[],movie:string){
       let next=0;
       for(;next+size<=data.length;next+=size,frame++){
         if(frame===clips[index].start+clips[index].frames)index++;
-        const c=clips[index], ref=refs[index];
+        const c=clips[index];
         assert(c,"映像の末尾に余分なフレームがあります");
         const local=frame-c.start;
-        const on=ref && local>=ref.cue.begin && local<ref.cue.end;
+        const ref=refs[index].find(({cue})=>local>=cue.begin && local<cue.end);
         // ワイプ開始部は inspectWipes で別に全フレームを照合する。
         if(c.transition && local<opening){
-          assert(!on,"切り替えで声の字幕が隠れます "+index);
+          assert(!ref,"切り替えで声の字幕が隠れます "+index);
           masked++;
           continue;
         }
-        if(on)voiced++;else empty++;
-        const correlation=compareBand(data.subarray(next,next+size),on?ref.pixels:undefined);
-        if(on)min=Math.min(correlation,min);
+        if(ref)voiced++;else empty++;
+        const correlation=compareBand(data.subarray(next,next+size),ref?.pixels);
+        if(ref)min=Math.min(correlation,min);
         if(correlation<.975){
-          const last=problems.at(-1),wanted=on?"voice":"blank";
+          const last=problems.at(-1),wanted=ref?"voice":"blank";
           if(last && last.index===index && last.expected===wanted && last.start+last.frames===frame)last.frames++;
           else problems.push({index,start:frame,frames:1,expected:wanted});
         }

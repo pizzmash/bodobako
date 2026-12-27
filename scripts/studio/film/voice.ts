@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { digest } from "../match.js";
 import type { Replay } from "../replay.js";
-import { actor, captionLines, captionWindow, display, fps, ja, muzzleTime, resultFrame, sourceText, type Clip, type Shot } from "./script.js";
+import { actor, captionCues, colorTable, display, fps, isPiece, ja, muzzleTime, resultFrame, sourceText, type Clip, type Shot } from "./script.js";
 
 export const rate = 48000;
 export const samplesPerFrame = rate / fps;
@@ -145,7 +145,8 @@ export async function timeline(replay: Replay, edit: Shot[], engine: SpeechEngin
     const lead = shot.narrateAt==="result" ? resultFrame(replay,shot) :
       shot.narrateAt!==undefined ? Math.ceil(shot.narrateAt*fps) :
       shot.effect === "report" ? Math.round((muzzleTime + .3) * fps) :
-      shot.transition ? 12 : shot.effect && shot.effect !== "none" ? 8 : 3;
+      shot.transition ? 12 : colorTable(replay.ids) && shot.scene==="aside" && !shot.effect && shot.source==="privateComment" ? 10 :
+      shot.effect && shot.effect !== "none" ? 8 : 3;
     const pause = shot.pause ?? (shot.source === "privateComment" ? .39 : shot.source ? .24 : .31);
     if (!Number.isFinite(pause) || pause < 0 || !Number.isFinite(shot.hold ?? 0) || (shot.hold ?? 0) < 0)
       throw Error("カットの長さが不正です " + i);
@@ -182,18 +183,18 @@ export function readings(clips: Clip[]) {
 }
 
 export function srt(clips: Clip[]) {
-  const cues = clips.flatMap(c => {
-    const range = captionWindow(c);
-    return range ? [{c, range}] : [];
-  });
+  const cues = clips.flatMap(c => captionCues(c).map(range=>({c,range})));
   return cues.map(({c, range}, i) => {
     const begin = c.start + range.begin;
     const end = c.start + range.end;
-    const lines=captionLines(c);
+    const lines=range.lines;
     if(c.to && c.speaker!=="NARRATOR"){
       const from=ja(c.speaker)+(c.second?"・"+ja(c.second.speaker):"");
       const to=c.to.length?c.to.map(ja).join("・"):"全員";
       lines[0]="【"+from+"→"+to+"】"+lines[0];
+    } else if (isPiece(c.speaker) && (c.source === "privateComment" || c.source === "review")) {
+      const scope = c.source === "privateComment" ? "心の声" : "振り返り";
+      lines[0] = "【" + ja(c.speaker) + "・" + scope + "】" + lines[0];
     }
     return [i + 1, timecode(begin) + " --> " + timecode(end), ...lines].join("\n") + "\n";
   }).join("\n");

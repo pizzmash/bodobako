@@ -64,6 +64,8 @@ export interface Shot {
   received?: number[];
   pledges?: {event:number; text:string; to:Piece; spare:Piece[]}[];
   recall?: {share:number; thanks:number; found:number; shot:number};
+  // ２人で１席を作ったときの、最初と最後の伐採。感想戦と当日の両方で使える。
+  jointRaft?: [number, number];
   echo?: { event: number; text: string };
   statement?: { event: number; text: string; fact: "hand" | "vote" | "play" };
   resource?: "food" | "water" | "rafts";
@@ -71,6 +73,11 @@ export interface Shot {
   reviewIndex?: number;
   text: string;
   breakAfter?: string;
+  // 声は連続で使い、長い台詞のみ、収録音声の間で表示を切り替える。
+  // after は文頭からの累積、frame は音声冒頭からのフレーム数。
+  captionCuts?: { after: string; frame: number }[];
+  // 最初の一言が終わるまで、選んだ行動の見出しを伏せる。
+  delayTitle?: boolean;
   reading?: string;
   music?: Music;
   effect?: Effect;
@@ -109,6 +116,26 @@ export interface Clip extends Shot {
 export function captionWindow(c: Clip) {
   if (!c.text || !c.voiceFrames) return;
   return { begin: c.lead, end: Math.min(c.frames, c.lead + c.voiceFrames) };
+}
+
+export function captionCues(c: Clip) {
+  const window = captionWindow(c);
+  if (!window) return [];
+  if (!c.captionCuts?.length) return [{ ...window, lines: captionLines(c) }];
+  const result = [];
+  let offset = 0, begin = window.begin;
+  for (const { after, frame } of [...c.captionCuts, { after: c.text, frame: c.voiceFrames }]) {
+    const end = c.lead + frame;
+    if (!Number.isInteger(frame) || !c.text.startsWith(after) || after.length <= offset ||
+        end > window.end || end - begin < fps / 2)
+      throw Error("声の区切りと字幕の範囲を確認してください " + c.event);
+    const part = c.text.slice(offset, after.length).trim();
+    if(!part) throw Error("空白だけの字幕は使えません " + c.event);
+    result.push({ begin, end, lines: subtitleLines(part) });
+    begin = end;
+    offset = after.length;
+  }
+  return result;
 }
 
 export function actor(id: string) {
@@ -199,10 +226,38 @@ export function trustChange(replay: Replay, shot: Shot) {
   return {...point,earlier:{value,day:replay.positions[old.position].state.board.day}};
 }
 
+export function raftBuilders(replay: Replay, shot: Shot) {
+  if (!shot.jointRaft) return;
+  const [start, end] = shot.jointRaft;
+  const actions = [replay.timeline[start], replay.timeline[end]];
+  const speaker = replay.timeline[shot.event]?.id;
+  if (shot.scene !== "duet" || shot.source !== "publicSpeech" || !(start < end && end <= shot.event) ||
+      actions.some(a => !a?.id || a.move?.type !== "act" || a.move.action !== "chop") ||
+      actions[0].id === actions[1].id || !actions.some(a=>a.id === speaker))
+    throw Error("一緒に木を切った２人の記録を指定してください");
+  const boards = actions.map(a => replay.positions[a.position].state.board);
+  const previous = actions.map(a => replay.positions[a.position-1].state.board);
+  const ids = replay.ids.filter(id => actions.some(a => a.id === id));
+  if (ids.length !== 2 || shot.to?.some(id=>!ids.includes(id)) ||
+      boards.some((b,i) => b.actionResult?.action !== "chop" ||
+        replay.ids[b.actionResult.actor] !== actions[i].id ||
+        previous[i].wood + b.actionResult.gain !== b.wood + 6*i) ||
+      boards[0].day !== boards[1].day || previous[0].wood !== 0 || boards[1].wood !== 0 ||
+      boards[0].wood <= 0 || previous[1].wood !== boards[0].wood ||
+      boards[0].rafts !== previous[0].rafts || previous[1].rafts !== boards[0].rafts ||
+      boards[1].rafts !== boards[0].rafts + 1)
+    throw Error("２人でいかだの１席を完成させた記録がありません");
+  return { ids, day: boards[1].day, seats: boards[1].rafts };
+}
+
 export function sourceText(replay: Replay, shot: Shot) {
   const e = replay.timeline[shot.event];
   if (!e) throw Error(`イベント #${shot.event} がありません`);
   if (!scenes.includes(shot.scene)) throw Error("画面名が不正です " + shot.scene);
+  if (shot.captionCuts && (!colorTable(replay.ids) || !shot.text || shot.breakAfter || !shot.captionCuts.length))
+    throw Error("字幕の切り替えは色駒の発声に指定し、固定改行と併用しないでください " + shot.event);
+  if (shot.delayTitle && (!shot.title || shot.scene!=="duet" || !shot.captionCuts?.length))
+    throw Error("会話の見出しと字幕の切り替えを指定してください " + shot.event);
   if (shot.prop) {
     const state=replay.positions[e.position].state;
     if (!["hook","duet"].includes(shot.scene) || shot.source!=="publicSpeech" || !e.id || !isPiece(e.id) ||
@@ -267,6 +322,7 @@ export function sourceText(replay: Replay, shot: Shot) {
     throw Error("強調する２人の信頼度の申告がありません " + shot.event);
   if ((shot.scene === "compare") !== !!shot.statement) throw Error("発言を対比する画面を指定してください " + shot.event);
   if (shot.change) trustChange(replay, shot);
+  if (shot.jointRaft) raftBuilders(replay, shot);
   if (shot.scene === "memento") {
     if (!shot.image || !illustrations.includes(shot.image) || shot.source !== "publicSpeech")
       throw Error("挿絵には実際の公開発言と対応する画像を指定してください " + shot.event);
@@ -276,6 +332,9 @@ export function sourceText(replay: Replay, shot: Shot) {
   if ((shot.source === "privateComment") !== (shot.scene === "aside") ||
       (shot.source === "review") !== (shot.scene === "interview"))
     throw Error(`公開範囲と画面が一致しません #${shot.event}`);
+  if (colorTable(replay.ids) && shot.source==="review" && shot.reviewIndex===1 && shot.partner &&
+      (!replay.ids.includes(shot.partner) || e.id===shot.partner || !shot.text.startsWith(ja(shot.partner))))
+    throw Error("信じた相手の名前から始まる回答を指定してください " + shot.event);
   if (shot.echo) {
     const other = replay.timeline[shot.echo.event];
     if (shot.scene !== "aside" || !shot.echo.text || shot.echo.event > shot.event ||

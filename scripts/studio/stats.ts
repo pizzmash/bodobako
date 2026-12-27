@@ -5,7 +5,7 @@ import type { Replay } from "./replay.js";
 export function summarize(replay: Replay) {
   const { ids, positions, timeline } = replay;
   const totals = Object.fromEntries(ids.map(id => [id, {
-    fish: 0, water: 0, chop: 0, search: 0, waterAdded: 0, foodAdded: 0, woodAdded: 0,
+    fish: 0, fishCaught: 0, water: 0, chop: 0, search: 0, waterAdded: 0, foodAdded: 0, woodAdded: 0,
     raftsBuilt: 0, directWater: 0, directFood: 0, cardsUsed: 0, given: 0,
   }]));
   const aid: { event: number; day: number; from: string; to: string; means: string }[] = [];
@@ -25,7 +25,12 @@ export function summarize(replay: Replay) {
     const note = (from: number, to: number, means: string) => {
       if (from !== to) aid.push({ event, day: b.day, from: ids[from], to: ids[to], means });
     };
-    if (m.type === "act") totals[id][m.action]++;
+    if (m.type === "act") {
+      totals[id][m.action]++;
+      // 手札から配った食料は釣果には入れない。
+      if (m.action === "fish" && b.actionResult?.action === "fish")
+        totals[id].fishCaught += b.actionResult.gain;
+    }
     if (m.type === "give") {
       totals[id].given += m.keys.length;
       note(i, m.target, "譲渡 " + m.keys.length + "枚");

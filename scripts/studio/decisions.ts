@@ -7,7 +7,7 @@ import type { Replay } from "./replay.js";
 // 省スペースの表示名だけを用意する。正式な名前、効果文と可否は shared の情報を使う。
 const short: Partial<Record<Kind, string>> = {
   bottle: "水ボトル", coconut: "ココナッツ", sandwich: "サンド", sardines: "イワシ缶",
-  venom: "解毒剤", basket: "果物かご", bbq: "人肉BBQ", pendulum: "振り子", key: "車の鍵",
+  venom: "解毒剤", basket: "バスケット", bbq: "人肉BBQ", pendulum: "振り子", key: "車の鍵",
   brush: "掃除ブラシ", game: "ボードゲーム", pants: "ボロパンツ", ticket: "当選券",
 };
 export const cardName = (k: Kind) => short[k] ?? hellapagosCards[k].name;
