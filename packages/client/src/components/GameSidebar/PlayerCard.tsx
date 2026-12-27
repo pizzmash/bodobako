@@ -106,7 +106,9 @@ export function PlayerCard({
         <span className="flex-1 truncate text-sm font-bold" title={playerName}>{playerName}</span>
         {isOnline === false && <span className="bb-muted shrink-0 text-xs">退出済み</span>}
         {isMe && <span className="bb-muted shrink-0 text-xs">あなた</span>}
-        {isCurrent && <span className="bb-seat-turn" style={{ color: playerLabelColor(accentColor) }}>手番</span>}
+        {isCurrent && (
+          <span className="bb-seat-turn" style={{ backgroundColor: playerLabelColor(accentColor) }}>手番</span>
+        )}
       </div>
       {children && <div className="relative mt-2">{children}</div>}
     </div>

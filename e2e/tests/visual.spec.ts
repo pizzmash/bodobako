@@ -75,6 +75,11 @@ async function inspect(page: Page, scene: string) {
   }
   await page.getByRole("button", { name: "プレイヤー", exact: true }).click();
   await expect(page.getByText("ゲームログ", { exact: true })).toBeVisible();
+  if (scene === "hyper-robot/solving") {
+    const next = page.locator('.bb-seat[aria-current="true"]');
+    await expect(next.getByRole("button", { name: "かえで の情報を表示" })).toBeVisible();
+    await expect(next.getByText("手番", { exact: true })).toBeVisible();
+  }
   await page.getByRole("button", { name: "ゲーム", exact: true }).click();
   await expect(page.getByText("ゲームログ", { exact: true })).not.toBeVisible();
   expect(errors).toEqual([]);
@@ -94,6 +99,8 @@ test.describe("スマホの盤面と手札", () => {
     const current = page.locator('.bb-seat[aria-current="true"]');
     await expect(current.getByText("手番", { exact: true })).toBeVisible();
     await expect(current.getByRole("button", { name: "あおい の情報を表示" })).toBeVisible();
+    await expect(current).toHaveCSS("box-shadow", "none");
+    await expect(current).toHaveCSS("border-left-width", "0px");
     await stabilizeFonts(page);
     await expect(page).toHaveScreenshot("player-cards-390.png", {
       animations: "disabled", maxDiffPixelRatio: 0.002,
