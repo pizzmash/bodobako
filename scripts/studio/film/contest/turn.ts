@@ -1,196 +1,111 @@
 import { actionNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
-import type { HellapagosAction as Action } from "../../../../packages/shared/src/games/hellapagos/types.js";
-import { actionOrder, actionsSoFar, atSeat, decisionAt, phaseLabel, weather, type SeatInfo } from "../../decisions.js";
+import { actionOrder, actionsSoFar, decisionAt, phaseLabel, weather } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
 import { ja, palette, ballDelay, choiceDelay, fallTime, fps, resultFrame, revealAfter, runInfo } from "../script.js";
-import { brief, gearLine, strip } from "./deck.js";
 import { seatX } from "./stage.js";
-import { actionPicture, aqua, edge, floor, header, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, top, white } from "./skin.js";
+import { sceneBase, aqua, edge, floor, header, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, top, white } from "./skin.js";
 
-function menu(d: Director, items: SeatInfo["actions"], y: number, choice?: Action, extra = 0) {
-  const since = d.t - choiceDelay(d.c);
-  for (const [i, option] of items.entries()) {
-    const selected = choice === option.action, live = selected && since >= 0;
-    const w = 445, h = 158;
-    const x = 43 + i*463;
-    const dy = y + (live ? -8*pop(since/.31) : 0);
-    const color = live ? sun : option.ok ? paper : "#728399";
-    plate(d,x,dy,w,h,color,20);
-    if (live) d.rect(x-3,dy-3,w+6,h+6,"#00000000",20,sun,6);
-    d.group(() => {
-      d.rect(x+9,dy+9,144,h-18,navy,13);
-      d.g.clip();
-      actionPicture(d,option.action,x+9,dy+9,144,h-18);
-      if (!option.ok) d.rect(x+9,dy+9,144,h-18,"#0c1927bb");
-    });
-    d.text(option.name,x+294,dy+50,46,edge,"center","Display",256);
-    const value = option.ok || option.value === "山札なし" ? option.value : "指定対象外";
-    d.text(value,x+295,dy+113,39,navy,"center","Heavy",259);
-    if (live) {
-      const word = choice === "chop" ? "追加 " + extra + " 本" : "選択";
-      const width = choice === "chop" ? 169 : 100;
-      d.rect(x+9,dy+95,width,54,edge,9);
-      d.text(word,x+9+width/2,dy+121,33,sun,"center","Heavy",width-8);
-    }
-  }
-}
 
 type Turn = ReturnType<typeof decisionAt>;
 
-// 数字（釣り）と色（伐採）を混同しない。玉が現れる前には結果を印字しない。
+// 釣りは数字、森では色。判定が終わるまでは選んだ行動だけを見せる。
 function balls(d: Director, values: number[], fish: boolean, since: number) {
-  const w = Math.min(161,530/values.length);
+  const w = Math.min(233,855/values.length);
   for (const [i,value] of values.entries()) {
     const t=since-i*ballDelay;
     if (t<0)continue;
-    const x=779+(i-(values.length-1)/2)*w;
-    const y=315-(t<fallTime?104*(1-(t/fallTime)**2):Math.abs(Math.sin((t-fallTime)*19))*22*Math.exp(-6*(t-fallTime)));
-    const black=value===3, r=w*.433;
-    d.circle(x,323,r,"#030b1c64");
-    d.circle(x,y,r,black?edge:white,black?"#ffa18d":"#bcd7e5",6);
+    const x=1264+(i-(values.length-1)/2)*w;
+    const y=383-(t<fallTime?110*(1-(t/fallTime)**2):Math.abs(Math.sin((t-fallTime)*19))*22*Math.exp(-6*(t-fallTime)));
+    const black=value===3, r=w*.426;
+    d.circle(x,403,r,"#030b1c64");
+    d.circle(x,y,r,black?edge:white,black?"#ffa18d":"#bcd7e5",7);
     d.circle(x-w*.18,y-w*.23,w*.067,black?"#969db2":"#fcda91");
-    d.text(fish?value:black?"黒":"白",x,y+2,fish?w*.65:w*.46,black?white:navy,"center",fish?"Digits":"Heavy");
+    if(fish)d.text(value,x,y+2,w*.65,black?white:navy,"center","Digits");
   }
 }
 
-function status(d: Director,pick: Turn,ready:boolean,since:number){
-  const {before,after,action,outcome,extra,result,snake,card}=pick;
-  const fish=action==="fish", chop=action==="chop";
-  const call=(title:string,line:string,color:string,center=false)=>{
-    const x=center?1175:1073,w=center?1240:774;
-    d.text(title,x,241,center?81:79,color,center?"center":"left","Display",w);
-    d.text(line,x,349,49,pale,center?"center":"left","Heavy",w);
-  };
-  if(since<0){
-    const living=before.seats.filter(s=>!s.death).length;
-    const gap=living-before.food;
-    const deficit=gap>0?"今夜の食料　あと"+gap+"人分":before.water<living?"今夜の水　あと"+(living-before.water)+"人分":
-      "今夜の水と食料は足りている";
-    const forced=before.forced?"指定された行動は"+actionNames[before.forced]:"４つの行動から１つ選ぶ";
-    const title=before.forced?forced:d.c.detail || deficit;
-    call(title,before.forced?"振り子の効果でほかの行動は選べない":forced,
-      before.forced || gap>0 || before.water<living ? sun:white,true);
-    return;
-  }
-  if(result.balls.length)balls(d,result.balls,fish,since);
-  if(card){
-    d.group(()=>{
-      d.g.translate(782,277);
-      const age=since-revealAfter(0);
-      const open=.07+.93*ease(Math.abs(age)/.17);
-      d.g.scale(open,1);
-      plate(d,-116,-122,232,244,ready?paper:panel);
-      if(ready)d.item(card.kind,0,0,204);
-      else{
-        d.rect(-104,-110,208,220,"#193455",18,aqua,4);
-        if(open>.3)d.text("？",0,0,116,sun,"center","Display");
-      }
-    });
-  }
-  if(!ready){
-    call(actionNames[action],chop?"追加"+extra+"本に挑戦":fish?"玉の数字が釣果に":card?"自分の手札に１枚":"今日は雨量 "+weather(before).rain,white,!card&&!result.balls.length);
-    return;
-  }
-  if(card){
-    const hint=card.kind==="shell"?"使用日、投票では選ばれない":
-      card.kind==="pills"?"最大３人から１枚ずつ奪う":brief(card.kind);
-    return call(card.name+" を入手",hint,sun);
-  }
-  if(fish)return call(result.gain+"匹 釣れた","食料　"+before.food+" → "+after.food,sun);
-  if(chop){
-    const text=result.built?"いかだ　"+before.rafts+" → "+after.rafts+" 人分":"木材　"+before.wood+" → "+after.wood+" 本";
-    if(snake)return call("黒玉！　毒ヘビ","解毒剤がなければマヒ","#ff8678");
-    return call("木を "+(after.wood-before.wood+result.built*6)+" 本入手",text,sun,!result.balls.length);
-  }
-  d.item("bottle",757,272,202);
-  call(outcome,"水　"+before.water+" → "+after.water,sun);
-}
-
-// 人の並びを保ったまま水汲みだけを連続再生。各人の選択肢と手札はその手番で復元。
 function water(d:Director,pick:Turn,ready:boolean){
   const {c,replay}=d;
   const info=runInfo(replay,c)!;
   const start=replay.positions[info.start].state.board.water;
   const b=ready?pick.after:pick.before;
   const completed=c.run!.slice(0,info.index+Number(ready)).map(event=>replay.timeline[event].id);
-  d.rect(0,top,W,318,"#06172ad1");
+  d.text("水",697,207,95,white,"center","Display",154,11,edge);
+  d.text(start,871,207,148,pale,"center","Digits",178,12,edge);
+  d.text("→",1032,207,92,aqua,"center","Heavy",127,12,edge);
+  d.text(b.water,1212,207,158,aqua,"center","Digits",228,15,edge);
   for(const [i,id] of replay.ids.entries()){
     const now=id===pick.id,done=completed.includes(id);
-    const x=seatX(replay.ids,id), color=palette[player(id)].color;
+    const x=seatX(replay.ids,id);
     const out=!!b.seats[i].death;
-    if(now)d.rect(x-172,131,344,290,color+"2c",23,color,6);
     d.group(()=>{
       if(!done&&!now)d.g.globalAlpha=.58;
-      pawn(d,id,x,335,now?194:158,(2-i)*.22,{out,signal:now&&ready});
+      pawn(d,id,x,658,now?340:297,(2-i)*.22,{out,signal:now&&ready});
+      if(done)d.item("bottle",x+106,556,116);
+      label(d,id,x-89,724,178,74,"",out);
     });
-    if(done)d.item("bottle",x+99,219,89);
-    if(now)label(d,id,x-121,375,242,62,"の手番");
-    else d.text(ja(id),x,375,44,color,"center","Display");
   }
-  d.text(start===b.water?"水　開始 "+start:"水　"+start+" → "+b.water,79,537,66,aqua,"left","Display",365);
+}
+
+function find(d:Director,pick:Turn,ready:boolean,since:number) {
+  const card=pick.card!;
+  d.group(()=>{
+    const flip=since-revealAfter(0);
+    d.g.translate(1264,469);
+    d.g.scale(.07+.93*ease(Math.abs(flip)/.17),1);
+    plate(d,-188,-229,376,458,ready?paper:panel,24);
+    if(ready){
+      d.item(card.kind,0,-51,279);
+      d.text(card.name,0,145,69,navy,"center","Display",337);
+    } else {
+      d.rect(-169,-210,338,420,"#193455",19,aqua,5);
+      d.text("？",0,0,163,sun,"center","Display");
+    }
+  });
 }
 
 export function turn(d: Director) {
   const {c,replay,t}=d;
   const pick=decisionAt(replay,c.event);
-  const {before,after,id,seat,result,action,extra,snake,card}=pick;
-  const accent=palette[player(id)].color;
+  const {before,after,id,result,action,extra,snake,card}=pick;
   const since=t-choiceDelay(c);
   const ready=t>=resultFrame(replay,c)/fps;
-  header(d,ready?after:before,"手番",ready?before:undefined);
-  d.rect(0,top,W,floor-top,"#07172bda");
-  if(c.run)water(d,pick,ready);
-  else{
-    d.shape([0,top,510,top,452,611,0,611],accent+"35");
-    const lift=ready?Math.sin(Math.PI*ease((since-revealAfter(result.balls.length))/.43)):0;
-    const hit=ready&&snake;
-    pawn(d,id,235,475-21*lift,336,.68,{signal:ready&&!snake,
-      tilt:hit?-.17:0,mood:hit?"surprised":ready&&result.built?"happy":undefined});
-    label(d,id,64,544,340,87,"の手番");
-    status(d,pick,ready,since);
-  }
-  const hand=ready&&card?atSeat(replay,d.e.position,id):seat;
-  d.rect(492,433,1369,3,"#6389a780");
-  d.text(ja(id)+"の手札　"+hand.cards.length+"枚",508,475,41,white,"left","Heavy",560);
-  if(hand.gear.length)d.text(gearLine(hand),1855,476,39,aqua,"right","Heavy",791);
-  strip(d,hand,509,558,1357,111,false,ready?card?.kind:undefined);
-  menu(d,seat.actions,655,action,extra);
+  sceneBase(d);
+  if(c.run)return water(d,pick,ready);
+  const lift=ready?Math.sin(Math.PI*ease((since-revealAfter(result.balls.length))/.43)):0;
+  const hit=ready&&snake;
+  pawn(d,id,514,658-21*lift,525,.68,{signal:ready&&!snake,
+    tilt:hit?-.17:0,mood:hit?"surprised":ready&&result.built?"happy":undefined});
+  label(d,id,392,726,244,88);
+  const fish=action==="fish",chop=action==="chop";
+  const title=actionNames[action]+(chop&&extra?"　追加"+extra+"本":"");
+  d.text(title,1264,132,79,white,"center","Display",951,13,edge);
+  if(card)return find(d,pick,ready,since);
+  if(result.balls.length)balls(d,result.balls,fish,since);
+  else d.item(chop?"wood":"bottle",1264,375,248);
+  if(!ready)return;
+  const gain=after.wood-before.wood+result.built*6;
+  const text=fish?result.gain+"匹":chop?snake?"毒ヘビ！":result.built?"いかだ ＋"+result.built:"木 ＋"+gain:"水 ＋"+result.gain;
+  d.text(text,1264,629-17*lift,113,snake?red:sun,"center","Display",969,18,edge);
 }
 
 export function day(d: Director) {
-  const { b, e, c } = d;
+  const { b, c } = d;
   const { sky, name, rain } = weather(b);
-  const title = sky === "storm" ? "嵐　最後の１日" : c.title ?? name;
-  const leader = b.seats[b.leader].id;
-  const danger = sky === "storm";
-  const stripe = danger ? "#ff7861" : sun;
-  d.shade(0,0,W,floor,["#051830c7","#04142346","#00142b64","#03172fb3"]);
-  d.rect(0,0,W,130,navy);
-  d.text(c.label ?? "ヘルパゴス",63,65,49,white,"left","Display",405);
-  d.text("リーダー",521,65,40,pale,"left");
-  label(d,leader,725,66,149,65);
-  d.text("雨量 "+(rain ?? "？"),985,65,49,aqua,"left");
-  d.text(danger ? "今日が出航期限" : "水汲み１回で水が増える量",1846,65,39,white,"right","Heavy",565);
-  const enter = ease(d.t/.54);
-  d.ribbon(41 - 250*(1-enter),209,690,180,stripe);
-  d.text(b.day+"日目",378 - 250*(1-enter),289,128,edge,"center","Display",563);
-  d.text(title,790,288,109,white,"left","Display",1040,17,edge);
-  d.text(c.detail ?? (danger ? "配給のあと、出航できない人は敗北" :
-    "行動順　時計回りで１人ずつ"),83,454,43,white,"left","Heavy",1724,9,edge);
+  const danger=sky==="storm";
+  const title=danger?"嵐が来た":c.title??name+"　雨量 "+rain;
+  sceneBase(d);
+  const enter=ease(d.t/.45);
+  d.text(title,960,203+36*(1-enter),113,white,"center","Display",1355,19,edge);
   for (const [i,p] of b.seats.entries()) {
-    const color = palette[player(p.id)].color;
-    const stat = atSeat(d.replay,e.position,p.id);
-    const x = seatX(d.replay.ids,p.id);
-    const dy = 790 + (1-pop((d.t-.065*i)/.52))*87;
-    const inactive = !!(p.death || p.recoverDay);
-    pawn(d,p.id,x,dy-61,209,(2-i)*.28,{out:!!p.death});
-    const hand = stat.cards.length;
-    const action = p.death ? "脱落" : p.recoverDay ? "マヒ・休み" : (b.turns.indexOf(i)+1)+"番　"+hand+"枚";
-    plate(d,x-150,dy-68,300,75,inactive ? pale : color,18);
-    d.text(ja(p.id),x-103,dy-32,42,navy,"center","Display");
-    d.rect(x-57,dy-52,3,43,navy+"66");
-    d.text(action,x+44,dy-31,35,edge,"center","Heavy",184);
+    const x=seatX(d.replay.ids,p.id);
+    const dy=650+(1-pop((d.t-.052*i)/.45))*53;
+    const inactive=!!(p.death||p.recoverDay);
+    const first=b.turns[0]===i;
+    pawn(d,p.id,x,dy,first?359:292,(2-i)*.28,{out:!!p.death,signal:first});
+    const action=p.death?"脱落":p.recoverDay?"休み":b.turns.indexOf(i)+1+"番";
+    label(d,p.id,x-132,719,264,76," "+action,inactive);
   }
 }
 

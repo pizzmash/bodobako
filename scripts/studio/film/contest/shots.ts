@@ -3,7 +3,7 @@ import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, W } from "../paint.js";
 import { fps, ja, palette } from "../script.js";
-import { aqua, edge, floor, header, label, pale, pawn, player, red, sun, tab, top, white } from "./skin.js";
+import { aqua, edge, floor, header, label, sceneBase, pale, pawn, player, red, sun, tab, top, white } from "./skin.js";
 
 // 同じ局面で提出された譲渡と発砲。発言だけから譲渡の意図を推定しない。
 export function attemptedReturn(r: Replay, event: number) {
@@ -60,30 +60,26 @@ export function bulletHistory(r: Replay, event: number) {
 
 // １枚目で同時に提出した２人、２枚目では解決順と結果を見せる。
 export function collision(d: Director) {
-  const { from, to, turn } = attemptedReturn(d.replay, d.c.event);
-  const second = d.c.page === 1;
-  header(d, d.b, "同時入力");
-  d.rect(0,top,W,floor-top,"#05172bec");
-  d.text(second ? "先に処理されたのは、どっち？" : "同じ局面で２人が選んだ手", 76,202,66,white,"left","Display",1361);
-  tab(d,1530,202,319,71,"第"+turn+"巡",second ? sun : aqua);
-  const people = [to,from];
+  const { from, to } = attemptedReturn(d.replay, d.c.event);
+  const show=d.c.page===1;
+  sceneBase(d);
+  const title=show?"リーダーの"+ja(to)+"が先":"２人は、同時に動いた";
+  d.text(title,W/2,127,80,white,"center","Display",1138,15,edge);
+  const people=[from,to].sort((a,b)=>d.replay.ids.indexOf(a)-d.replay.ids.indexOf(b));
   for (const [i,id] of people.entries()) {
-    const x = 68+i*923;
-    const tone = palette[player(id)];
-    const turnOn = second && d.t >= .18 + i*.86;
-    const y = 293 + 28*(1-ease((d.t-(second?0:i*.11))/.33));
-    d.rect(x,y,860,394,tone.dark+"64",29,turnOn ? i ? red : sun : tone.color,6);
-    pawn(d,id,x+162,y+267,236,.81,{mute:true});
-    label(d,id,x+73,y+320,182,76);
-    const heading = i ? "弾丸を１枚" : "リーダー";
-    d.text(heading,x+493,y+80,44,tone.color,"left","Heavy",349);
-    d.item(i ? "bullet" : "gun",x+404,y+122,157);
-    d.text(ja(people[1-i])+(i ? "に渡す" : "を撃つ"),x+490,y+166,73,white,"left","Display",339,6,edge);
-    const text = !second ? "操作を提出" : turnOn ? i ? "保留　譲渡できず" : "先に発砲" : "処理待ち";
-    tab(d,x+344,y+300,473,99,text,turnOn ? i ? red : sun : pale,.58);
+    const firing=id===to;
+    const side=i?-1:1;
+    const x=521+i*878;
+    const color=palette[player(id)].color;
+    const t=show?ease((d.t-.21)/.21):0;
+    d.group(()=>{
+      if(!firing)d.g.globalAlpha=1-.56*t;
+      d.rect(x-392,244,784,502,color+"29",29,color,6);
+      pawn(d,id,x-side*130,572,316,side*.72,{mute:true,signal:true});
+      d.item(firing?"gun":"bullet",x+side*171,430,192+33*t*Number(firing));
+      d.text(ja(id)+(firing?"が撃つ":"が弾を返す"),x,653,71,white,"center","Display",687,10,edge);
+    });
   }
-  d.text(second ? "リーダーから席順に処理。被弾中は譲渡できない" : "同じ巡に提出した手の一部。相手の操作は見えない",
-    W/2,772,48,second ? sun : aqua,"center","Heavy",1758);
 }
 
 export function ammunition(d: Director) {

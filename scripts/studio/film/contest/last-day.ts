@@ -1,0 +1,93 @@
+import { living } from "../../../../packages/shared/src/games/hellapagos/common.js";
+import type { Director } from "../director.js";
+import { ease, W } from "../paint.js";
+import { ja } from "../script.js";
+import { islandCard } from "./principles.js";
+import { actionPicture, aqua, edge, floor, label, navy, pale, paper, pawn, plate, red, sceneBase, sun, white } from "./skin.js";
+
+export function costs(d:Director){
+  sceneBase(d);
+  const reduced=d.c.page===1;
+  const n=living(d.b).length;
+  d.text("１人につき、２回分",W/2,151,87,white,"center","Display",1117,12,edge);
+  for(const [i,title] of ["夜の配給","船に積む分"].entries()){
+    const x=598+724*i;
+    const t=reduced?ease((d.t-.78-i*.23)/.58):0;
+    const y=482+t*44;
+    plate(d,x-293,y-204,586,408,navy,29);
+    d.text(title,x,y-110,66,white,"center","Display",521);
+    d.item("bottle",x-126,y+61,194);
+    d.item("sandwich",x+126,y+61,194);
+    if(reduced && t>.5)d.text("＋１人分",x,y+60,96,sun,"center","Display",540,20,edge);
+  }
+  if(!reduced)d.text("＋",W/2,492,85,aqua);
+  else d.text(n+"人 → "+(n-1)+"人",W/2,275,54,sun,"center","Display",514,11,edge);
+}
+
+export function basket(d:Director) {
+  sceneBase(d);
+  islandCard(d,"basket",537,432,411,"果物かご");
+  d.text("配給は終わる",1260,325,87,white,"center","Display",884,12,edge);
+  if(d.t>1.5)d.text("水も食料も０",1260,532,101,sun,"center","Display",911,14,edge);
+}
+
+export function origin(d:Director){
+  sceneBase(d);
+  const lift=15*Math.sin(3*d.t);
+  d.g.globalAlpha=.42;
+  d.rect(0,0,W,floor,navy);
+  d.g.globalAlpha=1;
+  d.item("bullet",960,398+lift,395);
+  d.text("３発目の弾は、どこから？",960,694,83,white,"center","Display",1577,12,edge);
+}
+
+// ここで比較するのは、３人で夜を越した後の２人分と１人分。分数の一覧は作らない。
+export function bridge(d:Director){
+  sceneBase(d);
+  const { c,b }=d;
+  const n=living(b).length;
+  const goal=n+2;
+  if(!c.page){
+    d.text("２人で帰るには",960,139,89,white,"center","Display",1002,16,edge);
+    d.text(n+"人分",526,394,106,sun,"center","Display",446,16,edge);
+    d.text("今夜",526,529,67,white,"center","Display",419,9,edge);
+    d.text("＋",755,411,88,white);
+    d.text("２人分",990,394,106,sun,"center","Display",446,16,edge);
+    d.text("出航",990,529,67,white,"center","Display",415,9,edge);
+    d.text("＝",1217,411,88,white);
+    d.item("bottle",1435,331,121);
+    d.item("sandwich",1435,499,121);
+    for(const y of [331,499])d.text(goal,1593,y,123,aqua,"center","Digits",191,12,edge);
+    return;
+  }
+  const fish=c.page===1;
+  const shown=fish?"３匹釣ってミルを使う":"水を汲む";
+  d.text(shown,W/2,144,81,white,"center","Display",1220,14,edge);
+  d.group(()=>{
+    d.rect(260,279,498,327,navy,30);
+    d.g.clip();
+    actionPicture(d,fish?"fish":"water",260,279,498,327);
+  });
+  d.text("→",930,442,111,pale);
+  d.text(fish?"２人分":"１人分",1387,437,139,sun,"center","Display",668,15,edge);
+  d.text(fish?"３匹は、６回に１回":"こちらは確実",1380,642,63,white,"center","Display",846,12,edge);
+}
+
+export function rescuePair(d:Director,id:string,exempt:string){
+  const water=d.b.need==="water";
+  const left=d.replay.ids.indexOf(id)<d.replay.ids.indexOf(exempt);
+  const t=ease((d.t-.15)/.49);
+  sceneBase(d);
+  for(const [who,x] of [[id,left?483:1437],[exempt,left?1437:483]] as const){
+    pawn(d,who,x,609,412,x<W/2 ? .73 : -.73,{mute:true});
+    label(d,who,x-109,701,218,79);
+  }
+  if(water){
+    const sign=left?1:-1;
+    islandCard(d,"dirty",W/2+sign*156*(1-t),407,320,"にごった水",paper);
+    d.text("渡す？",W/2,700,73,sun,"center","Display",582,10,edge);
+  }else{
+    d.text(ja(exempt)+"は免除",W/2,359,81,white,"center","Display",506,12,edge);
+    d.text(ja(id)+"だけが候補",W/2,514,78,red,"center","Display",584,12,edge);
+  }
+}

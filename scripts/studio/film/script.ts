@@ -1,6 +1,7 @@
 import type { HellapagosKind } from "../../../packages/shared/src/games/hellapagos/cards.js";
 import type { Decision } from "../match.js";
 import type { Replay } from "../replay.js";
+import type { Prop } from "./piece.js";
 
 export const fps = 30;
 export const votesPerSecond = 2.3;
@@ -58,6 +59,7 @@ export interface Shot {
   // 同じ巡の公開発言から採用したもの。見せる順番は応答順を意味しない。
   simultaneous?: number[];
   topicCard?: HellapagosKind;
+  prop?: Prop;
   // 実際の譲渡のイベント番号。銃弾の受け取りを発言と合わせて振り返る。
   received?: number[];
   pledges?: {event:number; text:string; to:Piece; spare:Piece[]}[];
@@ -87,7 +89,8 @@ export interface Shot {
   transition?: boolean;
   // 実際の記録から抽出するルール解説の主題。
   rule?: "goal" | "action" | "ration" | "storm" | "wood" | "ballot" | "personal" | "gun" | "custom" |
-    "cost" | "minimum" | "shortfall" | "cards" | "simultaneous" | "lastChoice" | "gifts";
+    "cost" | "minimum" | "shortfall" | "cards" | "simultaneous" | "lastChoice" | "gifts" |
+    "escape" | "seats" | "deadline" | "jobs" | "pocket" | "firearm" | "portions" | "provisions" | "scarcity" | "stock" | "risk" | "armor" | "surplus" | "mill" | "costs" | "basket" | "origin" | "bridge";
 }
 
 export interface Clip extends Shot {
@@ -200,6 +203,13 @@ export function sourceText(replay: Replay, shot: Shot) {
   const e = replay.timeline[shot.event];
   if (!e) throw Error(`イベント #${shot.event} がありません`);
   if (!scenes.includes(shot.scene)) throw Error("画面名が不正です " + shot.scene);
+  if (shot.prop) {
+    const state=replay.positions[e.position].state;
+    if (!["hook","duet"].includes(shot.scene) || shot.source!=="publicSpeech" || !e.id || !isPiece(e.id) ||
+        !(shot.prop==="rod" ? shot.text.includes("釣") :
+          shot.prop==="pistol" && state.hands[replay.ids.indexOf(e.id)].some(k=>k.kind==="gun")))
+      throw Error("予告の小道具と引用を確認してください "+shot.event);
+  }
   if (shot.to || shot.simultaneous) {
     const to = shot.to;
     if (shot.source !== "publicSpeech" || !colorTable(replay.ids) || !to ||

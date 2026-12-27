@@ -57,7 +57,7 @@ export function guideData(replay: Replay, clips: Clip[]) {
     return { time:c.start/fps, still:Math.min(c.frames/2,c.transition ? 13 : 6)/fps,
       p:preview?0:e.position-(before||pills?1:0), event:c.event, who:isPiece(who??"") ? who : undefined,
       flip:reveal===undefined?undefined:(c.start+Math.ceil(reveal*fps))/fps,
-      result:before&&c.narrateAt==="result"?(c.start+resultFrame(replay,c))/fps:undefined,
+      result:before?(c.start+resultFrame(replay,c))/fps:undefined,
       covered:preview?"予告中　初期手札":pills?"睡眠薬の使用前":c.scene==="shoot"?"射撃直前の局面":
         c.scene==="vote"?"開票前の局面":"札を渡す直前の局面",
       speech,preview,pills,

@@ -1,3 +1,4 @@
+import { rescuePair } from "./last-day.js";
 import { supplies, type HellapagosKind as Kind } from "../../../../packages/shared/src/games/hellapagos/cards.js";
 import { actionNames, supplyNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
 import { atSeat, cardName, decisionAt, modeNames } from "../../decisions.js";
@@ -82,6 +83,11 @@ export function provisions(r: Replay, p: number, key?: Shot["resource"]) {
 export function rescue(d: Director) {
   const {b,c,e,replay}=d;
   const {resource,rows}=provisions(replay,e.position,c.resource);
+  if (b.voyage && b.immune!==null && b.nominee!==null && b.need===resource &&
+      (resource==="water" && rows[b.immune].possible && rows[b.immune].seat.cards.some(k=>k.kind==="dirty") ||
+       resource==="food" && !rows.some(r=>r.possible) && b.seats.filter(s=>!s.death).length===2)){
+    return rescuePair(d,replay.ids[b.nominee],replay.ids[b.immune]);
+  }
   const name=supplyNames[resource];
   header(d,b,b.voyage?"航海用":"配給用");
   d.rect(0,top,W,floor-top,"#031728f2");

@@ -3,7 +3,8 @@ import { atSeat, cardName, type SeatInfo } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
 import { ja, palette } from "../script.js";
-import { edge, floor, header, label, lanyard, navy, pale, paper, pawn, plate, player, red, sun, top, white, aqua } from "./skin.js";
+import { islandCard } from "./principles.js";
+import { sceneBase, tab, edge, floor, header, label, lanyard, navy, pale, paper, pawn, plate, player, red, sun, top, white, aqua } from "./skin.js";
 
 export function groups(seat: SeatInfo) {
   const result: (SeatInfo["cards"][number] & { count: number })[] = [];
@@ -134,7 +135,62 @@ export function strip(d: Director, seat: SeatInfo, x: number, y: number, w: numb
   }));
 }
 
+// ここで意味を持つ札だけを、持ち主と一緒に見せる。複数の人は必ず着席順。
+function highlights(d:Director){
+  const entries=d.c.highlights!;
+  sceneBase(d);
+  const seats=d.replay.ids.filter(id=>entries.some(v=>v.id===id));
+  const w=Math.min(W/seats.length,962);
+  if(d.c.title)d.text(d.c.title,W/2,115,77,white,"center","Display",1131,15,edge);
+  for(const [i,id] of seats.entries()){
+    const cards=entries.filter(v=>v.id===id);
+    const x=W/2+(i-(seats.length-1)/2)*w;
+    const y=483;
+    const size=Math.min(365,(w-199)/cards.length*.85);
+    const single=seats.length===1;
+    const offset=single?440:w*.174;
+    const px=x-offset;
+    pawn(d,id,px,638,single?492:335,.51,{mute:true});
+    label(d,id,px-94,710,188,74);
+    const start=x+(single?244:w*.194)-(cards.length-1)*size*.5;
+    for(const [j,{kind,at}] of cards.entries()){
+      const t=at===0 ? 1 : d.t-at;
+      const k=start+j*size;
+      const visible=t>=0;
+      d.group(()=>{
+        d.g.translate(k,y);
+        d.g.scale(.06+.94*ease(Math.abs(t)/.155),1);
+        if(!visible){
+          plate(d,-size*.46,-size*.58,size*.92,size*1.16,"#233755",24);
+          d.star(0,0,size*.244,aqua);
+        } else islandCard(d,kind,0,0,size*.92,cardName(kind));
+      });
+    }
+  }
+}
+
+function thought(d:Director){
+  const {c,focus}=d;
+  const who=palette[player(focus)];
+  const related=c.topicCard;
+  d.shade(0,0,W,floor,["#1d0d34ed",who.dark+"9b","#190f2ef7"]);
+  d.group(()=>{
+    d.g.translate(W/2,513);
+    d.g.rotate(.06*d.t);
+    for(let i=0;i<29;i++){
+      d.g.rotate(Math.PI*2/29);
+      d.shape([0,0,1257,0,1257,88],"#ffffff09");
+    }
+  });
+  const x=related?655:W/2;
+  tab(d,62,99,413,87,ja(focus)+"の心の声",who.color);
+  pawn(d,focus,x,780,740,related ? .61 : .11);
+  if(related)islandCard(d,related,1351,435,390,cardName(related));
+}
+
+
 export function inventory(d: Director) {
+  if (d.c.page===1 && d.c.highlights?.length) return highlights(d);
   header(d,d.b,d.c.label ?? "手札一覧");
   d.rect(0,top,W,floor-top,"#07192ce9");
   const lead = 107;
@@ -176,44 +232,18 @@ export function inventory(d: Director) {
 
 export function focusHand(d: Director) {
   const { focus, e, c, b } = d;
+  if(c.scene==="aside")return thought(d);
   const seat = atSeat(d.replay,e.position,focus);
   const color = palette[player(focus)].color;
-  header(d,b,c.scene === "aside" ? "非公開" : c.label ?? phaseLabelForSeat(seat));
-  const secret = c.scene === "aside";
-  d.rect(0,top,W,floor-top,secret ? "#190e2ff0" : "#07162bc2");
+  header(d,b,c.label ?? phaseLabelForSeat(seat));
+  d.rect(0,top,W,floor-top,"#07162bc2");
   d.shape([0,top,612,top,490,floor,0,floor],color+"41");
-  label(d,focus,107,206,333,81,secret ? "の本音" : "の視点");
-  pawn(d,focus,275,784,488+.035*d.level*450,.76);
-  if (c.echo) {
-    const when = d.replay.timeline[c.echo.event];
-    const day = d.replay.positions[when.position].state.board.day;
-    d.text(day+"日目に"+ja(focus)+"が言ったこと",646,198,39,pale,"left");
-    d.text("「"+c.echo.text+"」",647,307,73,white,"left","Display",1182);
-    d.rect(637,393,1198,4,color);
-    heading(d,seat,642,471,1198);
-    strip(d,seat,641,620,1211,202);
-  } else {
-    heading(d,seat,649,204,1180);
-    deck(d,seat,642,266,1193,324);
-    d.text(c.title ?? (secret ? "対戦相手には聞こえない声" : "この時点の持ち札"),
-      644,674,49,c.title ? color : white,"left","Display",1193);
-    if (c.detail) d.text(c.detail,645,760,39,white,"left","Heavy",1192);
-    else {
-      const trust = d.e.trust[focus] ?? {};
-      const has = Object.keys(trust).length > 0;
-      if (has) {
-        d.text("信頼度",645,760,34,pale,"left");
-        d.replay.ids.filter(other=>other!==focus).forEach((other,i) => {
-          const x = 819+i*245;
-          const col = palette[player(other)].color;
-          d.text(ja(other),x,760,37,col,"left");
-          d.rect(x+61,755,100,11,"#758394",5);
-          if (trust[other]) d.rect(x+61,755,trust[other]*ease(d.t/.45),11,col,5);
-          d.text(trust[other] ?? "—",x+178,760,41,white,"left","Digits");
-        });
-      }
-    }
-  }
+  label(d,focus,107,206,333,81,"の視点");
+  pawn(d,focus,275,784,488,.76);
+  heading(d,seat,649,204,1180);
+  deck(d,seat,642,266,1193,324);
+  if (c.title) d.text(c.title,644,674,49,color,"left","Display",1193);
+  if (c.detail) d.text(c.detail,645,760,39,white,"left","Heavy",1192);
 }
 
 function phaseLabelForSeat(seat: SeatInfo) {

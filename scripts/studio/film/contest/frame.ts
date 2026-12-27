@@ -1,3 +1,6 @@
+import { basket, bridge, costs, origin } from "./last-day.js";
+import { armor, mill, risk, seatsLeft, stock } from "./stakes.js";
+import { closeUp, instruction, principle } from "./principles.js";
 import type { Director } from "../director.js";
 import { ledger, polls, trustHistory } from "../charts.js";
 import { focusHand, inventory } from "./deck.js";
@@ -16,9 +19,21 @@ export function contestFrame(d: Director) {
   d.backdrop();
   switch (c.scene) {
     case "title": opening(d); break;
-    case "cast": cast(d); break;
-    case "rule": rules(d); break;
-    case "table": case "hook": case "duet": conversation(d); break;
+    case "cast": if (c.page) instruction(d); else cast(d); break;
+    case "rule":
+      if (c.rule==="risk") risk(d);
+      else if (c.rule==="armor") armor(d);
+      else if (c.rule==="stock") stock(d);
+      else if (c.rule==="surplus") seatsLeft(d);
+      else if (c.rule==="mill") mill(d);
+      else if (c.rule==="costs") costs(d);
+      else if (c.rule==="basket") basket(d);
+      else if (c.rule==="origin") origin(d);
+      else if (c.rule==="bridge") bridge(d);
+      else if (!principle(d)) rules(d);
+      break;
+    case "hook": if (c.prop) closeUp(d); else conversation(d); break;
+    case "table": case "duet": if (c.prop) closeUp(d); else conversation(d); break;
     case "interview": interview(d); break;
     case "card": cardPlay(d); break;
     case "vote": vote(d); break;

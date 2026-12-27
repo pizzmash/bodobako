@@ -91,6 +91,15 @@ export function header(d: Director, b: HellapagosBoard, title = phaseLabel(b), p
   }
 }
 
+// 視線を置く場所を揃える。常設する情報は日付に限り、数字は変化に意味がある時だけ出す。
+export function sceneBase(d:Director,beside=""){
+  d.shade(0,0,W,floor,["#031730ad","#0616268e","#051528dc"]);
+  const danger=d.sky==="storm";
+  d.ribbon(-67,43,433,106,danger?"#ff856d":sun);
+  d.text(d.b.day+"日目",160,94,64,edge,"center","Display",287);
+  if(beside)d.text(beside,399,94,54,white,"left","Display",1267,10,edge);
+}
+
 export function lineBand(d: Director) {
   const { c, e } = d;
   d.rect(0,floor,W,H-floor,"#071326");

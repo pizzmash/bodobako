@@ -1,46 +1,30 @@
+import { islandCard } from "./principles.js";
 import { decisionAt } from "../../decisions.js";
 import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, W } from "../paint.js";
-import { ja, palette, trustChange, type Shot } from "../script.js";
-import { aqua, edge, floor, label, navy, pale, panel, paper, pawn, plate, player, red, sun, tab, white } from "./skin.js";
+import { ja, fps, palette, trustChange, type Shot } from "../script.js";
+import { sceneBase, aqua, edge, floor, label, navy, pawn, plate, red, sun, tab, white } from "./skin.js";
 import { seatX } from "./stage.js";
 
 // 本人が他の１人につけた点数。起点を初日の点数と取り違えないよう、１回の変化だけを示す。
 export function confidence(d:Director){
   const {focus,replay,c}=d;
   const v=trustChange(replay,c)!;
-  const a=seatX(replay.ids,focus)<seatX(replay.ids,v.target)?301:1619;
-  const z=W-a;
-  const col=palette[player(focus)].color;
-  const t=ease((d.t-.54)/.72),decreased=v.after<v.before;
-  d.rect(0,0,W,floor,"#08152adb");
-  tab(d,64,103,333,91,d.b.day+"日目",col);
-  d.text(c.title??v.label,455,101,66,white,"left","Display",1305);
-  for(const [x,id] of [[a,focus],[z,v.target]] as const){
-    d.circle(x,412,209,palette[player(id)].dark+"50");
-    pawn(d,id,x,603,390,Math.sign(W/2-x)*.8,{mute:true});
-    label(d,id,x-114,662,228,84);
+  const a=seatX(replay.ids,focus)<seatX(replay.ids,v.target)?330:1590;
+  const change=ease((d.t-c.frames/fps*.56)/.65);
+  sceneBase(d);
+  d.text(ja(focus)+"が"+ja(v.target)+"につけた信頼度",W/2,154,76,white,"center","Display",1133,15,edge);
+  for(const [x,id] of [[a,focus],[W-a,v.target]] as const){
+    pawn(d,id,x,607,416,Math.sign(W/2-x)*.8,{mute:true});
+    label(d,id,x-114,692,228,84);
   }
-  d.text(ja(focus)+"が"+ja(v.target)+"につけた信頼度",W/2,264,68,white,"center","Display",836);
-  const past="earlier" in v && v.earlier;
-  if(past){
-    d.text(past.day+"日目",653,346,36,pale);
-    d.text(past.value,653,438,126,aqua,"center","Digits");
-    d.text("→",813,434,78,white);
-  }
-  const left=past?966:702, right=past?1277:1214;
-  d.text("直前",left,346,36,pale);
-  d.text("今回",right,346,36,pale);
-  d.text(v.before,left,445,126,pale,"center","Digits");
-  d.text("→",(left+right)/2,433,81,white);
-  d.text(v.after,right,445,126+15*t,decreased?"#ff8b73":aqua,"center","Digits");
-  const x=575,w=770;
-  d.rect(x,557,w,55,"#364963",18);
-  d.rect(x,557,w*v.before/100,55,"#8296ac",18);
-  const now=v.before+(v.after-v.before)*t;
-  if(now>0)d.rect(x,557,w*now/100,55,decreased?red:aqua,18);
-  d.text(c.detail??"本人が申告した点数　100点満点",W/2,731,43,pale,"center","Heavy",930);
+  const x=615,w=690;
+  const now=Math.round(v.before+(v.after-v.before)*change);
+  const tone=now<25?red:aqua;
+  d.text(now,W/2,407,227,tone,"center","Digits",703,12,edge);
+  d.rect(x,561,w,54,navy,23);
+  if(now>0)d.rect(x,561,w*now/100,54,tone,23);
 }
 
 // 実際に誰を撃ったかは、その時点までの処理だけを参照する。
@@ -54,27 +38,23 @@ export function pledge(d:Director){
     if(hit?.type==="shot")shots.add(replay.ids[hit.target]);
   }
   const common=rows[0].spare.find(id=>rows[1].spare.includes(id));
-  d.rect(0,0,W,floor,"#07172be0");
-  label(d,focus,65,99,190,85);
-  d.text(c.title??"弾をもらうための２つの約束",313,98,67,white,"left","Display",1470);
+  sceneBase(d);
+  d.text(c.title??"紫の約束",W/2,127,82,white,"center","Display",1181,15,edge);
   for(const [i,row] of rows.entries()){
-    const y=313+i*239;
+    const y=358+i*259;
     const tint=palette[row.to].color;
-    const slide=27*(1-ease((d.t-.11*i)/.36));
-    d.rect(64,y-105,1792,210,panel,26,tint,5);
-    pawn(d,row.to,195,y+30,133,.51,{mute:true});
-    label(d,row.to,107,y+58,176,65,"へ");
-    d.text("「"+row.text+"」",348+slide,y,70,white,"left","Display",874);
+    d.rect(311,y-109,1298,218,tint+"21",26,tint,5);
+    d.text(ja(row.to)+"との約束",610,y,70,tint,"center","Display",502,9,edge);
     const order=row.spare.slice().sort((a,b)=>Number(a===common)-Number(b===common));
     for(const [j,id] of order.entries()){
-      const x=1383+294*j,hit=shots.has(id);
-      const shade=hit?"#ef645b":id===common?sun:pale;
-      d.rect(x-137,y-87,274,174,hit?"#512236":navy,18,shade,hit?6:3);
-      label(d,id,x-90,y-33,180,69);
-      d.text(hit?"撃った":"残す約束",x,y+45,43,shade,"center","Display");
+      const x=1030+357*j,hit=shots.has(id);
+      const mark=id===common && d.t>1;
+      if(mark) d.rect(x-139,y-86,278,172,"#f7cc3948",26,sun,5);
+      pawn(d,id,x-49,y+76,164,.24,{mute:true,out:hit});
+      d.text(ja(id),x+74,y,63,hit?red:white,"center","Display",66);
+      if(hit) d.shape([x-136,y+56,x+121,y-83,x+134,y-59,x-122,y+82],red);
     }
   }
-  d.text(c.detail??(common?"両方に名前があるのは "+ja(common):"発言は全員に公開"),W/2,743,54,sun,"center","Display",1755);
 }
 
 // サンドの共有、礼の言葉、船から引いた弾、実際に消費した弾を、同じ収録内の記録で照合する。
@@ -107,22 +87,22 @@ export function recallEvidence(r:Replay,c:Shot){
 }
 
 export function recall(d:Director){
-  const v=recallEvidence(d.replay,d.c);
-  const {giver,shooter,day,today}=v;
-  d.rect(0,0,W,floor,"#091629e9");
-  tab(d,64,105,294,91,"回想",sun);
-  d.text(d.c.title??"あの弾を、どうやって手に入れた？",415,102,69,white,"left","Display",1433);
-  const middle=[ja(giver)+"が分けた",ja(shooter)+"が船で拾った",ja(giver)+"を撃った"];
-  const bottom=["食料 "+v.low+" → "+v.high,"１発の弾","同じ弾"];
-  for(const [i,kind] of (["sandwich","bullet","gun"] as const).entries()){
-    const x=337+622*i;
-    const y=415+25*(1-ease((d.t-.14*i)/.31));
-    plate(d,x-259,y-218,518,451,paper,24);
-    d.text((i===2?today:day)+"日目",x,y-158,47,edge,"center","Heavy");
-    d.item(kind,x,y-19,194);
-    d.text(middle[i],x,y+114,50,edge,"center","Display",486);
-    d.text(bottom[i],x,y+186,44,navy);
-    if(i<2)d.text("→",x+311,y,71,sun);
-  }
-  d.text(ja(shooter)+"「"+v.quote+"」",W/2,749,55,aqua,"center","Heavy",1750);
+  const {giver,shooter,day}=recallEvidence(d.replay,d.c);
+  const search=d.c.page===2;
+  const id=search?shooter:giver;
+  d.image("shore",0,0,W,floor);
+  d.shade(0,0,W,floor,["#201333ab","#511b1445","#141127ed"]);
+  tab(d,58,109,450,97,"回想　"+day+"日目");
+  pawn(d,id,584,662,483,.74,{mood:"happy",mute:true});
+  label(d,id,473,725,222,80);
+  const turn=search?ease((d.t-1.96)/.27):1;
+  d.group(()=>{
+    d.g.translate(1318,439);
+    d.g.scale(.03+.97*Math.abs(1-2*turn),1);
+    if(turn<.5){
+      plate(d,-194,-241,388,482,navy);
+      d.star(0,0,105,aqua);
+    }else if(search)islandCard(d,"bullet",0,0,388,"弾");
+    else islandCard(d,"sandwich",0,0,388,"サンド");
+  });
 }

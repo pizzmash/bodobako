@@ -1,13 +1,14 @@
-import { living, shortage, supplyNames } from "../../../../packages/shared/src/games/hellapagos/common.js";
+import { living } from "../../../../packages/shared/src/games/hellapagos/common.js";
 import type { HellapagosBoard } from "../../../../packages/shared/src/games/hellapagos/types.js";
 import { atSeat, cardName } from "../../decisions.js";
 import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
 import { crystalDelay, ja, lastVoter, muzzleTime, palette, votesPerSecond } from "../script.js";
+import { islandCard } from "./principles.js";
 import { seated } from "./stage.js";
 import { gearLine, strip } from "./deck.js";
-import { aqua, edge, floor, header, label, navy, pale, paper, pawn, player, red, sun, tab, top, white } from "./skin.js";
+import { aqua, edge, floor, header, label, sceneBase, navy, pale, paper, pawn, player, red, sun, tab, top, white } from "./skin.js";
 
 // 投票先の列は開票された分のみ。棍棒を途中で装備しても、その時の投票記録の票数で扱う。
 export function revealedVotes(b: HellapagosBoard) {
@@ -35,71 +36,39 @@ export function vote(d: Director) {
   const id=(i: number)=>b.seats[i].id;
   const color=(i: number)=>palette[player(id(i))].color;
   const tally=(i: number)=>reveal.reduce((total,r)=>total+(r.to===i?r.weight:0),0);
-  const total=reveal.reduce((sum,r)=>sum+r.weight,0);
-  header(d,b,"第"+b.round+"回投票");
-  d.rect(0,top,W,floor-top,"#061323ed");
-  const need=(b.voyage?"航海の":"今日の")+supplyNames[b.need]+"が"+shortage(b,b.need)+"人分不足";
-  d.text(need,70,196,56,sun,"left","Display",904);
-  const verdict = !n?"秘密投票":b.phase==="crystal"||waiting ? "水晶玉の票を待つ" : !done ? (n?"開票中":"秘密投票") :
-    b.nominee!==null ? ja(id(b.nominee))+"を指名" : b.phase==="tie" ? "同票　リーダーが決める" : "投票結果";
-  d.text(verdict,1837,193,54,done?red:white,"right","Display",785);
-  const voters=[...poll.voters].sort((a,b)=>a-b);
   const candidates=[...poll.candidates].sort((a,b)=>a-b);
-  const step=Math.min(144,456/Math.max(voters.length,candidates.length));
-  const yAt=(i:number)=>302+step*(i+.5);
-  const height=step*.905;
-  d.rect(1036,261,3,485,"#38536f");
-  d.text("投票者",89,267,39,pale,"left");
-  d.text(n?"誰を外す？":"選べる相手",542,267,39,pale,"left");
-  d.text(n?"得票":"投票の条件",1100,267,39,pale,"left");
-  voters.forEach((from,i)=>{
-    const v=reveal.find(row=>row.from===from);
-    const y=yAt(i);
-    d.rect(70,y-height/2,899,height,i%2?"#193146":"#152639",16);
-    if(from===last)d.rect(70,y-height/2,899,height,"#ffce1626",16,sun,4);
-    const size=Math.min(height-6,114);
-    pawn(d,id(from),144,y+size/2,size,.57,{mute:true});
-    d.text(ja(id(from)),249,y,53,color(from),"center","Display");
-    if(from===poll.double || from===poll.crystal){
-      const marks=[from===poll.double?"棍棒":"",from===poll.crystal?"水晶玉":""].filter(Boolean);
-      d.text(marks.join("・"),379,y,36,pale,"center","Heavy",157);
+  const voters=[...poll.voters].sort((a,b)=>a-b);
+  sceneBase(d);
+  if(!animate&&!entries.length){
+    d.text("投票で、誰を外す？",W/2,144,80,white,"center","Display",1143,17,edge);
+    for(const [i,from] of voters.entries()){
+      const pitch=1680/voters.length,x=120+pitch*(i+.5);
+      const safe=!candidates.includes(from);
+      const size=Math.min(336,pitch*.79);
+      pawn(d,id(from),x,535,size,0,{mute:true});
+      label(d,id(from),x-92,593,184,82);
+      d.text(safe?"免除":"候補",x,722,61,safe?aqua:sun,"center","Display",pitch-32,11,edge);
     }
-    d.text("→",506,y,51,v||!n?white:"#5b748c");
-    if(!v){
-      if(!n){
-        const choices=candidates.filter(z=>from!==z);
-        const text=choices.map(z=>ja(id(z))).join("・");
-        d.text(text+(choices.length===1?" だけ":" から選ぶ"),756,y,50,choices.length===1?white:sun,"center","Heavy",376);
-      }else d.text(poll.crystal===from?"開票後に投票":"非公開",749,y,41,pale);
-      return;
+    return;
+  }
+  d.text(done?"投票結果":b.phase==="crystal"||waiting?"開票":"投票",W/2,127,79,white,"center","Display",1111,14,edge);
+  const pitch=1632/candidates.length;
+  for(const [i,to] of candidates.entries()){
+    const x=144+pitch*(i+.5);
+    const count=tally(to), nominated=done&&b.nominee===to;
+    const size=Math.min(311,pitch*.7);
+    pawn(d,id(to),x-82,507,size,.37,{mute:true});
+    label(d,id(to),x-175,549,186,76);
+    d.text(count+"票",x+pitch*.235,393,101,nominated?red:sun,"center","Display",pitch*.34,12,edge);
+    const marks=reveal.filter(v=>v.to===to).flatMap(v=>Array.from({length:v.weight},()=>v.from));
+    const spacing=Math.min(147,(pitch-99)/Math.max(1,marks.length));
+    for(const [j,from] of marks.entries()){
+      const dx=x+(j-(marks.length-1)/2)*spacing;
+      d.rect(dx-spacing*.44,652,.88*spacing,90,color(from),20,edge,5);
+      d.text(ja(id(from)),dx,696,61,edge,"center","Display",spacing*.8);
     }
-    const start=last===undefined?openAt+entries.findIndex(row=>row.from===from)/votesPerSecond:from===last?crystalDelay:-1;
-    const offset=animate?55*(1-ease((d.t-start)/.27)):0;
-    label(d,id(v.to),574+offset,y,173,Math.min(87,height-14));
-    d.text(v.weight+" 票",881,y,52,v.weight>1?sun:white);
-  });
-  if(!n){
-    d.text("自分には投票できない",1102,374,52,white,"left","Heavy",722);
-    d.text("候補　"+candidates.map(i=>ja(id(i))).join("・"),1102,501,55,sun,"left","Display",734);
-    if(poll.double!==null)
-      d.text(ja(id(poll.double))+"は棍棒で２票",1102,631,51,white,"left","Heavy",731);
-  }else candidates.forEach((to,i)=>{
-    const count=tally(to);
-    const y=yAt(i);
-    const nominated=done&&b.nominee===to;
-    if(nominated || (done && b.phase==="tie" && poll.tied.includes(to)))
-      d.rect(1081,y-height/2,751,height,"#ff525227",16,red,3);
-    d.text(ja(id(to)),1162,y,58,color(to),"center","Display");
-    d.rect(1234,y-16,406,32,"#32445a",12);
-    if(count)d.rect(1234,y-16,406*count/Math.max(total,1),32,color(to),12);
-    d.text(count,1761,y,73,nominated?red:paper,"center","Digits",91);
-  });
-  const note=waiting ? ja(id(last))+"は先に開いた票を見てから投票できる" :
-    n<entries.length ? "最多票で指名　同票ならリーダーが決定" :
-    c.detail ?? (b.phase==="crystal" ? ja(id(poll.crystal!))+"は水晶玉で開票後に投票" :
-    b.phase==="tie" && done ? "リーダーの"+ja(id(b.leader))+"が同票から１人を指名" :
-    done && b.nominee!==null ? "指名後もカードで救済できる" : "自分を外す票は入れられない");
-  d.text(note,W/2,796,45,aqua,"center","Heavy",1768);
+    if(nominated)d.rect(x-pitch*.45,227,pitch*.90,561,"#ff7c6c11",38,red,8);
+  }
 }
 
 export function exit(d: Director) {
@@ -110,8 +79,7 @@ export function exit(d: Director) {
   const reason=b.seats[losses[0]].death!.reason;
   const whom=losses.map(i=>ja(b.seats[i].id)).join("・");
   const phase=d.t>.53;
-  header(d,phase?b:old.board,"脱落");
-  d.rect(0,top,W,floor-top,"#130d1deb");
+  d.rect(0,0,W,floor,"#130d1dd7");
   for(let i=0;i<25;i++){
     const dx=(i*121+d.t*23)%2707-240;
     d.shape([dx,top,dx+28,top,dx-229,floor,dx-257,floor],"#ff6e6e0b");
@@ -129,22 +97,16 @@ export function exit(d: Director) {
 
 // 命中・防御を先取りしない。発砲と処理結果は別の操作。
 export function shot(d: Director) {
-  const { b,c,e,replay }=d;
+  const { b,e,replay }=d;
   const q=b.interrupt;
   if(q?.type!=="shot"||e.move?.type!=="use"||e.move.mode!=="shoot")throw Error("発砲の局面を指定してください");
   const from=replay.ids[q.by],to=replay.ids[q.target];
-  const seat=atSeat(replay,e.position,to);
-  const shield=seat.cards.some(v=>v.modes.includes("block"));
   const fired=d.t>=muzzleTime;
-  const before=replay.positions[e.position-1].state.board;
-  header(d,fired?b:before,"射撃");
   seated(d,[from],fired?[to]:[],"shoot");
-  if(!fired){
-    d.text(ja(from)+"が銃を構える",W/2,198,76,white,"center","Display",1640,14,edge);
-    return;
-  }
-  d.text(ja(from)+" が "+ja(to)+" を撃つ",72,198,78,white,"left","Display",870,14,edge);
-  d.text(ja(to)+(shield?"はトタン板で防げる":"は防げない"),1847,201,61,shield?aqua:"#ff867d","right","Heavy",840,13,edge);
+  const n=replay.timeline.slice(0,d.c.event+1).filter(m=>m.move?.type==="use"&&m.move.mode==="shoot").length;
+  d.ribbon(-67,43,433,106,"#ff856d");
+  d.text(n+"発目",160,94,66,edge,"center","Display");
+  if(fired)d.text(ja(from)+" が "+ja(to)+" を撃つ",W/2,129,93,white,"center","Display",1030,17,edge);
 }
 
 // 手札キーは持ち主が変わるたびに更新される。収録後に実物の通し番号で移動先を確かめる。
@@ -222,10 +184,51 @@ export function spoils(d: Director) {
   const {b,c}=d;
   const list=receipts(d.replay,c.event);
   if(!list.length)throw Error("他人に渡ったカードがありません "+c.event);
+  const change=pillTransfers(d.replay,c.event,list);
+  if(change && c.page){
+    // 使用時に３枚の結果をまとめて明かさない。席の並びを維持したまま１枚ずつ開く。
+    const count=c.page-1;
+    if(count>change.rows.length)throw Error("奪った札の枚数を超えています");
+    sceneBase(d);
+    for(const [i,{from,card}] of change.rows.entries()){
+      const x=373+i*587;
+      const show=i<count;
+      const now=i===count-1;
+      const t=now ? ease(d.t/.22) : 1;
+      label(d,from,x-129,255,258,85,"から");
+      d.group(()=>{
+        d.g.translate(x,548);
+        d.g.scale(.06+.94*t,1);
+        if(show)islandCard(d,card.kind,0,0,319,card.name,now?sun:paper);
+        else{
+          d.rect(-159,-198,318,396,"#153858",31,pale,6);
+          d.star(0,0,90,aqua);
+        }
+      });
+    }
+    return;
+  }
+  if(!change && list.length===1){
+    const {from,to,acquired}=list[0];
+    const left=d.replay.ids.indexOf(from)<d.replay.ids.indexOf(to);
+    const departed=!!b.seats[d.replay.ids.indexOf(from)].death;
+    const shown=acquired.cards.find(v=>v.kind===c.topicCard)??acquired.cards[0];
+    sceneBase(d);
+    for(const [id,x] of [[from,left?409:1511],[to,left?1511:409]] as const){
+      const out=id===from&&departed;
+      pawn(d,id,x,608,387,x<960 ? .7 : -.7,{out});
+      label(d,id,x-107,693,214,82,"",out);
+    }
+    const x=960+(left?1:-1)*244*(ease(d.t/1.31)-.5);
+    islandCard(d,shown.kind,x,386,281,shown.name);
+    const amount=acquired.cards.length;
+    const caption=amount>1?"手札"+amount+"枚":shown.name;
+    d.text((left?"":"←　")+caption+(left?"　→":""),960,701,69,sun,"center","Display",758,12,edge);
+    return;
+  }
   header(d,b,"札の移動");
   d.rect(0,top,W,floor-top,"#091427ed");
   d.text(c.title??"誰の手に渡った？",70,204,65,white,"left","Display",1032);
-  const change=pillTransfers(d.replay,c.event,list);
   const detail=change?"睡眠薬で１人から１枚ずつ":"手札と、装備していた銃の移動先";
   d.text(c.detail??detail,1833,207,38,aqua,"right","Heavy",708);
   if(change)return pills(d,change);
@@ -256,7 +259,7 @@ export function spoils(d: Director) {
 }
 
 export function exchange(d: Director) {
-  const { e,b,c,replay }=d;
+  const { e,c,replay }=d;
   const m=e.move;
   if(!m||!e.id||!["give","trade","accept","dismiss"].includes(m.type)) throw Error("受け渡しを指定してください");
   const before=replay.positions[e.position-1].state;
@@ -268,9 +271,8 @@ export function exchange(d: Director) {
   const first=offer?.keys??(m.type==="give"||m.type==="trade"?m.keys:[]);
   const second=m.type==="accept"?m.keys:[];
   const body=m.type==="give"?"譲渡":m.type==="trade"?"伏せて交換を提案":m.type==="accept"?"交換成立":"交換の取り消し";
-  header(d,b,"受け渡し");
-  d.rect(0,top,W,floor-top,"#061523e0");
-  d.text(c.title??body,W/2,216,65,white,"center","Display",1672);
+  sceneBase(d);
+  if(m.type!=="give"||c.title)d.text(c.title??body,W/2,145,65,white,"center","Display",1045);
   const direction=Math.sign(to-from);
   const left=direction>0?a:z, right=direction>0?z:a;
   pawn(d,left,310,618,319,.8,{signal:left===a||!!second.length});
@@ -294,9 +296,9 @@ export function exchange(d: Director) {
     const x=W/2-direction*218*(1-ease(d.t/.53));
     d.text(direction>0?"→":"←",W/2,652,81,sun);
     d.group(()=>{
-      d.g.translate(x,445);
+      d.g.translate(x,409);
       const width=.05+.95*ease(Math.abs(elapsed)/.18);
-      d.g.scale(width,1);
+      d.g.scale(width*1.32,1.32);
       d.rect(-135,-165,270,330,open?paper:"#233f61",24,open?sun:pale,7);
       if(open){
         d.item(card.kind,0,-39,202);
@@ -311,5 +313,5 @@ export function exchange(d: Director) {
   }
   if(second.length)band(to,second,-direction,608);
   else if(m.type==="trade")d.text("希望　"+m.requested+"枚",W/2,590,51,pale);
-  d.text(c.detail??"中身は当事者以外には非公開",W/2,779,47,aqua,"center","Heavy",1680);
+  if(c.detail)d.text(c.detail,W/2,779,47,aqua,"center","Heavy",1680);
 }

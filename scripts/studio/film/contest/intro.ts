@@ -28,7 +28,7 @@ export function opening(d: Director) {
   const x = 75 - (1-enter)*144;
   d.text(c.title ?? "全員、",x,351,141,white,"left","Display",1040,18,edge);
   d.text(c.detail ?? "自分が勝つ。",x,538,145,sun,"left","Display",1077,22,edge);
-  d.text(c.items?.[0] ?? "同じAIが５人で対戦",x+10,715,52,aqua,"left","Heavy",1040,10,edge);
+  if (!c.items || c.items.length) d.text(c.items?.[0] ?? "同じAIが５人で対戦",x+10,715,52,aqua,"left","Heavy",1040,10,edge);
   const offsets = [[1271,432,286],[1640,453,327],[1231,753,321],[1713,778,297],[1478,700,403]];
   replay.ids.forEach((id,i) => {
     const [x,bottom,height] = offsets[i];
@@ -200,37 +200,52 @@ export function rules(d: Director) {
 }
 
 export function finalBoard(d: Director) {
-  const { b, c, replay } = d;
+  const { b, replay } = d;
   if(!b.outcome)throw Error("結果は終局後です");
-  const reason=b.outcome.reason;
-  d.shade(0,0,W,floor,["#040e1de7","#061c32ab","#051529bb"]);
-  tab(d,75,108,330,89,"対戦結果");
-  d.text(c.title ?? reason,461,106,81,white,"left","Display",1324);
+  const { escaped }=b.outcome;
+  d.shade(0,0,W,floor,["#040e1d96","#061c325b","#051529bf"]);
+  const result=escaped.length?escaped.map(i=>ja(replay.ids[i])).join("・")+" が脱出":"全員脱落";
+  d.text(result,W/2,156,104,sun,"center","Display",1691,17,edge);
   for(const [i,id] of replay.ids.entries()) {
-    const x=seatX(replay.ids,id), p=b.seats[i], escape=b.outcome.escaped.includes(i);
-    const dy=(1-pop((d.t-.08*i)/.52))*46;
-    const color = palette[player(id)].color;
-    pawn(d,id,x,477+dy,253,(2-i)*.2,{out:!!p.death,mute:true,signal:escape});
-    label(d,id,x-85,526,169,70);
-    d.text(escape ? "勝利" : "敗北",x,624,62,escape ? sun : white,"center","Display",315,9,edge);
-    const str=p.death ? p.death.day+"日目・"+p.death.reason : escape?"島を脱出":"島に残る";
-    d.text(str,x,714,37,color,"center","Heavy",337,7,edge);
+    const x=seatX(replay.ids,id), escape=escaped.includes(i);
+    const wave=9*Math.sin(d.t*1.8+.54*i);
+    const height=escape?366:208;
+    d.group(()=>{
+      if(!escape)d.g.globalAlpha=.6;
+      pawn(d,id,x,644+(escape?wave:0),height,(2-i)*.2,{out:!!b.seats[i].death,mute:true,signal:escape});
+      label(d,id,x-92,710,184,75,"",!escape);
+    });
   }
 }
 
 export function finish(d: Director) {
   const { c,replay }=d;
-  d.shade(0,0,W,H,["#031427fa","#081629cf","#04152d33"],true);
-  d.text(c.label ?? "ボド箱　ヘルパゴス",94,128,44,aqua,"left","Heavy",1519);
-  d.text(c.title ?? "５人の対局を終えて",84,300,97,white,"left","Display",1687,14,edge);
-  if(c.detail)d.text(c.detail,95,456,59,sun,"left","Heavy",1730,8,edge);
-  (c.items??[]).forEach((text,i)=>d.text(text,99,560+75*i,43,white,"left","Heavy",1667,6,edge));
-  if(!c.text) {
-    for(const [i,id] of replay.ids.entries()){
-      pawn(d,id,411+275*i,967,195,(2-i)*.28,{mute:true});
-      d.text(ja(id),411+275*i,1011,58,palette[player(id)].color,"center","Heavy",209,5,edge);
+  d.shade(0,0,W,H,["#031427e8","#081629ac","#04152d44"],true);
+  if(c.scene==="credits"){
+    d.text(c.title??"ヘルパゴス",W/2,164,94,white,"center","Display",1488,16,edge);
+    d.text(c.detail??"音声合成　VOICEVOX Nemo",W/2,318,66,sun,"center","Display",1624,13,edge);
+    (c.items??[]).forEach((text,i)=>d.text(text,W/2,433+66*i,50,white,"center","Heavy",1667,6,edge));
+    if((c.items?.length??0)<=2){
+      for(const [i,id] of replay.ids.entries()){
+        pawn(d,id,395+282*i,783,249,(2-i)*.28,{mood:"happy",signal:true,mute:true});
+      }
     }
-    const remain=(1-d.p)*c.frames/30;
+    const remain=(1-d.p)*c.frames/fps;
     if(remain<.95)d.rect(0,0,W,H,"rgba(6,15,27,"+(1-remain/.95)+")");
+    return;
+  }
+  const final=c.page===2;
+  const y=439+8*Math.sin(d.t*2);
+  d.text(c.title??"",W/2,159,102,sun,"center","Display",1525,17,edge);
+  if(!c.page){
+    d.item("bottle",726,y+53,285);
+    d.item("sandwich",1194,y+53,285);
+  }else if(!final){
+    for(let i=-1;i<=1;i++){
+      const t=pop((d.t-.19*(1+i))/.54);
+      if(t>0)d.item("bullet",960+349*i,y+53,t*279);
+    }
+  }else {
+    d.item("bullet",960,y+31,375);
   }
 }

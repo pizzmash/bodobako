@@ -1,7 +1,8 @@
+import { cardName } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, W } from "../paint.js";
 import { gifts, ja, muzzleTime, palette, type Clip } from "../script.js";
-import { aqua, edge, floor, label, navy, paper, pawn, player, red, sun, tab, top, white } from "./skin.js";
+import { aqua, edge, floor, label, navy, paper, pawn, player, red, sun, white } from "./skin.js";
 
 // 会話も譲渡も発砲も、席の左右は初めに紹介した順。脱落しても席を詰めない。
 export function seatX(ids: string[], id: string) {
@@ -20,16 +21,23 @@ export function participants(c: Pick<Clip,"speaker"|"second"|"to"|"partner"|"foc
 const tint=(id:string)=>palette[player(id)].color;
 type Activity="say"|"shoot"|"watch";
 
-function arrow(d:Director, a:number, z:number, y:number, color:string, activity:Activity) {
+function projectile(d:Director,a:number,z:number,y:number) {
   const dir=Math.sign(z-a);
-  const tip=z-dir*105, start=a+dir*102;
-  const t=ease((d.t-(activity==="shoot"?muzzleTime:0))/.31);
-  const x=start+(tip-start)*t;
+  const start=a+dir*102;
+  const x=start+(z-dir*105-start)*ease((d.t-muzzleTime)/.31);
   if (Math.abs(x-start)<40) return;
-  const width=activity==="say"?11:15;
-  for(const [pad,ink] of [[5,edge],[0,color]] as const){
-    d.rect(Math.min(start,x-28*dir),y-width/2-pad,Math.abs(x-start)-28,width+pad*2,ink,5);
+  for(const [pad,ink] of [[5,edge],[0,sun]] as const){
+    d.rect(Math.min(start,x-28*dir),y-7-pad,Math.abs(x-start)-28,14+pad*2,ink,5);
     d.shape([x-(40+pad)*dir,y-25-1.5*pad,x+(6+pad*2)*dir,y,x-(40+pad)*dir,y+25+1.5*pad],ink);
+  }
+}
+
+function call(d:Director,x:number,y:number,color:string) {
+  d.rect(x-86,y-39,172,77,color,31,edge,5);
+  d.shape([x-20,y+32,x,y+55,x+20,y+32],color);
+  for(let j=-3;j<=3;j++){
+    const h=11+(51-11*Math.abs(j))*d.level*(.86+.14*Math.sin(10*d.t+j));
+    d.rect(x+j*18-6,y-h/2,12,h,edge,6);
   }
 }
 
@@ -42,7 +50,7 @@ export function seated(d:Director,from:string[],to:string[],activity:Activity="s
   const at=(id:string)=>seatX(ids,id);
   const mean=(list:string[])=>list.length?list.reduce((sum,id)=>sum+at(id),0)/list.length:W/2;
   const destination=mean(to), origin=mean(from);
-  d.shade(0,top,W,floor-top,[stage+"8c",stage+"31",stage+"64",edge+"fe"]);
+  d.shade(0,0,W,floor,[stage+"8c",stage+"31",stage+"64",edge+"fe"]);
   d.group(()=>{
     const g=d.g;
     g.translate(W/2,824);g.scale(1,.132);
@@ -51,14 +59,25 @@ export function seated(d:Director,from:string[],to:string[],activity:Activity="s
     d.circle(0,0,1160,"#0e333d","#6b9d9a",9);
   });
   const lane=333;
-  if(one && activity!=="watch")arrow(d,origin,destination,lane,talk?tint(from[0]):sun,activity);
+  if(one && activity==="shoot")projectile(d,origin,destination,lane);
+  if(one && talk){
+    // 言葉は点で結ぶ。発砲時の弾道とは異なる形と色にする。
+    const steps=Math.max(3,Math.round((Math.abs(origin-destination)-220)/34));
+    const direction=Math.sign(destination-origin);
+    for(let i=0;i<=steps;i++){
+      const t=i/steps;
+      const x=origin+110*direction+(destination-origin-220*direction)*t;
+      const y=lane-17*Math.sin(Math.PI*t);
+      d.circle(x,y,6,tint(from[0]),edge,2);
+    }
+  }
   for(const [i,id] of ids.entries()){
     const seat=d.b.seats[i];
     const x=at(id),isFrom=from.includes(id),isTo=to.includes(id);
     const active=isFrom||isTo;
     const color=tint(id), away=!!seat.death&&!salon;
     const bottom=687;
-    const size=away?146:isFrom?305:isTo?283:to.length?187:222;
+    const size=away?146:isFrom?334:isTo?299:to.length?200:238;
     const direction=(isFrom?destination:origin)-x;
     const face=Math.max(-.86,Math.min(.86,direction/447));
     if(active&&!away){
@@ -66,13 +85,7 @@ export function seated(d:Director,from:string[],to:string[],activity:Activity="s
       d.circle(x,551,radius+8,color+(isFrom?"34":"16"));
       d.circle(x,551,radius,color+(isFrom?"4b":"23"),color+(isFrom?"e8":"a8"),isFrom?6:4);
       if(talk&&isFrom){
-        d.rect(x-96,lane-36,192,72,color,24,edge,4);
-        d.shape([x-14,lane+33,x,lane+49,x+14,lane+33],color);
-        for(let j=0;j<3;j++){
-          const h=9+(j===1?31:15)*(d.level+.3);
-          d.rect(x-76+j*13,lane-h/2,8,h,edge,4);
-        }
-        d.text(from.length===1?"発言":"同時",x+22,lane-1,44,edge,"center","Heavy",116);
+        call(d,x,lane-16,color);
       }else if(talk&&isTo){
         d.rect(x-90,lane-35,180,70,navy,24,color,5);
         d.text(ja(id)+"へ",x,lane,46,color,"center","Heavy",151);
@@ -99,26 +112,13 @@ export function seated(d:Director,from:string[],to:string[],activity:Activity="s
   }
 }
 
-// 見出しには話題、発言者の上には声の印、呼びかけの相手には「〜へ」を出す。
-// 同時提出は実際の巡を照合し、画面で流す発言の順だけを示す。
+// 単独の発言は日付と顔だけで見せる。必要な場面だけ話題の札や状況を添える。
 export function conversation(d: Director) {
   const {c,e,b}=d, {from,to}=participants(c);
   const salon=e.stage==="salon",hook=c.scene==="hook",narrate=!c.source;
-  const group=c.simultaneous;
-  const pair=from.length===2;
-  d.rect(0,0,W,top,navy);
-  d.ribbon(-67,0,433,top,hook?red:salon?aqua:sun);
-  d.text(hook?"このあと":salon?"感想戦":b.day+"日目",160,54,60,edge,"center","Display",287);
-  d.text(c.label??(salon?"手札を見せ合ったあと":hook?"銃を持つのは紫":"島での相談"),401,54,52,
-    white,"left","Heavy",917);
-  if(group){
-    const n=group.indexOf(c.event)+1;
-    tab(d,1330,54,533,76,"同時提出　"+n+" / "+group.length,sun,.6);
-  }else{
-    const kind=narrate?"":pair?"声がそろう":salon?"全員で振り返る":"全員に公開";
-    d.text(kind,1833,54,50,aqua,"right","Heavy",488);
-  }
   seated(d,from,to,narrate?"watch":"say");
+  d.ribbon(-67,43,433,106,hook?red:salon?aqua:d.sky==="storm"?"#ff856d":sun);
+  d.text(hook?"このあと":salon?"感想戦":b.day+"日目",160,94,64,edge,"center","Display",287);
   if(c.received){
     const list=gifts(d.replay,c)!;
     const stock=d.state.hands[d.replay.ids.indexOf(c.speaker)];
@@ -140,16 +140,14 @@ export function conversation(d: Director) {
     });
   }
   const card=c.topicCard;
-  const aside=c.detail;
-  const title=c.title??(from.map(ja).join("と")+"の発言");
-  const x=aside?74:W/2;
-  const font=aside?74:82;
-  if(card){
-    const cx=aside?137:W/2-Math.min(734,72+[...title].length*font*.48);
-    d.circle(cx,200,62,paper,edge,5);
-    d.item(card,cx,199,102);
+  const title=c.title??(card?cardName(card):"");
+  if(title){
+    const x=card ? 1058 : W/2;
+    if(card){
+      const cx=x-116-Math.min(503,39*[...title].length);
+      d.circle(cx,155,79,paper,edge,6);
+      d.item(card,cx,155,142);
+    }
+    d.text(title,x,153,78,white,"center","Display",card?988:1154,15,edge);
   }
-  d.text(title,x+(card?(aside?152:74):0),198,font,white,aside?"left":"center","Display",
-    (aside?904:1734)-(card?135:0),14,edge);
-  if(aside)d.text(aside,1841,202,51,sun,"right","Heavy",823,10,edge);
 }
