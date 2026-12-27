@@ -121,10 +121,9 @@ def main(name):
             entries[root / f] = root / f
         for source in ["docs/studio/island02.md", "docs/studio/recut.md", "docs/studio/viewer.md",
                        "docs/games/hellapagos.md",
-                       ".agents/skills/bodobako-play/SKILL.md",
-                       ".agents/skills/bodobako-play/agents/openai.yaml",
-                       ".agents/skills/bodobako-video/SKILL.md",
-                       ".agents/skills/bodobako-video/agents/openai.yaml",
+                       *(f".agents/skills/bodobako-{role}/{leaf}"
+                         for role in ("play", "video")
+                         for leaf in ("SKILL.md", "agents/openai.yaml", "references/hellapagos.md")),
                        *(f"docs/games/hellapagos/{topic}.md" for topic in ["art", "cards", "survival", "examples", "online"])]:
             entries[Path(source)] = Path(source)
     for player in record["cast"]:

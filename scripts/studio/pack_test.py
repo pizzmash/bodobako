@@ -100,10 +100,10 @@ class PackTest(unittest.TestCase):
         self.timeline.write_text(json.dumps(cues))
         for sound in ["report", "thud", "bell"]:
             Path(".studio/sound/" + sound + ".wav").write_text(sound)
-        for name in ["docs/games/hellapagos.md", ".agents/skills/bodobako-play/SKILL.md",
-                     ".agents/skills/bodobako-play/agents/openai.yaml",
-                     ".agents/skills/bodobako-video/SKILL.md",
-                     ".agents/skills/bodobako-video/agents/openai.yaml",
+        for name in ["docs/games/hellapagos.md",
+                     *(f".agents/skills/bodobako-{role}/{leaf}"
+                       for role in ("play", "video")
+                       for leaf in ("SKILL.md", "agents/openai.yaml", "references/hellapagos.md", "references/other.md")),
                      *(f"docs/games/hellapagos/{topic}.md" for topic in ["art", "cards", "survival", "examples", "online"])]:
             path = Path(name)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -138,10 +138,12 @@ class PackTest(unittest.TestCase):
             self.assertIn(".studio/sound/bell.wav", private.namelist())
             self.assertIn('href="../../docs/games/hellapagos.md"', start)
             self.assertIn("docs/games/hellapagos/cards.md", private.namelist())
-            self.assertIn(".agents/skills/bodobako-play/SKILL.md", private.namelist())
-            for leaf in ["SKILL.md", "agents/openai.yaml"]:
-                path = ".agents/skills/bodobako-video/" + leaf
-                self.assertEqual(private.read(path), Path(path).read_bytes())
+            for role in ("play", "video"):
+                base = f".agents/skills/bodobako-{role}/"
+                self.assertNotIn(base + "references/other.md", private.namelist())
+                for leaf in ["SKILL.md", "agents/openai.yaml", "references/hellapagos.md"]:
+                    path = base + leaf
+                    self.assertEqual(private.read(path), Path(path).read_bytes())
             for k in cast:
                 self.assertIn("faces/" + k + ".png", start)
                 self.assertIn(".studio/mock/faces/" + k + ".png", private.namelist())
