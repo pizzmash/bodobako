@@ -1,3 +1,4 @@
+import { compareBand } from "./film/caption-audit.js";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { colorFixture } from "./fixture.js";
@@ -212,4 +213,33 @@ test("下の字幕は音声のある区間だけ。待ち時間や無言カッ�
   assert.deepEqual(subtitles(41,{...spoken,text:""}),[]);
   assert.equal(srt([spoken]),"1\n00:00:01,200 --> 00:00:02,000\n釣ります。\n");
   assert.equal(srt([base,{...spoken,voiceFrames:0}]),"");
+});
+
+test("書き出した字幕帯の空白・字幕残り・別の文字・圧縮誤差を区別する",()=>{
+  const none=new Uint8Array([18,18,19,19,18,18]);
+  const subtitle=new Uint8Array([18,89,145,19,184,18]);
+  const close=new Uint8Array([20,85,147,18,180,18]);
+  const different=new Uint8Array([18,18,185,151,89,18]);
+  assert.equal(compareBand(none),1);
+  assert.equal(compareBand(subtitle),0);
+  assert(compareBand(close,subtitle)>.99);
+  assert(compareBand(different,subtitle)<.975);
+  assert(compareBand(none,subtitle)<.975);
+  assert.equal(compareBand(new Uint8Array(6),subtitle),0);
+});
+
+test("過去の自分の発言でも、手元にない銃や別の手番を予告の絵に使わない",()=>{
+  const r=buildReplay(colorFixture());
+  const event=2;
+  const e=r.timeline[event];
+  const shot:Shot={event,scene:"hook",source:"publicSpeech",text:"今日は釣るよ。",prop:"rod"};
+  e.reply={...e.reply!,publicSpeech:shot.text};
+  assert.equal(sourceText(r,shot),e.id);
+  assert.throws(()=>sourceText(r,{...shot,scene:"day"}),/小道具/);
+  const hand=r.positions[e.position].state.hands[r.ids.indexOf(e.id!)];
+  const first=hand[0];
+  hand[0]={...first,kind:"basket"};
+  assert.throws(()=>sourceText(r,{...shot,prop:"pistol"}),/小道具/);
+  hand[0]={...first,kind:"gun"};
+  assert.equal(sourceText(r,{...shot,prop:"pistol"}),e.id);
 });

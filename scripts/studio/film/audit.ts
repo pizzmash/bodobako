@@ -4,6 +4,7 @@ import { inspect } from "./inspect.js";
 import { colorTable } from "./script.js";
 import { contestCoverage } from "./contest/coverage.js";
 import { inspectWipes } from "./transitions.js";
+import { inspectCaptions } from "./caption-audit.js";
 
 const name = process.argv[2];
 const replay = buildReplay(readRecord(name));
@@ -17,11 +18,20 @@ if (colorTable(replay.ids)) {
   writeFileSync(folder+"/qc/readability/wipes.json",JSON.stringify(wipes,null,2)+"\n",{mode:0o600});
   console.log("切り替え開始時の映り込み",wipes.filter(v=>!v.ok).length,"件 /",wipes.length,"か所");
   if (wipes.some(v=>!v.ok))process.exitCode=1;
+  inspectCaptions(replay,clips,folder+"/film/movie.mp4").then(band=>{
+    writeFileSync(folder+"/qc/readability/captions.json",JSON.stringify(band,null,2)+"\n",{mode:0o600});
+    console.log("字幕帯の一致",band.frames,"フレーム中",band.problems.length,"区間に差異");
+    if(band.problems.length)process.exitCode=1;
+  }).catch(error=>{
+    console.error(error);
+    process.exitCode=1;
+  });
   const coverage = contestCoverage(replay, clips);
   writeFileSync(folder + "/qc/coverage.json", JSON.stringify(coverage, null, 2), { mode: 0o600 });
   console.log("手番と投票の掲載範囲", coverage.summary);
-  const { missingActions, missingDays, missingVotes, omittedExits } = coverage.summary;
-  if (replay.version !== "fixture" && (missingActions.length || missingDays.length || missingVotes.length || omittedExits.length))
+  const { missingActions, missingDays, missingVotes, omittedExits, missingCards, missingTransfers, missingDistributions } = coverage.summary;
+  if (replay.version !== "fixture" && [missingActions, missingDays, missingVotes, omittedExits,
+      missingCards, missingTransfers, missingDistributions].some(list => list.length))
     process.exitCode = 1;
 }
 writeFileSync(folder + "/qc/report.json", JSON.stringify(report, null, 2), { mode: 0o600 });
