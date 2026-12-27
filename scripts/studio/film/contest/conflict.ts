@@ -100,7 +100,6 @@ export function vote(d: Director) {
     b.phase==="tie" && done ? "リーダーの"+ja(id(b.leader))+"が同票から１人を指名" :
     done && b.nominee!==null ? "指名後もカードで救済できる" : "自分を外す票は入れられない");
   d.text(note,W/2,796,45,aqua,"center","Heavy",1768);
-  return verdict;
 }
 
 export function exit(d: Director) {
@@ -126,7 +125,6 @@ export function exit(d: Director) {
   });
   d.text(whom+"　脱落",W/2,588,102,red,"center","Display",1722,13,edge);
   d.text(reason + "　／　残り " + living(b).length + " 人",W/2,746,55,white,"center","Heavy",1741);
-  return c.detail ?? (b.outcome ? b.outcome.reason : "手札の行き先は、脱落した理由で決まる");
 }
 
 // 命中・防御を先取りしない。発砲と処理結果は別の操作。
@@ -143,11 +141,10 @@ export function shot(d: Director) {
   seated(d,[from],fired?[to]:[],"shoot");
   if(!fired){
     d.text(ja(from)+"が銃を構える",W/2,198,76,white,"center","Display",1640,14,edge);
-    return "誰を狙う？";
+    return;
   }
   d.text(ja(from)+" が "+ja(to)+" を撃つ",72,198,78,white,"left","Display",870,14,edge);
   d.text(ja(to)+(shield?"はトタン板で防げる":"は防げない"),1847,201,61,shield?aqua:"#ff867d","right","Heavy",840,13,edge);
-  return c.detail ?? "マヒしていなければ、トタン板で１発を防げる";
 }
 
 // 手札キーは持ち主が変わるたびに更新される。収録後に実物の通し番号で移動先を確かめる。
@@ -315,5 +312,4 @@ export function exchange(d: Director) {
   if(second.length)band(to,second,-direction,608);
   else if(m.type==="trade")d.text("希望　"+m.requested+"枚",W/2,590,51,pale);
   d.text(c.detail??"中身は当事者以外には非公開",W/2,779,47,aqua,"center","Heavy",1680);
-  return body;
 }

@@ -295,7 +295,7 @@ test("6声の識別、PCM長、部分変更時の再利用、字幕と次の声�
   assert.notDeepEqual(visualKey(clips[0]), visualKey({ ...clips[0], frames: 31 }));
   assert.notDeepEqual(visualKey(clips[0]), visualKey({ ...clips[0], amplitude: [0, .5, .8] }));
   assert(clips[0].start + clips[0].lead + 30 < clips[1].start);
-  assert.match(srt(clips), /00:00:00,100 --> 00:00:01,233/);
+  assert.match(srt(clips), /00:00:00,100 --> 00:00:01,100/);
   const replay = buildReplay(finishedFixture());
   assert.equal(checkTimeline(replay, clips, srt(clips)), 126);
   const withChapter = clips.map((clip, i) => i === 1 ? { ...clip, chapter: "次の章" } : clip);

@@ -102,6 +102,12 @@ export interface Clip extends Shot {
   amplitude: number[];
 }
 
+// 発声を含むフレームだけを焼き込みと SRT の両方に使う。終了フレームは含めない。
+export function captionWindow(c: Clip) {
+  if (!c.text || !c.voiceFrames) return;
+  return { begin: c.lead, end: Math.min(c.frames, c.lead + c.voiceFrames) };
+}
+
 export function actor(id: string) {
   // ダミー局面の固定名は試写でのみ使用。
   const mapped = actors[["A", "B", "C", "D", "E"].indexOf(id)] ?? id;

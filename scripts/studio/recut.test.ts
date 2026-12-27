@@ -8,7 +8,7 @@ import { effectTimes, voiceBalance } from "./film/mix.js";
 import { srt, timeline } from "./film/voice.js";
 import { Director } from "./film/director.js";
 import { rules } from "./film/contest/intro.js";
-import { wipe } from "./film/contest/skin.js";
+import { lineBand, wipe } from "./film/contest/skin.js";
 import { W, H } from "./film/paint.js";
 import { recallEvidence } from "./film/contest/story.js";
 import { coveredPixels } from "./film/transitions.js";
@@ -122,7 +122,7 @@ test("最後の玉を引き終えるまで音声と字幕に結果を出さな�
   const [clip]=await timeline(r,[c],silent);
   assert.equal(resultFrame(r,c),69);
   assert.equal(clip.lead,resultFrame(r,c));
-  assert.match(srt([{...clip,text:"白"}]),/00:00:02,300 -->/);
+  assert.match(srt([{...clip,text:"白",voiceFrames:20}]),/00:00:02,300 -->/);
   assert.throws(()=>sourceText(r,{...c,scene:"day",chooseAt:undefined}),/手番/);
   assert.throws(()=>sourceText(r,{...c,narrateAt:-1}),/開始時刻/);
   await assert.rejects(timeline(r,[{...c,hold:1}],silent),/結果/);
@@ -131,7 +131,7 @@ test("最後の玉を引き終えるまで音声と字幕に結果を出さな�
 test("外付け字幕でも、話者・名指しと卓全体への提案を見分けられる",async()=>{
   const r=buildReplay(colorFixture());
   const [c]=await timeline(r,[{scene:"table",event:2,text:"",hold:2}],silent);
-  const a={...c,text:"今日は雨だね。",speaker:"GREEN" as const};
+  const a={...c,voiceFrames:50,text:"今日は雨だね。",speaker:"GREEN" as const};
   assert.match(srt([{...a,to:["RED"]}]),/【緑→赤】今日は雨だね。/);
   assert.match(srt([{...a,to:[]}]),/【緑→全員】/);
 });
@@ -192,4 +192,24 @@ test("信頼度の再掲は同じ人が以前に申告した同じ相手の数�
   assert("earlier" in point && point.earlier.value===85);
   for(const index of [wrong,previous,event,-1])assert.throws(
     ()=>trustChange(r,{...c,change:{...change,earlier:index}}),/過去/);
+});
+
+test("下の字幕は音声のある区間だけ。待ち時間や無言カットに別の文章を出さない", async () => {
+  const r=buildReplay(colorFixture());
+  const [base]=await timeline(r,[{scene:"table",event:2,text:"",hold:3}],silent);
+  const spoken={...base,text:"釣ります。",lead:36,voiceFrames:24,prompt:"先に答えを出さない",narrateAt:1.2};
+  const subtitles=(frame:number,c=spoken)=>{
+    const labels:string[]=[];
+    lineBand({
+      c,e:r.timeline[c.event],t:frame/fps,rect:()=>{},
+      text:(s:string)=>{ labels.push(s);return 75; },
+    } as unknown as Director);
+    return labels;
+  };
+  for (const frame of [0,3,35,60,89]) assert.deepEqual(subtitles(frame),[]);
+  for (const frame of [36,43,59]) assert.deepEqual(subtitles(frame),["解説","釣ります。"]);
+  assert.deepEqual(subtitles(41,{...spoken,voiceFrames:0}),[]);
+  assert.deepEqual(subtitles(41,{...spoken,text:""}),[]);
+  assert.equal(srt([spoken]),"1\n00:00:01,200 --> 00:00:02,000\n釣ります。\n");
+  assert.equal(srt([base,{...spoken,voiceFrames:0}]),"");
 });

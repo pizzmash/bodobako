@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { digest } from "../match.js";
 import type { Replay } from "../replay.js";
-import { actor, captionLines, display, fps, ja, muzzleTime, resultFrame, sourceText, type Clip, type Shot } from "./script.js";
+import { actor, captionLines, captionWindow, display, fps, ja, muzzleTime, resultFrame, sourceText, type Clip, type Shot } from "./script.js";
 
 export const rate = 48000;
 export const samplesPerFrame = rate / fps;
@@ -182,9 +182,13 @@ export function readings(clips: Clip[]) {
 }
 
 export function srt(clips: Clip[]) {
-  return clips.filter(c => c.text).map((c, i) => {
-    const begin = c.start + c.lead;
-    const end = Math.min(c.start + c.frames, begin + c.voiceFrames + 4);
+  const cues = clips.flatMap(c => {
+    const range = captionWindow(c);
+    return range ? [{c, range}] : [];
+  });
+  return cues.map(({c, range}, i) => {
+    const begin = c.start + range.begin;
+    const end = c.start + range.end;
     const lines=captionLines(c);
     if(c.to && c.speaker!=="NARRATOR"){
       const from=ja(c.speaker)+(c.second?"・"+ja(c.second.speaker):"");

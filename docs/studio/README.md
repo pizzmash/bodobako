@@ -1,6 +1,6 @@
 # ボド箱の AI 対戦と動画制作
 
-[設計と完了条件](design.md) ・ [初回の実施記録](progress.md) ・ [色駒での再戦](island02.md) ・ [２戦目の再編集](recut.md) ・ [素材と利用条件](credits.md) ・ [進行役の Skill](../../.agents/skills/bodobako-play/SKILL.md)
+[設計と完了条件](design.md) ・ [初回の実施記録](progress.md) ・ [色駒での再戦](island02.md) ・ [２戦目の再編集](recut.md) ・ [初見向けの編集](viewer.md) ・ [素材と利用条件](credits.md) ・ [進行役の Skill](../../.agents/skills/bodobako-play/SKILL.md)
 
 ## どこから始めるか
 

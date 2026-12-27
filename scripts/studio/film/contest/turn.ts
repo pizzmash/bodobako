@@ -134,7 +134,7 @@ function water(d:Director,pick:Turn,ready:boolean){
 export function turn(d: Director) {
   const {c,replay,t}=d;
   const pick=decisionAt(replay,c.event);
-  const {before,after,id,seat,result,action,extra,outcome,snake,card}=pick;
+  const {before,after,id,seat,result,action,extra,snake,card}=pick;
   const accent=palette[player(id)].color;
   const since=t-choiceDelay(c);
   const ready=t>=resultFrame(replay,c)/fps;
@@ -156,8 +156,6 @@ export function turn(d: Director) {
   if(hand.gear.length)d.text(gearLine(hand),1855,476,39,aqua,"right","Heavy",791);
   strip(d,hand,509,558,1357,111,false,ready?card?.kind:undefined);
   menu(d,seat.actions,655,action,extra);
-  return ready?ja(id)+"の"+actionNames[action]+"　"+outcome:
-    before.forced?"いま選べるのは"+actionNames[before.forced]+"だけ":ja(id)+"が選べる行動";
 }
 
 export function day(d: Director) {
@@ -194,7 +192,6 @@ export function day(d: Director) {
     d.rect(x-57,dy-52,3,43,navy+"66");
     d.text(action,x+44,dy-31,35,edge,"center","Heavy",184);
   }
-  return "天候と行動順";
 }
 
 export function roundup(d: Director) {
@@ -269,5 +266,4 @@ export function supplyCheck(d: Director) {
   d.text(c.detail ?? (voyage ? "配給とは別に、３種類を１人分ずつ用意" :
     b.need === "food" ? "水の配給は完了。次は食料を１人に１つずつ" : "みんなの在庫から、生存人数ぶんを引く"),
     W/2,753,46,sun,"center","Heavy",1740);
-  return "在庫と必要数";
 }

@@ -56,6 +56,7 @@ export function checkTimeline(replay: Replay, clips: Clip[], subtitles: string) 
     if (c.second) assert.equal(c.second.speaker, actor(c.partner!), "二人目の不一致 " + i);
     assert(c.frames > 0 && c.start === cursor, "タイムラインに隙間か重なりがあります " + i);
     assert(c.lead + c.voiceFrames <= c.frames && c.voiceFrames === c.amplitude.length, "発話位置の不一致 " + i);
+    assert.equal(!!c.text, c.voiceFrames > 0, "字幕と発話の長さが不一致 " + i);
     assert.equal(!!c.text, !!c.audio, "台詞の音声がありません " + i);
     cursor += c.frames;
   }

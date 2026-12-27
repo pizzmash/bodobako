@@ -63,5 +63,4 @@ export function cardPlay(d: Director) {
   const shown=concealed?before:after;
   d.text((concealed?"使用前":"処理後")+"　"+shown.cards.length+"枚",77,762,36,pale,"left");
   strip(d,shown,366,713,1473,178,true);
-  return ja(id)+"が"+played.name+"を"+verb;
 }
