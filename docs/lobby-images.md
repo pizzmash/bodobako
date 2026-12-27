@@ -1,0 +1,79 @@
+# ロビーの画像生成とプロンプト
+
+[共通画面](main-ui.md)の画像は、Codex の画像生成ツール `image_gen.imagegen` で生成した。初回と参加画面に各1枚、ゲーム紹介に4カットずつ3枚、合計5枚のPNGを使った。リポジトリには[配信用のWebP](../packages/client/public/lobby)を収録している。ヘッダーとファビコンの[サイコロ](../packages/client/public/mark.svg)は別途作成したSVG。
+
+## 新しいゲームに画像を付ける
+
+1. ゲームを象徴する物と背景色を決める。木でできたミニチュアを左上から柔らかく照らし、斜め上から撮影した構図にそろえる。小さな表示でも形が分かるように主役を大きく、特徴が出る部分を中央の縦横75%に収める。ゲーム名・人数・説明は画面側で表示する。
+2. 下のプロンプトを参考に、背景まで描いた横長の画像を生成する。1ゲームだけなら、次のひな形の山括弧を置き換えて使える。4ゲームをまとめる場合は、[今回の生成手順](#今回の生成手順)のように4分割で作る。
+3. 縦横比を保って切り出し、760 × 504 px のWebPを `packages/client/public/lobby/<id>.webp` に置く。ファイル名には [shared の登録ID](../packages/shared/src/games/index.ts) を使う。[GameArt](../packages/client/src/components/Lobby/GameArt.tsx) がこのパスを読み込むため、画像ごとのインポートは不要。
+4. `npm run dev` でロビーの一覧と待機室を開く。PCとスマホで主役が見切れず、幅64pxの小さな表示でも判別できるかを見る。文字や数字を描いたコマは向きと内容も確認する。画像が表示されないときは、アイコンへの切り替えとパスの間違いを区別するため、ブラウザのネットワーク欄でWebPの応答を確認する。[表示の回帰テスト](testing.md#表示の回帰テスト)も実行する。
+
+### 1枚用のひな形
+
+```text
+Create one edge-to-edge 3:2 landscape studio photograph of an original handmade wooden tabletop miniature. On a <background color> surface, show <main subject and action> with <one or two supporting details>. Use softly rounded painted wood with subtle grain, soft directional light from above left, gentle cast shadows, and a slightly overhead, off-axis view. Make the main silhouette large and clear even at thumbnail size. Keep the key details within the central 75% of the width and height. Extend the setting to all edges. No titles, captions, logos, borders, watermarks or people.
+```
+
+## 今回の生成手順
+
+- **原画1** は白い背景でコマを空中に配置した。1536 × 1024 px の [pieces.webp](../packages/client/public/lobby/pieces.webp) と、半分の768 × 512 px の [pieces-small.webp](../packages/client/public/lobby/pieces-small.webp) に書き出した。[ロビー](../packages/client/src/components/Lobby.tsx)では `srcSet` で切り替える。
+- **原画2** は原画1を参照画像として渡し、同じ材質と照明で4色のコマを並べた。生成された1774 × 887 px の画像を1120 × 560 px に縮小した [table.webp](../packages/client/public/lobby/table.webp) を、ルーム参加とゲストのマイページに使った。
+- **原画3〜5** は下の「共通指示」に、該当する原画の4カット分の指示を続けて、原画ごとに1回ずつ生成した。各PNGは1536 × 1024 px。中央で縦横に分けた各768 × 512 px の領域から、境界の混入を避けるため上下左右を4pxずつ除いた。左上を原点にすると切り出し開始位置は順に `(4, 4)`、`(772, 4)`、`(4, 516)`、`(772, 516)`。再生成時は実際のサイズと境界を確認してから切り出す。
+
+| 原画 | 左上 | 右上 | 左下 | 右下 |
+| --- | --- | --- | --- | --- |
+| 3 | [coyote](../packages/client/public/lobby/coyote.webp) | [aiuebattle](../packages/client/public/lobby/aiuebattle.webp) | [ciao-ciao](../packages/client/public/lobby/ciao-ciao.webp) | [citychase](../packages/client/public/lobby/citychase.webp) |
+| 4 | [sonic-restaurant](../packages/client/public/lobby/sonic-restaurant.webp) | [blokus](../packages/client/public/lobby/blokus.webp) | [blokus-trigon](../packages/client/public/lobby/blokus-trigon.webp) | [nana](../packages/client/public/lobby/nana.webp) |
+| 5 | [nyamens](../packages/client/public/lobby/nyamens.webp) | [hyper-robot](../packages/client/public/lobby/hyper-robot.webp) | [bluffit](../packages/client/public/lobby/bluffit.webp) | [hellapagos](../packages/client/public/lobby/hellapagos.webp) |
+
+## 使用したプロンプト
+
+### 原画1　初回
+
+```text
+Use case: product-mockup. Standalone photographic hero artwork for a premium, playful Japanese online board game service. An iconic, meticulously art-directed studio still life: real tactile tabletop pieces floating above a seamless pure white cyclorama in a playful mid-toss, frozen by a fast strobe. No text or graphic layout. Landscape 3:2, near-square dynamic central group.
+The protagonist is a large, thick chunky vivid vermilion red wooden people-shaped board game token (classic simple 'meeple' silhouette, round head, arms pointing outward, two broad separated legs, no face, red paint with delicate wood grain, subtly rounded edges), tilted in midair at the middle, its front and its right thickness both visible. Slightly behind it high on the left a pair of fanned thick playing cards with a sophisticated saturated cobalt blue and ivory fine geometric diamond print on the backs and cream margins. At lower left, nearer the camera, a big glossy ivory six-sided die with precise black recessed round pips, seen in three quarter view, showing five dots on front, one on top, three on right. At upper right floats a single gorgeous golden yellow turned wooden pawn. Lower right one or two cobalt blue wooden round checkers spinning midair. Accents: one small mint green wood cube and one tiny natural maple cube. Space between pieces, a few convincing overlaps, clear silhouettes. Beautiful warm and cool color contrast, sculptural diagonal composition, hero objects huge but ENTIRELY INSIDE THE FRAME including shadows. All objects larger than life. High-end industrial design campaign photograph, ultra-clean yet physical, accurate thicknesses, subtle natural material grain, crisp focus, soft highlights and modelling, no obvious CGI. Large softbox high to the left, delicate pale grey very diffuse shadows directly below the group on the white floor to show it levitating. Pure WHITE #ffffff background extending to all edges, no horizon, no vignette. Group spans 85% of frame, tightly framed, comfortable white air on edges. No words, no numbers or letters, no logos or watermarks, no typography anywhere, no people, no props beyond those specified, no box, no background scenery.
+```
+
+### 原画2　参加
+
+```text
+Use case: product-mockup. Companion photograph for the same online tabletop game service. Image 1 is the reference for real materials, the exact shape of the red wooden meeple token, colors, die and lighting. Now photograph the pieces resting on the ground after the toss, as friends joining a table. Change to a horizontal studio still life on a pristine, full white seamless background. Wide horizontal panorama 2.5:1 aspect ratio, silhouette of group roughly twice as wide as tall. A row in a loose semicircle of FOUR of exactly the same thick people-shaped wooden meeple as the red one in the reference but each painted in a different color (from left to right bright golden yellow, vermilion RED, fresh mint green and royal cobalt BLUE). Show them standing upright in a group on a white surface, with only one large ivory die like the reference in the foreground between two of them, 5 black pips on the front face, one on top, three on right. Seen close slightly above, portrait group, some pieces in profile turned towards one another, subtle perspective, beautifully painted wood grain. Each piece about the same size as the others. Well balanced but lively and asymmetrical. Warm physicality, softly rounded edges and gentle studio reflections. True bright white #ffffff across all four edges, very soft grey cast shadows under the pieces grounding them on the white table. Show entire group including shadows in the middle of the frame, leave a small clear margin around outside. Do not include any cards, pawns, disks, cubes or any objects other than these four meeples and one die. No faces, no printed design. No text, no logo.
+```
+
+### 原画3〜5　共通指示
+
+```text
+Use case: product-mockup. Produce a 2x2 PHOTO CONTACT SHEET, in a 3:2 landscape image. Exactly 4 independent richly colored edge-to-edge horizontal photographs of original tactile miniature still lifes for an online tabletop game collection. Four equal rectangles, split exactly in half horizontally and vertically, NO white gutters, NO frames, NO dividing lines, NO captions or overlays. Each photograph will stand alone as an independent thumbnail, so make the central subject BIG and simple with clear silhouette, keep its most important parts in the central 75% width and central 75% height of each photo. Entirely fill the photo with that scene, backgrounds extend through all crops. A beautiful unified art direction: meticulous Japanese handmade painted wooden designer toys, three dimensional sculptural forms with softly rounded bevels, subtle grain in the painted surface, tactile cutouts of natural wood, whimsical modern graphic details. Real high-end studio tabletop product photography of detailed miniatures, very soft directional lighting from above left, angled cast shadows, gently shallow depth of field. Off-axis, slightly overhead compositions with different angles for each photo. Sophisticated joyful colors, confident minimal compositions, easy to read even when very small. No floating props, no plain white backgrounds, no people, no logos or watermarks, no cards with titles.
+```
+
+### 原画3　coyote / aiuebattle / ciao-ciao / citychase
+
+```text
+TOP LEFT: deep midnight navy blue scenery. A sculptural honey-colored carved wooden coyote howling upwards with a pointed nose and large tail stands on a little dark blue mesa. A big pale yellow full moon disk behind it slightly to the right and a few engraved golden stars. Darker layered blue silhouetted desert mountains.
+TOP RIGHT: sunny butter-yellow studio surface, macro flat lay, diagonal arrangement of chunky ivory square wooden game tiles scattered casually. Three hero tiles prominently and cleanly display the single Japanese hiragana letters “あ” in red, “い” in blue, “う” in green, painted large and bold, one letter per tile. Accent with a couple little red and blue wooden discs. No other text.
+BOTTOM LEFT: lush mint-green miniature jungle with layered paper-cut leaves and bright teal river far below. Bold arched hanging bridge made of planks of pale wood and rope across the frame, two BRIGHT RED and yellow little lacquered pawn game pieces, one walking on the bridge and one falling over the side.
+BOTTOM RIGHT: miniature toy city, architectural modernism, grey-blue wooden office building blocks with little windows, seen from overhead at an angle, a small sculptural red wooden helicopter flying low above the buildings as the clear focus. Cool, graphic urban feel.
+No typography except for the three specified letters. Ensure the perfect four-quadrant layout.
+```
+
+### 原画4　sonic-restaurant / blokus / blokus-trigon / nana
+
+```text
+TOP LEFT: bright chilli-red tabletop, a bamboo steamer of three cute sculptural white dumplings and a pair of yellow lacquered chopsticks picking one up, a little red carved wooden shrimp and scallion rings. A touch of blue and white Chinese plate, overhead dim sum still life, all miniatures made from wood.
+TOP RIGHT: pale icy cyan wooden studio table. Very satisfying macro closeup of a few beautifully painted square-grid POLYOMINO wooden game pieces, each piece assembled from four or five squares in a single color, e.g. red L-shape, cobalt T shape, sunflower yellow zig-zag, green plus. Flat, lying on their sides, oblique near-overhead view. Each square has a softly bevelled edge and no markings. No single triangles.
+BOTTOM LEFT: warm pale apricot sand colored studio surface with a different geometry game made of EQUILATERAL TRIANGLES, vivid cobalt, brilliant yellow, red and emerald green triangular wood tiles with small bevels laid down flat edge to edge to make up larger shapes tessellating to a hexagon, some pieces pulled away. Rich shadows. Absolutely no square tiles.
+BOTTOM RIGHT: warm pale lavender backdrop with 3 beautifully thick rounded small ivory playing cards in a fan seen in macro. Each card face has one very large single number “7” in the middle and simple silkscreened decorative, matching stylised flowers and stars. Gorgeous red, blue, pink variety. A couple of small wood discs in the background on the table.
+No typography except for the three specified 7s. Ensure the perfect four-quadrant layout.
+```
+
+### 原画5　nyamens / hyper-robot / bluffit / hellapagos
+
+```text
+TOP LEFT: warm pastel peach tabletop workshop. A charming handmade little white and ginger calico cat mechanic wooden figurine with indigo overalls holding a chunky wooden spanner, among a couple of cobalt and golden wood gear wheels and a miniature toolbox. Cat is central and fills much of the frame, original contemporary character with simple graphic painted dot eyes, cute and precise.
+TOP RIGHT: an iconic small retro robot with a rounded RED square head with very simple black visor and two white dot eyes, a red wooden body and yellow antenna. Seen from above at an angle, on an ivory wooden maze with some low cobalt walls and a green shiny round goal disc in the foreground. One big subject easy to read, lots of contrast.
+BOTTOM LEFT: an elegant playful bluff game miniature still-life, a mysterious little black eye mask with gold painted details, on top of a fan of crimson playing cards (backs showing, fine gold art deco print), with three golden wood coin chips in the foreground. Dramatic graphic composition on deep purple plum colored table, precise clean details. No faces, just the mask.
+BOTTOM RIGHT: a tiny raft made from bundled logs with an ivory triangular sail and a little red flag, surrounded by vibrant turquoise blue stylized layers of wood ocean waves and a miniature yellow sand island with a green wooden palm tree behind. Bright tropical sunlight. Beautiful cutouts, joyful colors.
+Absolutely no lettering, numbering or text of any kind. Ensure the perfect four-quadrant layout.
+```
