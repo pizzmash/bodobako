@@ -25,6 +25,7 @@
     "test:visual": "playwright test game-lab.spec visual.spec",
     "check": "npm run type-check && npm run lint && npm run docs:check && npm run test:unit",
     "verify": "npm run check && npm run build && npm run test:e2e",
+    "studio:link": "node scripts/studio/link.mjs",
     "studio:test": "tsx --test scripts/studio/core/*.test.ts scripts/studio/games/*/*.test.ts",
     "studio": "tsx scripts/studio/room.ts",
     "studio:replay": "tsx scripts/studio/export.ts",

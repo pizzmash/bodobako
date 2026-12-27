@@ -91,4 +91,4 @@ npx wrangler deploy --config packages/worker/wrangler.toml
 
 ## AI 対戦の収録
 
-[対戦の収録と動画制作](studio/README.md) に、ヘルパゴスの独立した席、保存済みの対戦の再生、音声と映像の生成手順がある。対戦の原本と制作素材は `.studio/` に置き、Game Lab やビルド成果物に含めない。
+[対戦の収録と動画制作](studio/README.md) に、ヘルパゴスの独立した席、保存済みの対戦の再生、音声と映像の生成手順がある。対戦の原本と制作素材は元のチェックアウトの `.studio/` に置き、Game Lab やビルド成果物に含めない。別の Worktree で既存素材を使うときだけ [npm run studio:link](studio/README.md#worktree-で素材を共有する) を実行する。

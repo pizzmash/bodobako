@@ -31,5 +31,11 @@ export default defineConfig(({ command }) => ({
       "@bodobako/shared": fileURLToPath(new URL("../shared/src/index.ts", import.meta.url)),
     },
   } : undefined,
-  server: { host: true, allowedHosts: true },
+  server: {
+    host: true,
+    allowedHosts: true,
+    // Vite の既定の除外に、非公開の収録と制作素材を追加する。
+    fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.studio/**"] },
+    watch: { ignored: ["**/.studio/**"] },
+  },
 }));
