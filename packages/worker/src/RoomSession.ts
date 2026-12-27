@@ -1,4 +1,5 @@
 import type {
+    GameDefinition,
     GameResult,
     GameSync,
     RoomSnapshot,
@@ -115,21 +116,38 @@ export class RoomSession implements DurableObject {
   }
 
   async alarm(): Promise<void> {
+    await this.loadActiveRoom(true);
+  }
+
+  /** alarm が遅れた場合も、期限以降の操作や再接続を先に受理しない。 */
+  private async loadActiveRoom(fromAlarm = false): Promise<void> {
     await this.loadRoom();
     if (!this.room) return;
-
     const now = Date.now();
     const expired = Object.entries(this.room.pendingRemovals)
       .filter(([, deadline]) => deadline <= now)
-      .sort((a, b) => a[1] - b[1])
-      .map(([id]) => id);
-    if (expired.length) await this.removePlayers(expired);
-    else await this.scheduleRemoval();
+      .sort((a, b) => a[1] - b[1]);
+    const def = getGameDefinition(this.room.gameId);
+    const timer = this.gameTimer(def);
+    // 先に退出が成立した対戦は進めない。同時刻も退出を優先する。
+    if (def && timer && timer.at <= now && (!expired.length || timer.at < expired[0][1])) {
+      await this.applyGameMove(def, timer.move, "");
+    }
+    if (expired.length) await this.removePlayers(expired.map(([id]) => id));
+    else if (fromAlarm && (!timer || timer.at > now)) await this.scheduleAlarm();
   }
 
-  /** Durable Object の alarm は1つだけ。全席で最も早い期限を使う。 */
-  private async scheduleRemoval() {
+  private gameTimer(def: GameDefinition | undefined) {
+    return this.room?.status === "playing" && this.room.gameState
+      ? def?.getTimer?.(this.room.gameState)
+      : null;
+  }
+
+  /** Durable Object の alarm は1つだけ。全席の退出とゲームの最も早い期限を使う。 */
+  private async scheduleAlarm() {
     const deadlines = Object.values(this.room?.pendingRemovals ?? {});
+    const timer = this.room && this.gameTimer(getGameDefinition(this.room.gameId));
+    if (timer) deadlines.push(timer.at);
     if (deadlines.length) await this.state.storage.setAlarm(Math.min(...deadlines));
     else await this.state.storage.deleteAlarm();
   }
@@ -137,8 +155,7 @@ export class RoomSession implements DurableObject {
   private async cancelRemoval(playerId: string) {
     if (!this.room?.pendingRemovals[playerId]) return;
     delete this.room.pendingRemovals[playerId];
-    await this.saveRoom();
-    await this.scheduleRemoval();
+    await this.saveRoom(true);
   }
 
   // ---------------------------------------------------------------------------
@@ -239,12 +256,20 @@ export class RoomSession implements DurableObject {
       return new Response("Expected WebSocket", { status: 426 });
     }
 
-    await this.loadRoom();
+    await this.loadActiveRoom();
+    const sessionToken = url.searchParams.get("sessionToken") ?? "";
+    if (url.searchParams.get("resume") === "1" && !this.room?.sessions[sessionToken]) {
+      // 自動復帰のときだけ、ルーム消滅後もクライアントに再試行の終了を伝える。
+      const { 0: client, 1: server } = new WebSocketPair();
+      this.state.acceptWebSocket(server);
+      server.send(JSON.stringify({ type: "room:left", reason: "ルームへの復帰期限を過ぎました" } satisfies WsServerMessage));
+      server.close(1000);
+      return new Response(null, { status: 101, webSocket: client });
+    }
     if (!this.room) {
       return new Response("ルームが見つかりません", { status: 404 });
     }
 
-    const sessionToken = url.searchParams.get("sessionToken") ?? "";
     const { 0: client, 1: server } = new WebSocketPair();
 
     // Hibernation API: タグでセッションを紐付け
@@ -271,7 +296,7 @@ export class RoomSession implements DurableObject {
 
   // Hibernation API: メッセージ受信
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    await this.loadRoom();
+    await this.loadActiveRoom();
     if (!this.room) return;
 
     const sessionToken = this.sessionToken(ws);
@@ -329,8 +354,7 @@ export class RoomSession implements DurableObject {
       : DEFAULT_DISCONNECT_GRACE_MS;
     const fireAt = Date.now() + graceMs;
     this.room.pendingRemovals[playerId] = fireAt;
-    await this.saveRoom();
-    await this.scheduleRemoval();
+    await this.saveRoom(true);
   }
 
   async webSocketError(ws: WebSocket, error: unknown): Promise<void> {
@@ -497,8 +521,7 @@ export class RoomSession implements DurableObject {
         forfeitedBy: { id: leaving.id, name: leaving.name },
       };
     }
-    await this.saveRoom();
-    await this.scheduleRemoval();
+    await this.saveRoom(true);
     if (forfeit && room.gameResult) {
       this.broadcast({ type: "game:ended", result: room.gameResult, resultPlayers: previous });
     }
@@ -552,8 +575,7 @@ export class RoomSession implements DurableObject {
       this.room.resultPlayers = null;
       this.room.status = "playing";
       this.room.gameState = state;
-      await this.saveRoom();
-      if (removed.length) await this.scheduleRemoval();
+      await this.saveRoom(removed.length > 0 || !!this.gameTimer(def));
 
       this.broadcast({ type: "room:updated", room: this.toRoomInfo() });
       this.broadcastGameState("game:started");
@@ -591,7 +613,13 @@ export class RoomSession implements DurableObject {
       return;
     }
 
-    const newState = def.applyMove(this.room.gameState, parsedMove, playerId);
+    await this.applyGameMove(def, parsedMove, playerId);
+  }
+
+  private async applyGameMove(def: GameDefinition, move: unknown, playerId: string): Promise<void> {
+    if (!this.room) return;
+    const previousDeadline = this.gameTimer(def)?.at;
+    const newState = def.applyMove(this.room.gameState, move, playerId);
     this.room.gameState = newState;
     if (this.room.sync) this.room.sync.revision++;
 
@@ -604,13 +632,13 @@ export class RoomSession implements DurableObject {
         ranking,
         reason: ranking && ranking.length > 0 ? "勝利" : "引き分け",
       };
-      await this.saveRoom();
+      await this.saveRoom(previousDeadline != null);
 
       this.broadcastGameState("game:stateUpdated");
       this.broadcast({ type: "room:updated", room: this.toRoomInfo() });
       this.broadcast({ type: "game:ended", result: this.room.gameResult, resultPlayers: this.room.resultPlayers });
     } else {
-      await this.saveRoom();
+      await this.saveRoom(previousDeadline !== this.gameTimer(def)?.at);
       this.broadcastGameState("game:stateUpdated");
     }
   }
@@ -728,14 +756,20 @@ export class RoomSession implements DurableObject {
       const needsPlayers = saved.gameResult != null && !saved.resultPlayers;
       if (needsSync) saved.sync = { gameInstanceId: crypto.randomUUID(), revision: 0 };
       if (needsPlayers) saved.resultPlayers = [...saved.players];
+      const restored = saved.gameState && getGameDefinition(gameId)?.restoreState?.(saved.gameState);
+      const migrated = restored != null && restored !== saved.gameState;
+      if (migrated) saved.gameState = restored;
       this.room = saved;
       // 復帰直後に再び休眠しても、次の手を同じ対戦の更新として受け取れるようにする。
-      if (needsSync || needsPlayers || renamed) await this.saveRoom();
+      if (needsSync || needsPlayers || renamed || migrated) await this.saveRoom(migrated);
     }
   }
 
-  private async saveRoom(): Promise<void> {
+  private async saveRoom(reschedule = false): Promise<void> {
     if (!this.room) return;
-    await this.state.storage.put("room", this.room);
+    await Promise.all([
+      this.state.storage.put("room", this.room),
+      reschedule && this.scheduleAlarm(),
+    ]);
   }
 }

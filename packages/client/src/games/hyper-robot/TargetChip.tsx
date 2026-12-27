@@ -1,74 +1,65 @@
+import type { TargetMark } from "@bodobako/shared";
+import { ArrowRight } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { RAINBOW_COIN_BG, TARGET_COLORS } from "./constants";
+import { coordinates, RAINBOW_COIN_BG, ROBOT_LABELS, TARGET_COLORS, TARGET_ICONS, TARGET_NAMES } from "./constants";
+import { RobotBadge } from "./RobotBadge";
 
 interface TargetChipProps {
   Icon: LucideIcon;
-  /** TARGET_COLORS[targetColor] */
   color: string;
   size?: number;
 }
 
-/**
- * ターゲットチップのリッチコイン表示。
- * rainbow カラーのみレインボーホログラフィック、それ以外はターゲット色。
- */
-export function TargetChip({ Icon, color, size = 17 }: TargetChipProps) {
-  const isRainbow = color === TARGET_COLORS.rainbow;
-  const iconSize = Math.round(size * 0.42);
-  const inset = Math.round(size * 0.15);
-
+export function TargetChip({ Icon, color, size = 18 }: TargetChipProps) {
   return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: "50%",
-        background: isRainbow
-          ? RAINBOW_COIN_BG
-          : `radial-gradient(circle at 36% 30%, ${color}ff, ${color}cc 42%, ${color}77 68%, ${color}33)`,
-        boxShadow: [
-          "0 2px 5px rgba(0,0,0,0.55)",
-          "inset 0 1.5px 4px rgba(255,255,255,0.28)",
-          "inset 0 -1.5px 3px rgba(0,0,0,0.35)",
-        ].join(", "),
-        border: isRainbow
-          ? "1.5px solid rgba(255,255,255,0.52)"
-          : `1.5px solid ${color}aa`,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        position: "relative",
-        flexShrink: 0,
-      }}
+    <span
+      aria-hidden="true"
+      className="inline-flex shrink-0 items-center justify-center rounded-full text-[#101c31] shadow-[inset_0_1px_1px_#ffffffbf,inset_0_-2px_1px_#0002,0_1px_2px_#0f172a40]"
+      style={{ width: size, height: size, background: color === TARGET_COLORS.rainbow ? RAINBOW_COIN_BG : color }}
     >
-      {/* 内側エンボスリング */}
-      <div
-        style={{
-          position: "absolute",
-          inset,
-          borderRadius: "50%",
-          border: isRainbow
-            ? "0.5px solid rgba(255,255,255,0.3)"
-            : "0.5px solid rgba(255,255,255,0.15)",
-          pointerEvents: "none",
-        }}
-      />
-      {/* 彫刻アイコン */}
-      <Icon size={iconSize} color="rgba(0,0,0,0.65)" strokeWidth={2.5} />
-      {/* スペキュラハイライト */}
-      <div
-        style={{
-          position: "absolute",
-          top: "12%",
-          left: "16%",
-          width: "32%",
-          height: "22%",
-          borderRadius: "50%",
-          background: "rgba(255,255,255,0.42)",
-          transform: "rotate(-22deg)",
-          pointerEvents: "none",
-        }}
-      />
-    </div>
+      <Icon size={size * 0.62} strokeWidth={2.5} />
+    </span>
+  );
+}
+
+function targetName(target: TargetMark, Icon: LucideIcon) {
+  return TARGET_NAMES[target.color][TARGET_ICONS[target.color].indexOf(Icon)];
+}
+
+/** 盤面と同じマークを中央のトレイに載せる。目的地が駒で隠れても確認できる。 */
+export function CenterChip({ target, Icon }: { target: TargetMark; Icon?: LucideIcon }) {
+  if (!Icon) return null;
+  const { color } = target;
+  const rainbow = color === "rainbow";
+  const name = targetName(target, Icon);
+  const label = `${rainbow ? "どの色でも" : ROBOT_LABELS[color] + "ロボ"}、${name}、${coordinates(target.position)}`;
+  return (
+    <span role="img" className="hr-center-chip" aria-label={`中央の目的地チップ、${label}`}
+      style={{ background: rainbow ? RAINBOW_COIN_BG : TARGET_COLORS[target.color] }}>
+      <Icon size="60%" strokeWidth={2.6} aria-hidden="true" />
+    </span>
+  );
+}
+
+export function Objective({ target, Icon }: { target: TargetMark | null; Icon?: LucideIcon }) {
+  if (!target || !Icon) {
+    return (
+      <div className="hr-objective">
+        <RobotBadge color="blue" size={35} />
+        <h1>ハイパーロボット</h1>
+      </div>
+    );
+  }
+  const { color, position } = target;
+  const name = targetName(target, Icon);
+  return (
+    <h1 className="hr-objective" aria-live="polite">
+      {color !== "rainbow" && <RobotBadge color={color} size={34} />}
+      <span>{color === "rainbow" ? "どの色でも" : `${ROBOT_LABELS[color]}ロボ`}</span>
+      <ArrowRight className="text-slate-400" size={17} aria-label="の目標" />
+      <TargetChip Icon={Icon} color={TARGET_COLORS[color]} size={28} />
+      <span>{name}</span>
+      <span className="hr-coord">{coordinates(position)}</span>
+    </h1>
   );
 }

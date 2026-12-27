@@ -1,99 +1,55 @@
-import type { HyperRobotState } from "@bodobako/shared";
-import { getWinChips } from "@bodobako/shared";
+import { getWinChips, HYPER_ROBOT_RULES } from "@bodobako/shared";
+import { ArrowRight, Clock3, UsersRound } from "lucide-react";
 import { useState } from "react";
-import { C, FONT, MAX_WIN_CHIPS } from "./constants";
+import { useCompactGame } from "../../hooks/useCompactGame";
+import type { TurnProps } from "./BidList";
+import { CompactScores } from "./CompactScores";
+import { CountInput } from "./CountInput";
 
-interface ConfiguringPanelProps {
-  compact: boolean;
-  state: HyperRobotState;
-  isHost: boolean;
+interface ConfiguringPanelProps extends TurnProps {
   onStartGame: (winChips: number) => void;
-  getName: (pid: string) => string;
 }
 
-export function ConfiguringPanel({ compact, state, isHost, onStartGame, getName }: ConfiguringPanelProps) {
-  const recommended = getWinChips(state.playerIds.length);
-  const [winChips, setWinChips] = useState(recommended);
-
-  const recommendedLabel = `推奨: ${recommended}枚（${state.playerIds.length}人）`;
-
-  if (!isHost) {
-    return (
-      <div
-        className="rounded-2xl flex flex-col items-center justify-center gap-3 p-6"
-        style={{ background: C.card, border: `1px solid ${C.cardBorder}`, fontFamily: FONT }}
-      >
-        <span className="text-sm font-medium" style={{ color: C.muted }}>
-          ホストの設定を待っています...
-        </span>
-        <div className="flex gap-1">
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="w-2 h-2 rounded-full animate-pulse"
-              style={{ background: C.primary, animationDelay: `${i * 0.15}s` }}
-            />
-          ))}
-        </div>
-      </div>
-    );
-  }
+export function ConfiguringPanel({ state, playerId, getName, onStartGame }: ConfiguringPanelProps) {
+  const playerCount = state.playerIds.length;
+  const isHost = state.hostPlayerId === playerId;
+  const hostName = getName(state.hostPlayerId);
+  const compact = useCompactGame(740);
+  const recommended = getWinChips(playerCount);
+  const [value, setValue] = useState(String(recommended));
+  const max = HYPER_ROBOT_RULES.maxWinChips;
+  const count = Number(value);
+  const valid = Number.isInteger(count) && count >= 1 && count <= max;
 
   return (
-    <div
-      className={compact ? "hr-controls rounded-2xl flex flex-col gap-2 p-3" : "rounded-2xl flex flex-col gap-4 p-5"}
-      style={{ background: C.card, border: `1px solid ${C.cardBorder}`, fontFamily: FONT }}
-    >
-      <div>
-        <h3 className="hr-config-title text-base font-bold" style={{ color: C.text }}>
-          ゲーム設定
-        </h3>
-        {!compact && (
-          <p className="text-xs mt-0.5 break-all" style={{ color: C.muted }}>
-            参加者: {state.playerIds.map(getName).join("、")}
-          </p>
+    <section className="hr-panel hr-config">
+      <div className="hr-panel-heading">
+        <h2>{isHost ? "ゲーム設定" : "まもなく開始"}</h2>
+        {compact ? <CompactScores state={state} playerId={playerId} getName={getName} /> : (
+          <span className="flex items-center gap-1.5 text-sm"><UsersRound size={16} />{playerCount}人</span>
         )}
       </div>
-
-      {/* 勝利チップ数 */}
-      <div className="flex flex-col gap-2">
-        <label className="text-sm font-semibold" style={{ color: C.text }}>
-          勝利に必要なチップ数
-        </label>
-        <div className={compact ? "flex items-center gap-1.5" : "flex items-center gap-3"}>
-          <button
-            aria-label="チップ数を減らす"
-            className="w-9 h-9 rounded-lg font-bold text-lg flex items-center justify-center cursor-pointer"
-            style={{ background: C.primaryLight, color: C.secondary, border: `1px solid ${C.cardBorder}` }}
-            onClick={() => setWinChips((v) => Math.max(1, v - 1))}
-          >
-            −
-          </button>
-          <span className="text-3xl font-black tabular-nums w-10 text-center" style={{ color: C.text }}>
-            {winChips}
-          </span>
-          <button
-            aria-label="チップ数を増やす"
-            className="w-9 h-9 rounded-lg font-bold text-lg flex items-center justify-center cursor-pointer"
-            style={{ background: C.primaryLight, color: C.secondary, border: `1px solid ${C.cardBorder}` }}
-            onClick={() => setWinChips((v) => Math.min(MAX_WIN_CHIPS, v + 1))}
-          >
-            ＋
-          </button>
-          <span className="text-xs" style={{ color: C.muted }}>
-            {recommendedLabel}
-          </span>
+      {isHost ? (
+        <form className="hr-stack" onSubmit={(e) => { e.preventDefault(); if (valid) onStartGame(count); }}>
+          <p className="hr-body">勝利に必要なチップ数</p>
+          <CountInput value={value} onChange={setValue} label="勝利に必要なチップ数" max={max} unit="枚" />
+          <div className="hr-presets">
+            {[...new Set([1, 3, recommended])].map((n) => (
+              <button type="button" key={n} aria-pressed={n === count} onClick={() => setValue(String(n))}>
+                {n === recommended ? "推奨 " : ""}{n}枚
+              </button>
+            ))}
+          </div>
+          {!valid && <p className="hr-error" role="alert">1〜{max}の整数を入力してください</p>}
+          <button className="hr-action" disabled={!valid}>ゲーム開始 <ArrowRight size={18} /></button>
+        </form>
+      ) : (
+        <div role="status" className="flex items-center gap-3 text-sm leading-6">
+          <Clock3 className="shrink-0 text-teal-300" />
+          <div className="min-w-0"><strong className="block truncate">{hostName}</strong>ホストの設定を待っています...</div>
         </div>
-      </div>
-
-      {/* 開始ボタン */}
-      <button
-        className="w-full py-3 rounded-xl font-bold text-sm cursor-pointer transition-all duration-150 active:scale-95"
-        style={{ background: C.primary, color: "#fff", border: "none" }}
-        onClick={() => onStartGame(winChips)}
-      >
-        ゲーム開始
-      </button>
-    </div>
+      )}
+      <p className="hr-tip">壁やほかのロボットにぶつかるまで滑って1手。少ない手数を宣言した人から解答します。</p>
+    </section>
   );
 }

@@ -25,7 +25,7 @@ export function renderHyperRobotLogItemExtra(item: GameLogItem): ReactNode {
   // ロボット移動ログ: metadata.robotColor
   const robotColor = item.metadata?.robotColor as RobotColor | undefined;
   if (robotColor && robotColor in ROBOT_COLORS) {
-    return <RobotBadge color={ROBOT_COLORS[robotColor]} size={16} />;
+    return <RobotBadge color={robotColor} size={20} />;
   }
   return null;
 }

@@ -6,6 +6,7 @@ import { useGameLog } from "../hooks/useGameLog";
 import { useGameTabs } from "../hooks/useCompactGame";
 import { useTurnSound } from "../hooks/useTurnSound";
 import { APP_HEADER_HEIGHT, APP_HEADER_HEIGHT_MOBILE, GAME_SIDEBAR_WIDTH, MOBILE_TAB_BAR_HEIGHT, MOBILE_TAB_BAR_WIDTH } from "../lib/constants";
+import { Z } from "../styles/tokens";
 import { useGameProfiles } from "./AppHeader/hooks/useParticipantProfiles";
 import { GameSidebar } from "./GameSidebar";
 import { GameSidebarContent } from "./GameSidebarContent";
@@ -64,6 +65,8 @@ export function GameView({ preview = false }: { preview?: boolean }) {
   const bottom = tabs === "bottom" ? MOBILE_TAB_BAR_HEIGHT : 0;
   const finished = !!gameResult;
   const [mobileTab, setMobileTab] = useState<"game" | "sidebar">("game");
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => setExpanded(false), [finished, gameStartCount]);
 
   // 横持ちへの回転では選んだタブを維持し、対戦終了と再戦開始は盤面で知らせる。
   useEffect(() => {
@@ -97,7 +100,10 @@ export function GameView({ preview = false }: { preview?: boolean }) {
   const playerColorMap = useMemo(() => gameState ? getPlayerColors(gameState) : undefined, [gameState]);
   if (!room) return null;
   const { Board, PlayerSlot, renderLogItemExtra } = getGameUI(room.gameId) ?? {};
-  const board = Board ? <Board key={gameStartCount} photoURLs={profiles.photoURLs} /> : <div>未対応のゲーム: {room.gameId}</div>;
+  const board = Board ? (
+    <Board key={gameStartCount} photoURLs={profiles.photoURLs} active={!tabs || mobileTab === "game"}
+      preview={preview} expanded={expanded} onExpand={setExpanded} />
+  ) : <div>未対応のゲーム: {room.gameId}</div>;
 
   const sidebarContent = (
     <GameSidebarContent
@@ -119,8 +125,10 @@ export function GameView({ preview = false }: { preview?: boolean }) {
   };
   const boardStyle: CSSProperties & { "--game-height": string; "--game-overlay-inset"?: string } = {
     "--game-overlay-inset": tabs ? `${header} 0 ${bottom}px` : undefined,
-    "--game-height": `calc(100dvh - ${header} - ${bottom}px)`,
-    ...(tabs
+    "--game-height": expanded ? "100dvh" : `calc(100dvh - ${header} - ${bottom}px)`,
+    ...(expanded
+      ? { position: "fixed", inset: 0, zIndex: Z.gameModal }
+      : tabs
       ? { ...mobilePanel, visibility: mobileTab === "game" ? "visible" : "hidden" }
       : { paddingRight: GAME_SIDEBAR_WIDTH }),
   };
@@ -135,10 +143,10 @@ export function GameView({ preview = false }: { preview?: boolean }) {
           </div>
         }
       >
-        <div data-game-board={room.gameId} style={boardStyle}>
+        <div data-game-board={room.gameId} data-expanded={expanded || undefined} style={boardStyle}>
           {board}
         </div>
-        {tabs ? (
+        {expanded ? null : tabs ? (
           <>
             <div style={{ ...mobilePanel, visibility: mobileTab === "sidebar" ? "visible" : "hidden" }}>
               {sidebarContent}

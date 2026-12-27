@@ -453,12 +453,14 @@ it("復帰時に現在の接続の応答だけを伝え、デバッグログに�
     latentMockWs_simulateRoomUpdated();
     const old = latestMockWs!;
     const oldConnection = wsClient.connectionId;
+    expect(old.url).not.toContain("resume=1");
     old.simulateClose();
     expect(lost).toHaveBeenCalledExactlyOnceWith({ type: "session:lost" });
     await vi.advanceTimersByTimeAsync(2000);
     const current = latestMockWs!;
     current.simulateOpen();
     expect(wsClient.connectionId).not.toBe(oldConnection);
+    expect(current.url).toContain("&resume=1");
     const request = JSON.parse(current.sentMessages[0]);
     expect(request.type).toBe("session:reconnect");
     const data = { gameState: { hand: ["secret-card"] } };

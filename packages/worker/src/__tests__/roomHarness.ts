@@ -55,9 +55,9 @@ export async function createRoom(
 }
 
 /** WebSocket に接続してメッセージキューを返す */
-export async function connectWs(code: string, sessionToken: string) {
+export async function connectWs(code: string, sessionToken: string, resume = false) {
   const res = await SELF.fetch(
-    `http://example.com/rooms/${code}/ws?sessionToken=${encodeURIComponent(sessionToken)}`,
+    `http://example.com/rooms/${code}/ws?sessionToken=${encodeURIComponent(sessionToken)}${resume ? "&resume=1" : ""}`,
     { headers: { Upgrade: "websocket", Connection: "upgrade" } }
   );
   if (res.status !== 101) throw new Error(`WebSocket upgrade failed: ${res.status}`);

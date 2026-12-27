@@ -204,7 +204,7 @@ class BodobakoWs {
       this.pending.forEach(({ reject }) => reject("切断されました"));
       this.pending.clear();
     }
-    const url = `${toWsUrl(API_BASE)}/rooms/${this.roomCode}/ws?sessionToken=${encodeURIComponent(this.sessionToken)}`;
+    const url = `${toWsUrl(API_BASE)}/rooms/${this.roomCode}/ws?sessionToken=${encodeURIComponent(this.sessionToken)}${this.joined ? "&resume=1" : ""}`;
     const ws = new WebSocket(url);
     this.ws = ws;
     this.connectionSequence++;

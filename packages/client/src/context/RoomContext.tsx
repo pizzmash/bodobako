@@ -235,8 +235,9 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         setForfeitNotification(`${msg.result.forfeitedBy.name} が退出したため、ゲームが終了しました`);
       }
     };
-    const onRoomLeft = (_msg: Extract<WsServerMessage, { type: "room:left" }>) => {
+    const onRoomLeft = (msg: Extract<WsServerMessage, { type: "room:left" }>) => {
       wsClient.disconnect();
+      if (msg.reason) setErrorMsg(msg.reason);
       syncRef.current = null;
       setRematchRequests([]);
       setRoom(null);

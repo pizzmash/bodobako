@@ -331,6 +331,14 @@ describe("サーバーイベント - game:started / game:stateUpdated / game:end
 });
 
 describe("サーバーイベント - room:left", () => {
+  it("自動復帰が失効したらロビーで理由を伝える", async () => {
+    const { getContext } = await renderRoomProvider();
+    const reason = "ルームへの復帰期限を過ぎました";
+    act(() => simulateServerEvent("room:left", { type: "room:left", reason }));
+    expect(getContext().room).toBeNull();
+    expect(getContext().errorMsg).toBe(reason);
+  });
+
   it("room:leftでroomがnullになる", async () => {
     const { getContext } = await renderRoomProvider();
 

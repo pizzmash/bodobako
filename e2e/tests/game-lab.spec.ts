@@ -59,5 +59,5 @@ test("観戦中から現手番へ視点を変えて宣言し、元の席でも�
   await page.getByLabel("局面").selectOption("/__dev/games/hyper-robot/solving");
   await board.getByRole("button", { name: /ギブアップ/ }).click();
   await board.getByRole("button", { name: "ギブアップする", exact: true }).click();
-  await expect(board.getByText("かえで の番")).toBeVisible();
+  await expect(board.getByRole("heading", { name: /かえで.*解答中/ })).toBeVisible();
 });

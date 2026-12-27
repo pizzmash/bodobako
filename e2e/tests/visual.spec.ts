@@ -31,6 +31,11 @@ async function inspect(page: Page, scene: string) {
         await expect(page.locator(".cy-seat")).toHaveCount(9);
         await expect(page.getByRole("main")).toBeInViewport({ ratio: 0.99 });
       }
+      if (scene === "hyper-robot/solving") {
+        await expect(page.getByRole("img", { name: "中央の目的地チップ、赤ロボ、炎、F14" })).toBeInViewport({ ratio: 0.99 });
+        await expect(page.getByRole("region", { name: "16×16の盤面" })).toBeInViewport({ ratio: 0.99 });
+        await expect(action).toBeInViewport({ ratio: 0.99 });
+      }
       if (width === 1440 || width === 390) {
         await expect(page).toHaveScreenshot(`${scene.replace("/", "-")}-${width}.png`, {
           animations: "disabled", maxDiffPixelRatio: 0.002,
@@ -47,7 +52,7 @@ async function inspect(page: Page, scene: string) {
     await page.keyboard.press("Escape");
   } else {
     await page.getByRole("button", { name: "ギブアップする", exact: true }).click();
-    await expect(page.getByText("かえで の番")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /かえで.*解答中/ })).toBeVisible();
   }
   await page.getByRole("button", { name: "プレイヤー", exact: true }).click();
   await expect(page.getByText("ゲームログ", { exact: true })).toBeVisible();

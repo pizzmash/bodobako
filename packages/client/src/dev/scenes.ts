@@ -47,7 +47,8 @@ const solving: Step<"hyper-robot">[] = [
   { playerId: "a", move: { type: "start-game", winChips: 5 } },
   { playerId: "a", move: { type: "bid", count: 8 } },
   { playerId: "b", move: { type: "bid", count: 10 } },
-  { playerId: "a", move: { type: "end-bidding" } },
+  { playerId: "a", move: { type: "confirm-bid" } },
+  { playerId: "b", move: { type: "confirm-bid" } },
 ];
 
 const selection: Step<"nyamens">[] = [
@@ -153,6 +154,7 @@ const lastSet: Step<"nana">[] = [2, 4, 5].map(fieldIndex => ({
 const lastChip: Step<"hyper-robot">[] = [
   { playerId: "a", move: { type: "start-game", winChips: 1 } },
   ...solving.slice(1),
+  ...seats.slice(2, 10).map(playerId => ({ playerId, move: { type: "pass" as const } })),
 ];
 
 const order: Step<"sonic-restaurant">[] = [

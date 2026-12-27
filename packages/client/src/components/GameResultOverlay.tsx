@@ -6,8 +6,10 @@ import { Z } from "../styles/tokens";
 import { GameResultCard } from "./GameResultCard";
 
 /** 1位が勝者になるゲームの結果。高さが足りないときは上端からスクロールできる。 */
-export function GameResultOverlay({ background = "rgba(15,23,42,0.34)", children }: {
+export function GameResultOverlay({ background = "rgba(15,23,42,0.34)", heading, rematchUnavailableReason, children }: {
   background?: string;
+  heading?: ReactNode;
+  rematchUnavailableReason?: string;
   children?: ReactNode;
 }) {
   const {
@@ -33,6 +35,8 @@ export function GameResultOverlay({ background = "rgba(15,23,42,0.34)", children
         : "my-auto w-full max-w-[420px]"}>
         {children}
         <GameResultCard
+          heading={heading}
+          rematchUnavailableReason={rematchUnavailableReason}
           result={!winner ? "draw" : winner === playerId ? "win" : "lose"}
           winnerName={players.find(p => p.id === winner)?.name}
           isHost={room.hostId === playerId}

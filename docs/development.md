@@ -82,7 +82,8 @@ npx wrangler deploy --config packages/worker/wrangler.toml
 - `/__dev/games/citychase/pursuit` は4人の第4ラウンド。a の H1 で2行4列を捜索すると痕跡が見つかる。`/__dev/games/citychase/escape` は犯人 d が未訪問のビルを選んで逃げる場面。
 - `/__dev/games/sonic-restaurant/order` は6人で「チャー」「シュー」を重ねた局面。a の「メン」で料理を完成できる。
 - `/__dev/games/coyote/bid` は10人で、長い名前の2席が続けて手番になる局面。c が「123」を宣言し、d が判断する。
-- ナナ、チャオチャオ、ハイパーロボットの `finish` は最大人数での終局直前。順に「確認してセット獲得」、「信じる」、赤いロボットを下・右の順に移動すると成績を確認できる。
+- ナナ、チャオチャオの `finish` は最大人数での終局直前。それぞれ「確認してセット獲得」、「信じる」で成績を確認できる。
+- [ハイパーロボット](games/hyper-robot.md)の `full` と `finish` は長い名前を含む10人卓。後者では中央の赤い炎に対応する F14 へ、赤いロボットを下・右の順に動かすと終局し、解答の振り返りを試せる。Game Lab の残り秒数は再生時点の値に固定する。実時間での自動進行は Worker に接続して確認する。
 - `/__dev/games/bluffit/duel?viewer=c&size=390x844` は一騎打ちを第三者から見る。a は防衛側、b は挑戦者。`/__dev/games/coyote/eliminated` は脱落後、`/__dev/games/coyote/full` は10人と長い名前、`/__dev/games/hyper-robot/solving` は固定盤面の解答中。
 - `/__dev/games/nyamens/selection` はニャーメンズで出目が2のとき。a と b で1枚ずつ選び、a が修理を確定する前後で相手の札が公開されるタイミングを確認できる。`bonus` は追加補充で a の手札が7枚になった局面。
 - ニャーメンズの5人卓は `/__dev/games/nyamens/roll` で当番のサイコロ、`repair` で公開カードの配置、`vote` で失敗後の投票を試せる。`wolf` は全員が1枚を提出、`bear` は b が1人を指名する局面。`tuning` はシロクマの後にチューニングを引いた局面で、b がアップの25と手札の20を交換したら、c に切り替えてシロクマを指名する。

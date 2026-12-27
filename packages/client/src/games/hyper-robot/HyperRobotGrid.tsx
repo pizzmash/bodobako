@@ -1,548 +1,150 @@
-import type { HyperRobotState, Position, RobotColor, TargetMark } from "@bodobako/shared";
+import type { Direction, HyperRobotState, Position } from "@bodobako/shared";
 import type { LucideIcon } from "lucide-react";
-import { Bot, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { BOARD_SIZE, C, RAINBOW_COIN_BG, ROBOT_COLORS, ROBOT_ORDER, TARGET_COLORS } from "./constants";
-import type { RobotInput } from "./RobotControls";
+import { memo, useId } from "react";
+import { BOARD_SIZE, coordinates, DIRECTIONS, DIRECTION_ICONS, DIRECTION_LABELS, ROBOT_LABELS, ROBOT_ORDER, TARGET_COLORS } from "./constants";
+import type { RobotControls } from "./hooks/useRobotControls";
+import { RobotBadge } from "./RobotBadge";
+import { CenterChip } from "./TargetChip";
 
-interface HyperRobotGridProps extends RobotInput {
+interface GridProps {
   state: HyperRobotState;
-  displayRobots?: Record<RobotColor, Position>;
-  compact: boolean;
-  targetIconMap: Map<number, LucideIcon>;
+  controls?: RobotControls;
+  icons: Map<number, LucideIcon>;
 }
 
-export function HyperRobotGrid({
-  state,
-  selectedRobot,
-  validDirs,
-  onSelectRobot,
-  onMoveRobot,
-  displayRobots,
-  compact,
-  targetIconMap,
-}: HyperRobotGridProps) {
-  const prefersReducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [cellSize, setCellSize] = useState(compact ? 18 : 28);
+const CELL = 40;
+const SIDE = BOARD_SIZE * CELL;
+const indices = Array.from({ length: BOARD_SIZE }, (_, i) => i);
+const gridLines = indices.slice(1).map((i) => `M${i * CELL} 0V${SIDE}M0 ${i * CELL}H${SIDE}`).join("");
+const pct = (cells: number) => `${cells * 100 / BOARD_SIZE}%`;
+const center = (n: number) => (n + 0.5) * CELL;
 
-  useEffect(() => {
-    const update = () => {
-      if (!containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
-      const available = Math.min(rect.width, rect.height);
-      const size = Math.max(compact ? 10 : 14, Math.floor((available - 4) / BOARD_SIZE));
-      setCellSize(size);
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    if (containerRef.current) ro.observe(containerRef.current);
-    return () => ro.disconnect();
-  }, [compact]);
+function wallPath(walls: boolean[][], vertical: boolean) {
+  return walls.map((row, r) => row.map((wall, c) => {
+    if (!wall) return "";
+    return vertical ? `M${(c + 1) * CELL} ${r * CELL}v${CELL}` : `M${c * CELL} ${(r + 1) * CELL}h${CELL}`;
+  }).join("")).join("");
+}
 
-  const boardPx = cellSize * BOARD_SIZE;
-  const wallThick = Math.max(2, Math.round(cellSize * 0.12));
-  const robotInset = Math.max(1, Math.round(cellSize * 0.07));
-  const robotSize = cellSize - robotInset * 2;
-
-  // displayRobots があればそちらを使用
-  const effectiveRobots = displayRobots ?? state.robots;
-
-  // 全ターゲットのセルマップ
-  const targetCellMap = useMemo((): Map<string, TargetMark> => {
-    const m = new Map<string, TargetMark>();
-    for (const t of state.allTargets) {
-      m.set(`${t.position.row},${t.position.col}`, t);
-    }
-    return m;
-  }, [state.allTargets]);
-
-  const selectedRobotPos = selectedRobot ? (effectiveRobots[selectedRobot] ?? null) : null;
-  const targetPos = state.currentTarget?.position ?? null;
-
-  // 中央チップトレイのサイズ
-  const trayCellSize = cellSize * 2;
-  const coinSize = Math.round(cellSize * 1.45);
-
+const BoardSurface = memo(function BoardSurface({ state, icons }: Pick<GridProps, "state" | "icons">) {
+  const id = useId();
+  const walls = wallPath(state.rightWalls, true) + wallPath(state.bottomWalls, false);
+  const last = state.steps?.at(-1);
   return (
-    <div
-      ref={containerRef}
-      role="group"
-      aria-label="ロボットの盤面"
-      className="flex items-center justify-center w-full h-full"
-    >
-      <style>{`
-        @keyframes hr-target-pulse {
-          0%, 100% { opacity: 0.35; transform: scale(0.95); }
-          50% { opacity: 0.7; transform: scale(1.05); }
-        }
-        @keyframes hr-robot-glow {
-          0%, 100% { box-shadow: 0 3px 9px rgba(0,0,0,0.6), 0 0 8px 2px var(--robot-glow); }
-          50%       { box-shadow: 0 3px 9px rgba(0,0,0,0.6), 0 0 20px 7px var(--robot-glow); }
-        }
-        @keyframes hr-coin-pulse {
-          0%, 100% { opacity: 0.9; transform: scale(0.97); }
-          50% { opacity: 1; transform: scale(1.03); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .hr-target-pulse, .hr-robot-glow, .hr-coin-pulse { animation: none !important; }
-        }
-      `}</style>
+    <svg aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 ${SIDE} ${SIDE}`}>
+      <defs>
+        <pattern id={id + "-grid"} width="80" height="80" patternUnits="userSpaceOnUse">
+          <rect width="80" height="80" fill="#172b43" />
+          <path d="M0 0h40v40H0ZM40 40h40v40H40Z" fill="#1b314b" />
+        </pattern>
+        <pattern id={id + "-stripe"} width="14" height="14" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+          <rect width="7" height="14" fill="#49647c" />
+        </pattern>
+        <linearGradient id={id + "-spectrum"} x1="0" y1="0" x2="1" y2="1">
+          {["#ff717a", "#ffcf54", "#59e299", "#65baff", "#c4a5ff"].map((color, i) =>
+            <stop key={color} offset={i / 4} stopColor={color} />)}
+        </linearGradient>
+      </defs>
+      <rect width={SIDE} height={SIDE} rx="5" fill={`url(#${id}-grid)`} />
+      <path d={gridLines} stroke="#3c526c" fill="none" vectorEffect="non-scaling-stroke" />
+      {/* 中央4マスは移動できない。出題がなければ空のトレイを表示する。 */}
+      <rect x="280" y="280" width="80" height="80" fill="#0c192a" />
+      <rect x="284" y="284" width="72" height="72" rx="6" fill={`url(#${id}-stripe)`} opacity=".58" />
+      <circle cx="320" cy="320" r="35" fill="#081322" stroke="#415971" strokeWidth="1.5" />
 
-      <div
-        style={{
-          width: boardPx,
-          height: boardPx,
-          boxSizing: "content-box",
-          position: "relative",
-          background: `radial-gradient(ellipse at 50% 50%, #1e2358 0%, #181c3e 28%, #131630 56%, #0e1022 100%)`,
-          border: `2px solid rgba(148,160,255,0.75)`,
-          borderRadius: 4,
-          flexShrink: 0,
-          boxShadow: [
-            "0 0 8px 3px rgba(148,160,255,0.70)",
-            "0 0 22px 6px rgba(99,102,241,0.55)",
-            "0 0 70px rgba(99,102,241,0.32)",
-            "0 0 140px rgba(99,102,241,0.15)",
-            "0 14px 55px rgba(0,0,0,0.88)",
-            "inset 0 0 110px rgba(99,102,241,0.08)",
-          ].join(", "),
-          overflow: "visible",
-        }}
-      >
-        {/* グリッドセル */}
-        {Array.from({ length: BOARD_SIZE }, (_, row) =>
-          Array.from({ length: BOARD_SIZE }, (_, col) => {
-            const key = `${row},${col}`;
-            const targetMark = targetCellMap.get(key) ?? null;
-            const isCurrentTarget = targetMark !== null && state.currentTarget?.id === targetMark.id;
-            const TargetIcon = targetMark ? (targetIconMap.get(targetMark.id) ?? null) : null;
-            const targetColor = targetMark ? TARGET_COLORS[targetMark.color] : null;
-            const isOdd = (row + col) % 2 === 1;
-            // 中央4セルはチップトレイで覆う
-            const isCenter = (row === 7 || row === 8) && (col === 7 || col === 8);
+      {last && (
+        <path d={`M${center(last.from.col)} ${center(last.from.row)}L${center(last.to.col)} ${center(last.to.row)}`}
+          stroke={TARGET_COLORS[last.color]} strokeDasharray="2 9" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+      )}
+      {state.allTargets.map((mark) => {
+        const Icon = icons.get(mark.id);
+        if (!Icon) return null;
+        const active = state.currentTarget?.id === mark.id;
+        const color = mark.color === "rainbow" ? `url(#${id}-spectrum)` : TARGET_COLORS[mark.color];
+        return (
+          <g key={mark.id} transform={`translate(${center(mark.position.col)} ${center(mark.position.row)})`}>
+            {active && (
+              <>
+                <rect x="-19" y="-19" width="38" height="38" fill={color} opacity=".35" />
+                <circle r="15.5" stroke="white" strokeWidth="2" fill={color} />
+                <path className="hr-reticle" d="M-25-14v-11h11m28 0h11v11m0 28v11H14m-28 0h-11V14"
+                  stroke="#fff6b5" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </>
+            )}
+            <g opacity={active ? 1 : state.currentTarget ? 0.45 : 0.76}>
+              <Icon x="-10.5" y="-10.5" size={21} color={active ? "#102036" : color} strokeWidth={active ? 2.8 : 2.2} />
+            </g>
+          </g>
+        );
+      })}
+      {/* 壁の端は隣のマスの中心にはみ出さない。線の交点を揃えて角を閉じる。 */}
+      <g fill="none" strokeLinecap="round">
+        <path d={walls} stroke="#07182e" strokeWidth="8" />
+        <path d={walls} stroke="#93acc4" strokeWidth="5.3" />
+        <path d={walls} stroke="#eff8ff" strokeWidth="3.8" transform="translate(0 -0.65)" />
+      </g>
+      <rect width={SIDE} height={SIDE} rx="4" fill="none" stroke="#a9c2d9" strokeWidth="3.5" />
+    </svg>
+  );
+});
 
+function Route({ from, to, dir, goal, onMove }: {
+  from: Position; to: Position; dir: Direction; goal?: Position; onMove: () => void;
+}) {
+  const Icon = DIRECTION_ICONS[dir];
+  const vertical = from.col === to.col;
+  const length = Math.abs(from.col - to.col) + Math.abs(from.row - to.row);
+  const atGoal = to.row === goal?.row && to.col === goal.col;
+  return (
+    <button type="button" className="hr-route" data-dir={dir} data-goal={atGoal}
+      aria-label={`${DIRECTION_LABELS[dir]}へ移動、停止位置 ${coordinates(to)}`}
+      style={{
+        left: pct(Math.min(from.col + (dir === "right" ? 1 : 0), to.col)),
+        top: pct(Math.min(from.row + (dir === "down" ? 1 : 0), to.row)),
+        width: pct(vertical ? 1 : length), height: pct(vertical ? length : 1),
+      }}
+      onClick={onMove}>
+      <span style={{ width: vertical ? "100%" : `${100 / length}%`, height: vertical ? `${100 / length}%` : "100%" }}>
+        {!atGoal && <Icon size="72%" strokeWidth={3} />}
+      </span>
+    </button>
+  );
+}
+
+export function HyperRobotGrid({ state, controls, icons }: GridProps) {
+  const selected = controls?.selected;
+  const target = state.currentTarget;
+  const goal = target?.position;
+  return (
+    <div className="hr-board-space">
+      <section className="hr-board" aria-label="16×16の盤面">
+        <div className="hr-plane">
+          <div aria-hidden="true" className="hr-cols">
+            {indices.map((i) => <span key={i} data-goal={goal?.col === i}>{String.fromCharCode(65 + i)}</span>)}
+          </div>
+          <div aria-hidden="true" className="hr-rows">
+            {indices.map((i) => <span key={i} data-goal={goal?.row === i}>{i + 1}</span>)}
+          </div>
+          <BoardSurface state={state} icons={icons} />
+          {target && <CenterChip target={target} Icon={icons.get(target.id)} />}
+          {selected && DIRECTIONS.map((dir) => {
+            const to = controls.destinations[dir];
+            return to && <Route key={dir} dir={dir} from={state.robots[selected]} to={to} goal={goal} onMove={() => controls.move(dir)} />;
+          })}
+          {ROBOT_ORDER.map((color) => {
+            const pos = state.robots[color];
+            const label = `${ROBOT_LABELS[color]}ロボット ${coordinates(pos)}`;
             return (
-              <div
-                key={key}
-                style={{
-                  position: "absolute",
-                  left: col * cellSize,
-                  top: row * cellSize,
-                  width: cellSize,
-                  height: cellSize,
-                  boxShadow: compact && isCurrentTarget ? "inset 0 0 0 2px #fde68a, 0 0 8px 2px #fbbf24" : undefined,
-                  background: isCenter
-                    ? "transparent"
-                    : isCurrentTarget
-                    ? `radial-gradient(ellipse at 50% 50%, rgba(251,191,36,0.24) 0%, rgba(251,191,36,0.09) 55%, transparent 100%)`
-                    : isOdd
-                    ? "rgba(28,33,72,0.92)"
-                    : "rgba(20,24,56,0.92)",
-                  boxSizing: "border-box",
-                }}
-              >
-                {/* ターゲットマーク（中央以外） */}
-                {TargetIcon && targetColor && !isCenter && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      animation: (isCurrentTarget && !compact && !prefersReducedMotion) ? "hr-target-pulse 1.4s ease-in-out infinite" : undefined,
-                      opacity: isCurrentTarget ? 1 : compact ? 0.62 : 0.72,
-                      pointerEvents: "none",
-                      zIndex: 1,
-                      filter: isCurrentTarget
-                        ? `drop-shadow(0 0 5px ${targetColor}) drop-shadow(0 0 12px ${targetColor}bb)`
-                        : `drop-shadow(0 0 4px ${targetColor}cc) drop-shadow(0 0 9px ${targetColor}88)`,
-                      strokeWidth: isCurrentTarget ? 2.2 : 1.8,
-                    }}
-                  >
-                    <TargetIcon
-                      size={Math.max(8, Math.round(cellSize * (compact ? 0.68 : 0.55)))}
-                      color={targetColor}
-                      strokeWidth={isCurrentTarget ? 2.2 : 1.5}
-                    />
-                  </div>
-                )}
-
-                {/* 右壁 */}
-                {state.rightWalls[row]?.[col] && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      right: -Math.floor(wallThick / 2) - 1,
-                      top: -Math.floor(wallThick / 2),
-                      width: wallThick + 2,
-                      height: cellSize + wallThick,
-                      background: `linear-gradient(90deg,
-                        rgba(99,102,241,0) 0%,
-                        rgba(148,160,255,0.72) 28%,
-                        rgba(218,224,255,0.98) 50%,
-                        rgba(148,160,255,0.72) 72%,
-                        rgba(99,102,241,0) 100%)`,
-                      boxShadow: [
-                        `-4px 0 8px rgba(99,102,241,0.40)`,
-                        `4px 0 8px rgba(99,102,241,0.40)`,
-                        `0 0 14px rgba(129,140,248,0.55)`,
-                      ].join(", "),
-                      zIndex: 4,
-                    }}
-                  />
-                )}
-
-                {/* 下壁 */}
-                {state.bottomWalls[row]?.[col] && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      bottom: -Math.floor(wallThick / 2) - 1,
-                      left: -Math.floor(wallThick / 2),
-                      width: cellSize + wallThick,
-                      height: wallThick + 2,
-                      background: `linear-gradient(180deg,
-                        rgba(99,102,241,0) 0%,
-                        rgba(148,160,255,0.72) 28%,
-                        rgba(218,224,255,0.98) 50%,
-                        rgba(148,160,255,0.72) 72%,
-                        rgba(99,102,241,0) 100%)`,
-                      boxShadow: [
-                        `0 -4px 8px rgba(99,102,241,0.40)`,
-                        `0 4px 8px rgba(99,102,241,0.40)`,
-                        `0 0 14px rgba(129,140,248,0.55)`,
-                      ].join(", "),
-                      zIndex: 4,
-                    }}
-                  />
-                )}
-
-
-              </div>
+              <button type="button" key={color} disabled={!controls?.enabled} aria-label={`盤上の${label}`}
+                title={label} aria-pressed={color === selected} className="hr-piece"
+                style={{ transform: `translate(${pos.col * 100}%,${pos.row * 100}%)` }}
+                onClick={() => controls?.select(color)}>
+                <RobotBadge size="100%" color={color} />
+              </button>
             );
-          })
-        )}
-
-        {/* エネルギーグリッドオーバーレイ */}
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            backgroundImage: [
-              `linear-gradient(rgba(60,72,168,0.40) 1px, transparent 1px)`,
-              `linear-gradient(90deg, rgba(60,72,168,0.40) 1px, transparent 1px)`,
-            ].join(", "),
-            backgroundSize: `${cellSize}px ${cellSize}px`,
-            pointerEvents: "none",
-            zIndex: 2,
-          }}
-        />
-
-        {/* 中央コアグロー */}
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: `radial-gradient(ellipse at 50% 50%, rgba(99,102,241,0.14) 0%, rgba(99,102,241,0.06) 38%, transparent 62%)`,
-            pointerEvents: "none",
-            zIndex: 3,
-          }}
-        />
-
-        {/* 中央チップトレイ */}
-        {(() => {
-          const t = state.currentTarget;
-          const tColor = t ? TARGET_COLORS[t.color] : C.muted;
-          const TrayIcon = t ? (targetIconMap.get(t.id) ?? null) : null;
-
-          return (
-            <div
-              style={{
-                position: "absolute",
-                left: 7 * cellSize,
-                top: 7 * cellSize,
-                width: trayCellSize,
-                height: trayCellSize,
-                zIndex: 6,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                background: "radial-gradient(ellipse at 50% 35%, #1c1c38, #0b0b17)",
-                border: `1px solid ${t ? tColor + "33" : "rgba(255,255,255,0.06)"}`,
-                boxShadow: [
-                  "inset 0 4px 14px rgba(0,0,0,0.92)",
-                  "inset 0 -1px 4px rgba(255,255,255,0.03)",
-                  t ? `0 0 18px ${tColor}22` : "none",
-                ].join(", "),
-                borderRadius: 6,
-                pointerEvents: "none",
-              }}
-            >
-              {/* 外枠装飾ライン */}
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 3,
-                  borderRadius: 4,
-                  border: `1px solid ${t ? tColor + "18" : "rgba(255,255,255,0.04)"}`,
-                  pointerEvents: "none",
-                }}
-              />
-
-              {/* 凹んだスロット */}
-              <div
-                style={{
-                  width: coinSize + 12,
-                  height: coinSize + 12,
-                  borderRadius: "50%",
-                  background: "rgba(0,0,0,0.65)",
-                  boxShadow: [
-                    "inset 0 4px 12px rgba(0,0,0,0.95)",
-                    "inset 0 2px 6px rgba(0,0,0,0.7)",
-                    "inset 0 0 0 1px rgba(0,0,0,0.5)",
-                  ].join(", "),
-                  border: "1px solid rgba(255,255,255,0.04)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {TrayIcon && t ? (
-                  /* コイン（rainbow のみレインボー、他はターゲット色） */
-                  <div
-                    style={{
-                      width: coinSize,
-                      height: coinSize,
-                      borderRadius: "50%",
-                      background: t.color === "rainbow"
-                        ? RAINBOW_COIN_BG
-                        : `radial-gradient(circle at 36% 30%, ${tColor}ff, ${tColor}cc 40%, ${tColor}88 65%, ${tColor}44)`,
-                      boxShadow: t.color === "rainbow"
-                        ? [
-                            "0 5px 18px rgba(0,0,0,0.7)",
-                            "inset 0 3px 8px rgba(255,255,255,0.38)",
-                            "inset 0 -3px 6px rgba(0,0,0,0.28)",
-                            "0 0 28px rgba(255,255,255,0.12)",
-                          ].join(", ")
-                        : [
-                            `0 5px 16px rgba(0,0,0,0.7)`,
-                            "inset 0 3px 7px rgba(255,255,255,0.28)",
-                            "inset 0 -2px 5px rgba(0,0,0,0.5)",
-                            `0 0 24px ${tColor}55`,
-                          ].join(", "),
-                      border: t.color === "rainbow"
-                        ? "2px solid rgba(255,255,255,0.55)"
-                        : `2px solid ${tColor}bb`,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      position: "relative",
-                      animation: !prefersReducedMotion ? "hr-coin-pulse 1.6s ease-in-out infinite" : undefined,
-                    }}
-                  >
-                    {/* 内側エンボスリング */}
-                    <div
-                      style={{
-                        position: "absolute",
-                        inset: Math.round(coinSize * 0.13),
-                        borderRadius: "50%",
-                        border: "1px solid rgba(255,255,255,0.28)",
-                        pointerEvents: "none",
-                      }}
-                    />
-                    {/* 彫刻アイコン */}
-                    <TrayIcon
-                      size={Math.round(coinSize * 0.38)}
-                      color="rgba(0,0,0,0.65)"
-                      strokeWidth={2.5}
-                    />
-                    {/* スペキュラハイライト */}
-                    <div
-                      style={{
-                        position: "absolute",
-                        top: "11%",
-                        left: "16%",
-                        width: "35%",
-                        height: "24%",
-                        borderRadius: "50%",
-                        background: "rgba(255,255,255,0.48)",
-                        transform: "rotate(-22deg)",
-                        pointerEvents: "none",
-                      }}
-                    />
-                    {/* 下部影 */}
-                    <div
-                      style={{
-                        position: "absolute",
-                        bottom: "13%",
-                        right: "17%",
-                        width: "30%",
-                        height: "16%",
-                        borderRadius: "50%",
-                        background: "rgba(0,0,0,0.18)",
-                        transform: "rotate(-22deg)",
-                        pointerEvents: "none",
-                      }}
-                    />
-                  </div>
-                ) : (
-                  /* 空スロット */
-                  <div
-                    style={{
-                      width: Math.round(coinSize * 0.65),
-                      height: Math.round(coinSize * 0.65),
-                      borderRadius: "50%",
-                      background: "rgba(255,255,255,0.02)",
-                      border: "1px dashed rgba(255,255,255,0.09)",
-                    }}
-                  />
-                )}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* ロボットレイヤー — transform トランジションでスムーズ移動 */}
-        {ROBOT_ORDER.map(color => {
-          const pos = effectiveRobots[color];
-          const isSelected = color === selectedRobot;
-          const isAtTarget =
-            !displayRobots &&
-            targetPos != null &&
-            pos.row === targetPos.row &&
-            pos.col === targetPos.col &&
-            state.currentTarget != null &&
-            (state.currentTarget.color === "rainbow" || state.currentTarget.color === color);
-          const robotColorHex = ROBOT_COLORS[color];
-
-          return (
-            <div
-              key={color}
-              style={{
-                position: "absolute",
-                left: 0,
-                top: 0,
-                width: cellSize,
-                height: cellSize,
-                transform: `translate(${pos.col * cellSize}px, ${pos.row * cellSize}px)`,
-                transition: prefersReducedMotion ? undefined : "transform 0.26s cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-                willChange: "transform",
-                zIndex: 5,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: onSelectRobot ? "pointer" : "default",
-                pointerEvents: onSelectRobot ? "auto" : "none",
-              }}
-              onClick={() => onSelectRobot?.(color)}
-            >
-              <div
-                className={isAtTarget ? "hr-robot-glow" : ""}
-                style={{
-                  width: robotSize,
-                  height: robotSize,
-                  borderRadius: "50%",
-                  background: compact ? robotColorHex : `radial-gradient(circle at 38% 32%, ${robotColorHex}2e, ${robotColorHex}12 55%, transparent)`,
-                  border: isSelected
-                    ? `2px solid rgba(255,255,255,0.88)`
-                    : isAtTarget
-                    ? `2px solid ${C.target}`
-                    : `1.5px solid ${robotColorHex}80`,
-                  boxShadow: isSelected
-                    ? [
-                        `0 0 0 2.5px rgba(255,255,255,0.3)`,
-                        `0 4px 12px rgba(0,0,0,0.65)`,
-                        `0 0 14px ${robotColorHex}55`,
-                      ].join(", ")
-                    : [
-                        `0 3px 9px rgba(0,0,0,0.6)`,
-                        `0 0 10px ${robotColorHex}45`,
-                        `inset 0 0 8px ${robotColorHex}15`,
-                      ].join(", "),
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  position: "relative",
-                  transition: "border 0.15s ease",
-                  // @ts-expect-error CSS custom property
-                  "--robot-glow": `${robotColorHex}90`,
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    filter: isAtTarget
-                      ? `drop-shadow(0 0 6px ${robotColorHex}) drop-shadow(0 0 14px ${robotColorHex}bb)`
-                      : isSelected
-                      ? `drop-shadow(0 0 5px ${robotColorHex}dd) drop-shadow(0 0 10px ${robotColorHex}88)`
-                      : `drop-shadow(0 0 4px ${robotColorHex}99)`,
-                  }}
-                >
-                  <Bot
-                    size={Math.max(7, Math.round(cellSize * (compact ? 0.73 : 0.5)))}
-                    color={compact ? "#0f172a" : robotColorHex}
-                    strokeWidth={compact ? 2.5 : isAtTarget ? 2.2 : 1.8}
-                  />
-                </div>
-                {/* 選択リング */}
-                {isSelected && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: -5,
-                      borderRadius: "50%",
-                      border: "2px solid rgba(255,255,255,0.6)",
-                      pointerEvents: "none",
-                    }}
-                  />
-                )}
-              </div>
-            </div>
-          );
-        })}
-
-        {/* 方向矢印オーバーレイ */}
-        {selectedRobotPos && onMoveRobot && (
-          <>
-            {validDirs.map(dir => {
-              const arrowRow = dir === "up" ? selectedRobotPos.row - 1
-                : dir === "down" ? selectedRobotPos.row + 1
-                : selectedRobotPos.row;
-              const arrowCol = dir === "left" ? selectedRobotPos.col - 1
-                : dir === "right" ? selectedRobotPos.col + 1
-                : selectedRobotPos.col;
-              if (arrowRow < 0 || arrowRow >= BOARD_SIZE || arrowCol < 0 || arrowCol >= BOARD_SIZE) return null;
-              const Icon = dir === "up" ? ChevronUp : dir === "down" ? ChevronDown : dir === "left" ? ChevronLeft : ChevronRight;
-              const iconSize = Math.max(10, Math.round(cellSize * 0.6));
-              return (
-                <div
-                  key={dir}
-                  style={{
-                    position: "absolute",
-                    left: arrowCol * cellSize,
-                    top: arrowRow * cellSize,
-                    width: cellSize,
-                    height: cellSize,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    zIndex: 10,
-                    background: "rgba(99,102,241,0.22)",
-                    borderRadius: 4,
-                    border: "1px solid rgba(99,102,241,0.38)",
-                  }}
-                  onClick={() => onMoveRobot(dir)}
-                >
-                  <Icon size={iconSize} color="#818CF8" strokeWidth={2.5} />
-                </div>
-              );
-            })}
-          </>
-        )}
-      </div>
+          })}
+        </div>
+      </section>
     </div>
   );
 }

@@ -55,7 +55,12 @@ export function RoomPage() {
 
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    const confirmed = window.confirm((room?.gameId === "coyote" || room?.gameId === "hellapagos") && room.status === "playing" ? "退出すると、観戦中でも対戦全体が終了します。退出しますか？" : "ルームを退出しますか？");
+    const warning = room?.status === "playing" && room.gameId === "hyper-robot"
+      ? "退出すると全員の対戦が終了します。今回だけ見送るときは宣言前のパスか、解答中のギブアップを使えます。退出しますか？"
+      : (room?.gameId === "coyote" || room?.gameId === "hellapagos") && room.status === "playing"
+        ? "退出すると、観戦中でも対戦全体が終了します。退出しますか？"
+        : "ルームを退出しますか？";
+    const confirmed = window.confirm(warning);
     if (confirmed) {
       proceedLeave();
       blocker.proceed();
