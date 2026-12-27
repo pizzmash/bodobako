@@ -7,9 +7,11 @@ import { Director } from "./director.js";
 import { loadFonts } from "./fonts.js";
 import { H, W } from "./paint.js";
 import { captionCues, fps, type Clip } from "./script.js";
+import { MotionScan } from "./transitions.js";
 
 // 色の境界線を避け、名前・宛先も含めて字幕帯の中身を調べる。
 const block=8, height=224, size=(W/block)*(height/block);
+const fullSize=(W/block)*(H/block);
 const opening=Math.ceil(.34*fps);
 
 function expected(d:Director,c:Clip,cue:{begin:number;end:number}){
@@ -46,9 +48,9 @@ export async function inspectCaptions(replay:Replay,clips:Clip[],movie:string){
   await loadFonts();
   const d=new Director(replay);
   const refs=clips.map(c=>captionCues(c).map(cue=>expected(d,c,cue)));
-  const crop="crop="+W+":"+height+":0:"+(H-height);
+  const scan = new MotionScan(clips);
   const video=spawn("ffmpeg",["-v","error","-xerror","-threads","4","-i",movie,"-an","-vf",
-    crop+",scale="+W/block+":"+height/block+":flags=area,format=gray","-f","rawvideo","pipe:1"],
+    "scale="+W/block+":"+H/block+":flags=area,format=gray","-vsync","0","-f","rawvideo","pipe:1"],
     {stdio:["ignore","pipe","inherit"]});
   const closed=once(video,"close");
   let carry=Buffer.alloc(0);
@@ -58,7 +60,9 @@ export async function inspectCaptions(replay:Replay,clips:Clip[],movie:string){
     for await(const chunk of video.stdout){
       const data:Buffer=carry.length?Buffer.concat([carry,chunk]):chunk;
       let next=0;
-      for(;next+size<=data.length;next+=size,frame++){
+      for(;next+fullSize<=data.length;next+=fullSize,frame++){
+        const pixels = data.subarray(next,next+fullSize);
+        scan.push(pixels);
         if(frame===clips[index].start+clips[index].frames)index++;
         const c=clips[index];
         assert(c,"映像の末尾に余分なフレームがあります");
@@ -71,7 +75,7 @@ export async function inspectCaptions(replay:Replay,clips:Clip[],movie:string){
           continue;
         }
         if(ref)voiced++;else empty++;
-        const correlation=compareBand(data.subarray(next,next+size),ref?.pixels);
+        const correlation=compareBand(pixels.subarray(fullSize-size),ref?.pixels);
         if(ref)min=Math.min(correlation,min);
         if(correlation<.975){
           const last=problems.at(-1),wanted=ref?"voice":"blank";
@@ -88,5 +92,5 @@ export async function inspectCaptions(replay:Replay,clips:Clip[],movie:string){
   }finally{
     if(video.exitCode===null)video.kill();
   }
-  return {frames:frame,voiced,empty,masked,minCorrelation:+min.toFixed(5),problems};
+  return {frames:frame,voiced,empty,masked,minCorrelation:+min.toFixed(5),problems,motion:scan.report()};
 }

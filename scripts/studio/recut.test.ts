@@ -13,7 +13,7 @@ import { lineBand, wipe } from "./film/contest/skin.js";
 import { W, H } from "./film/paint.js";
 import { recallEvidence } from "./film/contest/story.js";
 import { ammunitionLeft } from "./film/contest/conflict.js";
-import { coveredPixels } from "./film/transitions.js";
+import { coveredPixels, MotionScan } from "./film/transitions.js";
 import { summarize } from "./stats.js";
 import { cardName } from "./decisions.js";
 
@@ -26,6 +26,25 @@ test("圧縮後の帯も、最初と開き途中のどちらの映り込みも�
   data[3*size-1]=22;
   data.fill(115,0,size);
   assert(!coveredPixels(data).ok);
+});
+
+test("帯のないカット境界とカット内を含め、１～11コマの逆戻りを検出する",()=>{
+  const dark = new Uint8Array(128).fill(25);
+  const flash = new Uint8Array(128).fill(178);
+  const noise = new Uint8Array(128).fill(27);
+  noise[3] = 188;
+  for (const length of [1, 2, 11, 12]) {
+    const scan = new MotionScan([{start:0},{start:2}]);
+    for (const pixels of [dark, dark, ...Array<Uint8Array>(length).fill(flash), noise]) scan.push(pixels);
+    const result = scan.report();
+    assert.deepEqual(result.candidates, length <= 11 ? [{frame:2,length}] : []);
+    assert.deepEqual(result.jumps,[length + 2]);
+    assert.equal(result.boundaries,1);
+    assert.equal(result.frames,length + 3);
+  }
+  const cut = new MotionScan([{start:0},{start:3}]);
+  for (const pixels of [dark,noise,dark,flash,flash]) cut.push(pixels);
+  assert.deepEqual(cut.report(),{frames:5,boundaries:1,candidates:[],jumps:[]});
 });
 
 test("話者・宛先が入れ替わっても、駒の座標と残された席を固定する",()=>{

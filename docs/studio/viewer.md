@@ -41,8 +41,25 @@
 
 ## 字幕の書き出し検査
 
-色駒の回では `npm run studio:audit -- 収録名` が、MP4 を復号して下端224画素を８分の１に縮小し、全フレームを点検する。声のあるフレームは話者欄を含む字幕の基準画像と照合する。無声時は明るい文字や名札の残りを探す。冒頭を覆うワイプの11フレームは専用の検査で確認する。音声側では合成元と完成音声の包絡線を別に比較する。
+色駒の回では `npm run studio:audit -- 収録名` が、MP4 を復号して画面全体を縦横８分の１に縮小し、全フレームを点検する。下端224画素分は、声のあるフレームを話者欄込みの字幕の基準画像と照合する。無声時は明るい文字や名札の残りを探す。ワイプ冒頭の11フレームは専用の検査で確認する。音声側では合成元と完成音声の包絡線を別に比較する。
 
 - `qc/readability/captions.json` の `voiced`、`empty`、`masked` の合計は全フレーム数に一致する。違いは連続区間単位で `problems` に記録する。
+- `qc/readability/whole-motion.json` の `candidates` は１〜11コマだけ別の絵を挟んで元に戻る候補。`jumps` はカットの途中で大きく変わったコマ。いずれも先頭が０で、30で割ると秒になる。意図した演出も検出しうるので、候補の前後をコマ送りで再生する。小さな変化や緩やかな逆戻りは別途目視する。
 - 絵と声がともに誤っている場合や、合成音声が意図した読みと違う場合は画像の相関では判断できない。読みの表、実際の声、対戦記録に戻って確認する。
 - `qc/coverage.json` では日別の手番、カードの使用と受け渡し、投票、脱落、奪われた札の移動を確認する。収録時の詳細を別資料で補わなくても本編だけで楽しめることは、初見での試写で確認する。
+
+## 同じ映像を再生成する
+
+[制作環境の準備と素材の復元](README.md#編集と書き出し)を済ませ、リポジトリ直下から実行する。台本と声の設定が同じなら収録済みの音声を使う。VOICEVOX を起動せずに確認する場合は、未使用のポートを `VOICEVOX_URL` に指定する。
+
+```sh
+export NODENV_VERSION=$(cat .node-version)
+npm run studio:replay -- island02
+npm run studio:film -- island02 render
+npm run studio:thumbnail -- island02
+npm run studio:storyboard -- island02
+npm run studio:storyboard -- island02 movie
+npm run studio:audit -- island02
+```
+
+出力は `.studio/island02/film/movie.mp4`。章を変えたら `description.txt` に `chapters.txt` を反映する。レビューと検査記録を更新して `npm run studio:pack -- island02` を実行する。投稿用 ZIP には本編、サムネイル、タイトル案、概要欄、クレジット、字幕、章と照合用のハッシュ一覧が入る。収録記録や制作側の確認画面を同梱するのは非公開 ZIP のみ。

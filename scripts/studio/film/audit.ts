@@ -18,7 +18,10 @@ if (colorTable(replay.ids)) {
   writeFileSync(folder+"/qc/readability/wipes.json",JSON.stringify(wipes,null,2)+"\n",{mode:0o600});
   console.log("切り替え開始時の映り込み",wipes.filter(v=>!v.ok).length,"件 /",wipes.length,"か所");
   if (wipes.some(v=>!v.ok))process.exitCode=1;
-  inspectCaptions(replay,clips,folder+"/film/movie.mp4").then(band=>{
+  inspectCaptions(replay,clips,folder+"/film/movie.mp4").then(({motion, ...band})=>{
+    writeFileSync(folder+"/qc/readability/whole-motion.json",JSON.stringify(motion,null,2)+"\n",{mode:0o600});
+    // 意図的な効果音に合わせた動きも含むため、候補は該当コマを見て判断する。
+    console.log("一瞬の逆戻りの候補",motion.candidates.length,"件、カット内の大きな変化",motion.jumps.length,"件");
     writeFileSync(folder+"/qc/readability/captions.json",JSON.stringify(band,null,2)+"\n",{mode:0o600});
     console.log("字幕帯の一致",band.frames,"フレーム中",band.problems.length,"区間に差異");
     if(band.problems.length)process.exitCode=1;
