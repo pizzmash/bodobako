@@ -5,6 +5,7 @@ interface AvatarProps {
   displayName: string;
   /** ピクセル単位のサイズ（デフォルト: 32） */
   size?: number;
+  variant?: "account" | "game";
 }
 
 const PersonIcon = ({ size }: { size: number }) => (
@@ -27,7 +28,7 @@ const PersonIcon = ({ size }: { size: number }) => (
 /**
  * プロフィール画像が未設定のときや読み込めなかったときは共通の人物アイコンを表示する。
  */
-export function Avatar({ photoURL, displayName, size = 32 }: AvatarProps) {
+export function Avatar({ photoURL, displayName, size = 32, variant = "game" }: AvatarProps) {
   const [failedURL, setFailedURL] = useState<string>();
   const avatarStyle = {
     "--avatar-size": `${size}px`,
@@ -36,7 +37,9 @@ export function Avatar({ photoURL, displayName, size = 32 }: AvatarProps) {
   return (
     <span
       style={avatarStyle}
-      className="flex h-[var(--avatar-size)] w-[var(--avatar-size)] shrink-0 items-center justify-center overflow-hidden rounded-full border border-indigo-300/35 bg-white/90 text-indigo-500"
+      className={`flex h-[var(--avatar-size)] w-[var(--avatar-size)] shrink-0 items-center justify-center overflow-hidden rounded-full ${
+        variant === "account" ? "bg-[#e8e8ed] text-[#454549]" : "border border-indigo-300/35 bg-white/90 text-indigo-500"
+      }`}
     >
       {photoURL && photoURL !== failedURL ? (
         <img

@@ -1,0 +1,84 @@
+@layer components {
+  .bb-bar {
+    position: sticky;
+    top: 0;
+    background: white;
+    box-shadow: inset 0 -1px #0002;
+  }
+  .bb-bar-row {
+    min-height: var(--bar);
+    display: flex;
+    align-items: center;
+    width: min(1216px, 100% - 32px);
+    margin-inline: auto;
+    gap: 8px;
+  }
+  .bb-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-right: auto;
+    font-size: 1.1875rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: .01em;
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+  .bb-brand img { width: 24px; }
+  .bb-bar-row:has(.bb-nav-signin) { flex-wrap: wrap; row-gap: 0; }
+  .bb-bar :where(a, button):focus-visible { outline-offset: -1px; }
+  .bb-nav-link, .bb-player-name, .bb-bar-icon {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    gap: 8px;
+    font-size: .875rem;
+    color: var(--muted);
+  }
+  .bb-player-name { min-width: 0; color: var(--ink); }
+  .bb-player-name svg { color: var(--muted); }
+  .bb-nav-link { display: none; }
+  .bb-bar-icon { flex: none; width: 44px; border-radius: 50%; }
+  .bb-room-info {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 16px;
+    font-size: .875rem;
+  }
+  .bb-room-info .bb-code { border-left: 1px solid var(--line); padding-left: 16px; color: var(--muted); }
+  .bb-name-edit { max-width: 12rem; }
+  .bb-nav-signin { max-width: 100%; }
+  .bb-nav-signin .bb-action .bb-face {
+    min-height: 28px;
+    padding: 5px 12px;
+    font-size: .8125rem;
+    line-height: 1.385;
+    text-wrap: balance;
+  }
+  .bb-nav-signin svg { width: 16px; height: 16px; }
+  .bb-nav-signin .bb-error { max-width: 24em; padding-bottom: 8px; }
+
+  /* 対戦時は既存の盤面と同じ可視範囲を保つ。 */
+  .bb-bar-play .bb-bar-row { width: calc(100% - 32px); min-height: 57px; }
+  @media (min-width: 640px) {
+    /* 以前のルーム表示の行高20.4pxを含む高さ。丸めると盤面内の座標が1pxずれる。 */
+    .bb-bar-play .bb-bar-row { width: calc(100% - 48px); min-height: 65.4px; }
+  }
+  @media (min-width: 834px) {
+    .bb-bar-row { width: min(1216px, 100% - var(--gutter) * 2); gap: 16px; }
+    .bb-brand { font-size: 1.3125rem; }
+    .bb-brand img { width: 26px; }
+    .bb-nav-link { display: inline-flex; padding-inline: 8px; font-size: .8125rem; }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .bb-nav-link:hover, .bb-player-name:enabled:hover { color: var(--accent); }
+    .bb-bar-icon:hover { background: var(--surface); color: var(--ink); }
+  }
+  @media (max-height: 480px) {
+    .bb-bar:not(.bb-bar-play) { position: relative; }
+  }
+}

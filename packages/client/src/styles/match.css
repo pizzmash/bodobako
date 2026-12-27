@@ -1,0 +1,100 @@
+@layer components {
+  .bb-panel {
+    --player-label-accent: 48%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+    padding: 16px 12px;
+    background: white;
+  }
+  .bb-seat {
+    position: relative;
+    overflow: hidden;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    border-radius: 14px;
+  }
+  .bb-seat-photo {
+    display: block;
+    flex: none;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px white, 0 0 0 4px var(--bb-seat-color);
+  }
+  .bb-seat-turn {
+    flex: none;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background-color: var(--ink);
+    color: white;
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .bb-seat-avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: -4px -6px;
+    border-radius: 50%;
+  }
+  .bb-seat-avatar:focus-visible { outline-offset: 0; }
+  .bb-game-tabs button:focus-visible { outline-offset: -2px; }
+  .bb-game-tabs button { color: var(--muted); }
+  .bb-game-tabs [aria-pressed="true"] {
+    color: var(--accent);
+    box-shadow: inset 0 2px;
+  }
+  .bb-game-tabs.flex-col [aria-pressed="true"] { box-shadow: inset 2px 0; }
+
+  .bb-result {
+    background: white;
+    border-radius: 24px;
+    box-shadow: 0 12px 48px rgb(0 0 0 / 14%);
+    text-align: center;
+  }
+  .bb-result-actions {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  /* ゲーム側の結果画面でボタン自体の配色や形を変えられるようにする。 */
+  .bb-result-actions > * {
+    flex: 1 0 auto;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 10px 12px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: white;
+    font-size: .875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    align-content: center;
+    transition: background-color var(--tap);
+  }
+  .bb-result-actions > :last-child { background: var(--soft); color: var(--ink); }
+  .bb-result-actions > div { background: var(--surface); color: var(--muted); }
+  .bb-result-actions > p { background: none; flex-basis: 100%; color: var(--muted); padding: 0; min-height: 0; }
+  /* 盤面内の順位表に指定された行高で再戦希望者のアイコンを切らない。 */
+  .bb-modal .bb-rematch > li { max-height: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .bb-result-actions > button:first-child:hover { background: #0057b0; }
+    .bb-result-actions > button:last-child:hover { background: #dedee4; }
+  }
+  @media (min-width: 980px) {
+    .bb-result-actions > * { font-size: 1rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bb-result { animation: bb-open 240ms cubic-bezier(.28, .11, .32, 1); }
+  }
+  @media (forced-colors: active) {
+    .bb-seat-turn { outline: 2px solid Highlight; }
+    .bb-game-tabs [aria-pressed="true"], .bb-result-actions > * { border: 2px solid Highlight; }
+  }
+}

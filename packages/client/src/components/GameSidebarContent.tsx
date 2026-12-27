@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
@@ -12,6 +13,7 @@ import type { useGameProfiles } from "./AppHeader/hooks/useParticipantProfiles";
 import { LogPanel } from "./GameSidebar/LogPanel";
 import type { PlayerSlotProps } from "./GameSidebar/PlayerCard";
 import { PlayerCard } from "./GameSidebar/PlayerCard";
+import { Action } from "./ui/Action";
 import { Avatar } from "./ui/Avatar";
 
 interface GameSidebarContentProps {
@@ -42,6 +44,7 @@ export function GameSidebarContent({
   const [approvingUid, setApprovingUid] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const avatarRef = useRef<HTMLButtonElement>(null);
 
   const { profilesByUid, setProfile, photoURLs } = profiles;
   const { relationByUid, setRelation } = useFriendRelations(
@@ -60,24 +63,26 @@ export function GameSidebarContent({
     ? (relationByUid[activeUid] ?? "none")
     : null;
 
-  // ポップオーバー外クリックで閉じる
+  const closePopover = () => {
+    setActivePopoverPlayerId(null);
+    avatarRef.current?.focus({ preventScroll: true });
+  };
+
+  // 開いた情報へフォーカスを移す。外を選んだ場合はその操作先に留める。
   useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      if (!activePopoverPlayerId) return;
+    if (!activePopoverPlayerId) return;
+    popoverRef.current?.focus({ preventScroll: true });
+    const onOutside = (event: Event) => {
       const target = event.target as Node;
-      if (popoverRef.current && !popoverRef.current.contains(target)) {
+      if (!popoverRef.current?.contains(target) && !avatarRef.current?.contains(target)) {
         setActivePopoverPlayerId(null);
-        setRequestError(null);
       }
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setActivePopoverPlayerId(null);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onOutside);
+    document.addEventListener("focusin", onOutside);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onOutside);
+      document.removeEventListener("focusin", onOutside);
     };
   }, [activePopoverPlayerId]);
 
@@ -159,18 +164,16 @@ export function GameSidebarContent({
 
   const handleAvatarClick = (
     player: NonNullable<typeof room>["players"][number],
-    event: React.MouseEvent,
+    event: React.MouseEvent<HTMLButtonElement>,
   ) => {
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    setPopoverAnchorTop(rect.top);
+    if (activePopoverPlayerId === player.id) return closePopover();
+    avatarRef.current = event.currentTarget;
+    setPopoverAnchorTop(event.currentTarget.getBoundingClientRect().top);
     setRequestError(null);
-    setActivePopoverPlayerId((prev) => {
-      const next = prev === player.id ? null : player.id;
-      if (next && idToken && player.userId && player.userId !== firebaseUser?.uid) {
-        void refreshParticipantStatus(player.userId);
-      }
-      return next;
-    });
+    setActivePopoverPlayerId(player.id);
+    if (idToken && player.userId && player.userId !== firebaseUser?.uid) {
+      void refreshParticipantStatus(player.userId);
+    }
   };
 
   // ユーザー設定カラーをゲーム固有カラーにマージ（ユーザー設定優先）
@@ -192,12 +195,10 @@ export function GameSidebarContent({
   const popoverTop = Math.max(APP_HEADER_HEIGHT + 8, popoverAnchorTop);
 
   return (
-    <div data-game-sidebar={room.gameId} className="flex flex-col h-full p-3 gap-3">
+    <div data-game-sidebar={room.gameId} className="bb bb-panel">
       {/* プレイヤーリスト */}
       <div>
-        <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400 mb-2">
-          プレイヤー
-        </div>
+        <h2 className="mb-3 text-base font-bold">プレイヤー</h2>
         {(() => {
           const displayPlayers = (room.status === "finished" && resultPlayers) ? resultPlayers : room.players;
           const livePlayers = room.players;
@@ -227,6 +228,7 @@ export function GameSidebarContent({
                 photoURL={photoURLs[player.id]}
                 avatarDisplayName={profile?.displayName ?? player.name}
                 onAvatarClick={(e) => handleAvatarClick(player, e)}
+                infoOpen={activePopoverPlayerId === player.id}
                 isOnline={isOnline}
               >
                 {PlayerSlot && (
@@ -243,7 +245,7 @@ export function GameSidebarContent({
       </div>
 
       {/* ゲームログ */}
-      <div className="min-h-32 flex-1 overflow-y-auto">
+      <div className="bb-divider min-h-32 flex-1 overflow-y-auto pt-4">
         <LogPanel
           logs={logEntries}
           players={room.players}
@@ -256,7 +258,7 @@ export function GameSidebarContent({
       {activePlayer && (
         <div
           ref={popoverRef}
-          className="fixed rounded-2xl border border-indigo-300/[35%] bg-[rgba(255,255,255,0.98)] p-3 shadow-[0_14px_32px_rgba(79,70,229,0.2)] backdrop-blur-[10px]"
+          className="fixed rounded-2xl border border-[var(--line)] bg-white p-4 shadow-lg"
           style={{
             right: "calc(var(--sidebar-right-offset, 0px) + 8px)",
             top: `min(${popoverTop}px, calc(100dvh - 200px))`,
@@ -266,65 +268,42 @@ export function GameSidebarContent({
             zIndex: Z.gameModal,
           }}
           role="dialog"
+          tabIndex={-1}
+          onKeyDown={(e) => { if (e.key === "Escape") closePopover(); }}
           aria-label="参加者情報"
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <Avatar
+              variant="account"
               photoURL={photoURLs[activePlayer.id]}
               displayName={activeProfile?.displayName ?? activePlayer.name}
-              size={38}
+              size={40}
             />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <div className="break-all text-[0.9rem] font-bold text-indigo-900">
-                  {activeProfile?.displayName ?? activePlayer.name}
-                </div>
-                {activeRelation === "friend" && (
-                  <span className="shrink-0 rounded-full border border-green-300 bg-green-50 px-2 py-px text-[0.72rem] font-bold leading-[1.4] text-green-800">
-                    フレンド
-                  </span>
-                )}
-              </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-bold">{activeProfile?.displayName ?? activePlayer.name}</div>
+              {activeRelation === "friend" && <span className="bb-saved">フレンド</span>}
             </div>
+            <Action kind="icon" onClick={closePopover} aria-label="参加者情報を閉じる">
+              <X size={18} />
+            </Action>
           </div>
-
           {idToken && activeUid && activeUid !== firebaseUser?.uid && (
-            <div className="mt-2.5 flex flex-col gap-2">
+            <div className="mt-3 flex flex-col gap-2">
               {activeRelation === "none" && (
-                <button
-                  type="button"
-                  className="min-h-[36px] cursor-pointer rounded-xl border-0 bg-indigo-700 text-[0.82rem] font-bold text-white disabled:opacity-60"
-                  onClick={() => void sendFriendRequest(activeUid)}
-                  disabled={requestingUid === activeUid}
-                >
-                  {requestingUid === activeUid ? "申請中..." : "フレンド申請"}
-                </button>
+                <Action small onClick={() => void sendFriendRequest(activeUid)} disabled={requestingUid === activeUid}>
+                  {requestingUid === activeUid ? "申請中…" : "フレンド申請"}
+                </Action>
               )}
-              {activeRelation === "outgoing" && (
-                <div className="rounded-xl bg-indigo-50/90 px-2.5 py-2 text-[0.82rem] font-semibold text-indigo-700">
-                  フレンド申請中です
-                </div>
-              )}
+              {activeRelation === "outgoing" && <div className="bb-note">フレンド申請中です</div>}
               {activeRelation === "incoming" && (
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 rounded-xl bg-indigo-50/90 px-2.5 py-2 text-[0.82rem] font-semibold text-indigo-700">
-                    相手からフレンド申請が届いています
-                  </div>
-                  <button
-                    type="button"
-                    className="min-h-[34px] shrink-0 cursor-pointer rounded-xl border-0 bg-indigo-700 px-2.5 py-[7px] text-[0.78rem] font-bold text-white disabled:opacity-60"
-                    onClick={() => void approveFriendRequest(activeUid)}
-                    disabled={approvingUid === activeUid}
-                  >
-                    {approvingUid === activeUid ? "承認中..." : "承認"}
-                  </button>
-                </div>
+                <>
+                  <p className="bb-note">相手からフレンド申請が届いています</p>
+                  <Action small onClick={() => void approveFriendRequest(activeUid)} disabled={approvingUid === activeUid}>
+                    {approvingUid === activeUid ? "承認中…" : "承認"}
+                  </Action>
+                </>
               )}
-              {requestError && (
-                <div className="rounded-xl bg-red-50 px-2 py-1.5 text-[0.78rem] font-semibold text-red-600">
-                  {requestError}
-                </div>
-              )}
+              {requestError && <div className="bb-error" role="alert">{requestError}</div>}
             </div>
           )}
         </div>

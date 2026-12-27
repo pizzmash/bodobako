@@ -17,9 +17,12 @@ test("プレイヤーカードのアバターから参加者情報を開き、�
   await profile.tap();
   const details = page.getByRole("dialog", { name: "参加者情報" });
   await expect(details).toContainText("とても長い参加者名のプレイヤーです二十字");
+  await expect(details).toBeFocused();
   await expect(details).toBeInViewport({ ratio: .99 });
   await page.keyboard.press("Escape");
   await expect(details).toHaveCount(0);
+  await expect(profile).toBeFocused();
+  await expect(profile).toHaveAttribute("aria-expanded", "false");
   await page.setViewportSize({ width: 568, height: 320 });
   await expect(players).toHaveAttribute("aria-pressed", "true");
   await expect(profile).toBeVisible();

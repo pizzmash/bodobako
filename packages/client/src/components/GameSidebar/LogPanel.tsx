@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { GameLogItem } from "../../hooks/useGameLog";
-import { PLAYER_COLORS, playerLabelColor } from "../../lib/color";
+import { PLAYER_COLORS } from "../../lib/color";
 
 function getPlayerColor(
   playerId: string,
@@ -26,26 +26,30 @@ export function LogPanel({
 }) {
   return (
     <div className="h-full overflow-y-auto" role="region" aria-label="ゲームログ" tabIndex={0}>
-      <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400 mb-3">
+      <h2 className="text-base font-bold mb-3">
         ゲームログ
-      </div>
+      </h2>
       {logs.length === 0 && (
-        <div className="text-xs text-slate-400">
+        <div className="bb-note">
           まだログはありません
         </div>
       )}
       {logs.map((entry) => (
         <div
           key={entry.id}
-          className="game-log-entry flex gap-1.5 mb-2 text-xs"
+          className="game-log-entry flex gap-2 mb-3 text-[13px]"
         >
           <span
-            className="font-bold shrink-0 max-w-[45%] [overflow-wrap:anywhere]"
-            style={{ color: playerLabelColor(getPlayerColor(entry.playerId, players, playerColorMap)) }}
+            className="font-bold shrink-0 max-w-[40%] [overflow-wrap:anywhere]"
           >
-            {entry.playerName}:
+            <span
+              className="mr-1.5 inline-block size-2 rounded-full"
+              style={{ backgroundColor: getPlayerColor(entry.playerId, players, playerColorMap) }}
+              aria-hidden
+            />
+            {entry.playerName}
           </span>
-          <span className="min-w-0 text-slate-500 leading-[1.4] flex items-center gap-1 flex-wrap [overflow-wrap:anywhere]">
+          <span className="bb-muted min-w-0 leading-relaxed flex items-center gap-1 flex-wrap [overflow-wrap:anywhere]">
             {entry.tag && (
               <span
                 className="font-extrabold mr-1.5"

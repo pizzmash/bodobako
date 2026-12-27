@@ -1,43 +1,37 @@
-import { type CSSProperties, type ReactNode } from "react";
-import { Z } from "../../styles/tokens";
+import clsx from "clsx";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 interface ModalProps {
-  onClose?: () => void;
+  title: string;
   children: ReactNode;
-  /** z-index レベル（デフォルト: Z.modal）。ゲーム内モーダルは Z.gameModal を使う */
-  zIndex?: number;
+  onClose?: () => void;
+  className?: string;
 }
 
-/**
- * 共通モーダルラッパー。fixed backdrop + blur オーバーレイ。
- * onClose を渡すと backdrop クリックで閉じられる。
- *
- * ゲーム画面では CSS var --sidebar-right-offset が設定されているため、
- * コンテンツがゲームエリア（サイドバーを除いた領域）の中央に配置される。
- * ゲーム外（ロビー・ルーム）では --sidebar-right-offset が 0px のため影響なし。
- */
-export function Modal({ onClose, children, zIndex = Z.modal }: ModalProps) {
-  const modalStyle: CSSProperties = {
-    zIndex,
-    paddingRight: "var(--sidebar-right-offset, 0px)",
-  };
+/** 共通画面用。待機室の退出は専用ボタンに限り、重ねたダイアログだけを閉じる。 */
+export function Modal({ title, children, onClose, className }: ModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
 
   return (
-    <div
-      className="fixed inset-0 flex items-center justify-center"
-      style={modalStyle}
-      onClick={onClose}
+    <dialog
+      ref={ref}
+      className={clsx("bb bb-modal", className)}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose?.();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
     >
-      {/* backdrop: inset-0 でサイドバー含む全体をカバー */}
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" aria-hidden="true" />
-
-      {/* content */}
-      <div
-        className="relative"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {children}
-      </div>
-    </div>
+      <div className="bb-modal-body">{children}</div>
+    </dialog>
   );
 }

@@ -11,6 +11,8 @@ import { useGameProfiles } from "./AppHeader/hooks/useParticipantProfiles";
 import { GameSidebar } from "./GameSidebar";
 import { GameSidebarContent } from "./GameSidebarContent";
 import { MobileTabBar } from "./MobileTabBar";
+import { Action } from "./ui/Action";
+import { Spinner } from "./ui/Spinner";
 
 class GameErrorBoundary extends Component<
   { children: ReactNode },
@@ -26,14 +28,9 @@ class GameErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex flex-col items-center justify-center h-full p-8 text-gray-500">
-          <p className="text-lg font-semibold mb-2">ゲームの読み込みに失敗しました</p>
-          <button
-            className="mt-4 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium"
-            onClick={() => this.setState({ hasError: false })}
-          >
-            再試行
-          </button>
+        <div className="bb flex flex-col items-center justify-center gap-4 p-8">
+          <p role="alert" className="text-lg font-bold">ゲームの読み込みに失敗しました</p>
+          <Action onClick={() => this.setState({ hasError: false })}>再試行</Action>
         </div>
       );
     }
@@ -138,8 +135,8 @@ export function GameView({ preview = false }: { preview?: boolean }) {
     <GameErrorBoundary>
       <Suspense
         fallback={
-          <div className="flex items-center justify-center h-full text-gray-400 text-sm">
-            読み込み中...
+          <div className="bb flex items-center justify-center gap-3 p-8" role="status">
+            <Spinner size={22} />読み込み中…
           </div>
         }
       >

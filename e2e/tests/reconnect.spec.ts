@@ -1,5 +1,5 @@
 import { joinRoom, setupPlayer, startPair } from "../fixtures/room";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // 再接続テスト
@@ -42,10 +42,12 @@ test.describe("再接続", () => {
     await pageB.getByRole("button", { name: "ルームに参加" }).click();
     await expect(pageA.getByText("Bob")).toBeVisible({ timeout: 10_000 });
 
-    // Alice がゲームを開始
+    // ロビー・待機室にもゲーム名があるため、盤面の見出しで起動と復帰を確認する。
+    const title = (page: Page) => page.locator('[data-game-board="aiuebattle"]')
+      .getByRole("heading", { name: "あいうえバトル", exact: true });
     await pageA.getByRole("button", { name: "ゲーム開始" }).click();
-    await expect(pageA.getByRole("heading", { name: /バトル/ })).toBeVisible({ timeout: 10_000 });
-    await expect(pageB.getByRole("heading", { name: /バトル/ })).toBeVisible({ timeout: 10_000 });
+    await expect(title(pageA)).toBeVisible({ timeout: 10_000 });
+    await expect(title(pageB)).toBeVisible({ timeout: 10_000 });
 
     // Alice（タブ A）がリロード
     await pageA.reload();
@@ -54,12 +56,12 @@ test.describe("再接続", () => {
     await expect(pageA).toHaveURL(`/room/${code}`, { timeout: 15_000 });
 
     // ゲームボードが復帰している（「ゲーム状態を読み込み中...」でフリーズしていない）
-    await expect(pageA.getByRole("heading", { name: /バトル/ })).toBeVisible({ timeout: 15_000 });
+    await expect(title(pageA)).toBeVisible({ timeout: 15_000 });
 
     // タブ B（Bob）もリロードしてゲームに復帰できる
     await pageB.reload();
     await expect(pageB).toHaveURL(`/room/${code}`, { timeout: 15_000 });
-    await expect(pageB.getByRole("heading", { name: /バトル/ })).toBeVisible({ timeout: 15_000 });
+    await expect(title(pageB)).toBeVisible({ timeout: 15_000 });
 
     await contextA.close();
     await contextB.close();

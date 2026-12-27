@@ -3,10 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+    <link rel="stylesheet" href="/src/index.css" />
     <title>ボド箱</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <noscript>
+        <main class="bb bb-hero bb-width bb-grid">
+          <h1>ボド箱</h1>
+          <div class="bb-hero-art">
+            <img src="/lobby/pieces-small.webp" width="768" height="512" alt="" />
+          </div>
+          <div class="bb-hero-controls">
+            <p>遊ぶには、JavaScriptを有効にしてページを再読み込みしてください。</p>
+          </div>
+        </main>
+      </noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

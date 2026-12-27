@@ -58,6 +58,26 @@ test.describe("ルーム作成・参加フロー", () => {
     await expect(page).toHaveURL("/");
   });
 
+  test("ヘッダーからゲーム一覧に移動した後も、ブラウザで戻るときに退出を取り消せる", async ({ page }) => {
+    await setupPlayer(page, "Alice");
+    await page.getByRole("link", { name: "ゲーム一覧" }).click();
+    await expect(page.getByRole("region", { name: "ゲーム一覧" })).toBeFocused();
+    await page.getByRole("button", { name: "コヨーテのルームを作成" }).click();
+    const waiting = page.getByRole("dialog", { name: "コヨーテの待機室" });
+    await expect(waiting).toBeVisible();
+    const roomURL = page.url();
+    const confirmation = page.waitForEvent("dialog").then(async dialog => {
+      await dialog.dismiss();
+      return dialog.message();
+    });
+    await page.goBack();
+    expect(await confirmation).toContain("退出");
+    await expect(page).toHaveURL(roomURL);
+    await expect(waiting).toBeVisible();
+    await waiting.getByRole("button", { name: "退出する" }).click();
+    await expect(page).toHaveURL("/");
+  });
+
   test("招待ボタンはホストの待機室でのみ表示される", async ({ browser }) => {
     // タブ A（ホスト）
     const contextA = await browser.newContext();
@@ -102,16 +122,14 @@ test.describe("ルームページ - 直接アクセス", () => {
     // Bob として /room/:code に直接アクセス
     await page.goto(`/room/${code}`);
 
-    // 名前を設定する（/room/:code では Lobby + RoomPage 両方が NameEntryModal を表示するため last() で選択）
-    // RoomPage の NameEntryModal が後から DOM に追加され、z-index: 950 で最前面に表示される
-    const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" }).last();
-    if (await nameInput.isVisible()) {
-      await nameInput.fill("Bob");
-      await page.getByRole("button", { name: "ゲームを始める" }).last().click();
-      await expect(nameInput).not.toBeVisible();
-    }
-
-    // ルームページが表示される（ルームコードが URL にある）
+    const nameInput = page.getByRole("textbox", { name: "プレイヤー名入力" });
+    await expect(nameInput).toHaveCount(1);
+    await expect(page.getByRole("main")).toContainText(code);
+    await nameInput.fill("Bob");
+    await nameInput.press("Enter");
+    const players = page.getByRole("list", { name: "参加者一覧" });
+    await expect(players).toContainText("Bob");
+    await expect(players).toContainText("Alice");
     await expect(page).toHaveURL(`/room/${code}`);
   });
 });

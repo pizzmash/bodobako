@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { Search, X } from "lucide-react";
+import { Action } from "../ui/Action";
+import { Modal } from "../ui/Modal";
 import { Avatar } from "../ui/Avatar";
 import { useFriends } from "./hooks/useFriends";
 import { useSendInvites } from "./hooks/useSendInvites";
@@ -58,106 +61,64 @@ export function InviteModal({ isOpen, onClose, idToken, roomCode }: InviteModalP
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-invite-modal flex items-center justify-center bg-slate-900/25 p-4 backdrop-blur">
-      <div className="w-[min(620px,100%)] max-h-[min(760px,calc(100vh-32px))] bg-white rounded-2xl border border-blue-100 shadow-[0_24px_56px_rgba(0,0,0,0.25)] flex flex-col overflow-hidden">
-        {/* ヘッダー */}
-        <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3 border-b border-gray-200">
-          <div>
-            <div className="text-[1.05rem] font-bold text-indigo-900">フレンドを招待</div>
-            <div className="mt-1 text-[0.82rem] text-indigo-500 font-semibold">
-              {selectedFriendUids.length}人選択中
-            </div>
-          </div>
-          <button
-            className="border border-gray-300 bg-white rounded-xl min-h-[44px] px-3 py-2.5 text-gray-600 cursor-pointer"
-            onClick={onClose}
-          >
-            閉じる
-          </button>
-        </div>
-
-        {/* 検索 */}
+    <Modal title="フレンドを招待" onClose={onClose} className="bb-invite">
+      <div className="bb-modal-head">
+        <h2>フレンドを招待</h2>
+        <Action kind="icon" aria-label="閉じる" onClick={onClose}><X size={18} /></Action>
+      </div>
+      <label className="bb-search">
+        <Search size={18} aria-hidden />
         <input
-          className="mx-4 mt-3 min-h-[44px] w-[calc(100%-32px)] rounded-xl border-[1.5px] border-gray-300 px-3 py-2.5 text-[0.92rem] outline-none transition duration-150 focus:border-indigo-500 focus:outline focus:outline-3 focus:outline-offset-2 focus:outline-indigo-500"
-          placeholder="フレンド名 / コードで検索"
+          className="bb-input"
+          placeholder="フレンド名で検索"
+          aria-label="フレンド名で検索"
           value={friendSearch}
           onChange={(e) => setFriendSearch(e.target.value)}
           type="search"
         />
-
-        {/* アクション行 */}
-        <div className="flex flex-wrap gap-2 px-4 py-2.5">
-          <button
-            className="min-h-[40px] rounded-xl border-0 bg-indigo-100 text-indigo-700 px-3 py-2 font-bold cursor-pointer disabled:opacity-40 disabled:cursor-default"
-            onClick={selectAllFiltered}
-            disabled={filteredFriends.length === 0}
-          >
-            表示中を全選択
-          </button>
-          <button
-            className="min-h-[40px] rounded-xl border border-gray-300 bg-white text-gray-600 px-3 py-2 font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default"
-            onClick={() => setSelectedFriendUids([])}
-            disabled={selectedFriendUids.length === 0}
-          >
-            選択解除
-          </button>
-        </div>
-
-        {/* フレンドリスト */}
-        <div className="px-4 pb-3 max-h-[320px] overflow-y-auto flex flex-col gap-2">
-          {isLoadingFriends ? (
-            <div className="text-center py-5 text-gray-500 font-semibold text-[0.88rem]">
-              フレンドを読み込み中です...
-            </div>
-          ) : filteredFriends.length === 0 ? (
-            <div className="text-center py-5 text-gray-500 font-semibold text-[0.88rem]">
-              一致するフレンドがいません
-            </div>
-          ) : (
-            filteredFriends.map((friend) => (
-              <label
-                key={friend.uid}
-                className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-gray-200 bg-white px-3 py-2.5 transition duration-150 hover:border-indigo-300 hover:bg-indigo-50"
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedFriendUidsSet.has(friend.uid)}
-                  onChange={() => toggleFriend(friend.uid)}
-                  className="w-5 h-5 m-0 shrink-0 accent-indigo-500"
-                />
-                <Avatar photoURL={friend.photoURL} displayName={friend.displayName} size={32} />
-                <div className="min-w-0 flex flex-col">
-                  <div className="text-[0.9rem] font-bold text-gray-900 truncate">
-                    {friend.displayName}
-                  </div>
-                </div>
-              </label>
-            ))
-          )}
-        </div>
-
-        {inviteError && (
-          <div className="mx-4 text-red-600 bg-red-50 border border-red-200 rounded-xl px-2.5 py-2 text-[0.84rem] font-semibold">
-            {inviteError}
-          </div>
-        )}
-        {inviteSuccess && (
-          <div className="mx-4 text-green-800 bg-green-50 border border-green-200 rounded-xl px-2.5 py-2 text-[0.84rem] font-semibold">
-            {inviteSuccess}
-          </div>
-        )}
-
-        {/* フッター */}
-        <div className="px-4 pt-3 pb-4 border-t border-gray-200 flex justify-end">
-          <button
-            className="min-h-[44px] rounded-xl border-0 bg-indigo-600 text-white font-bold px-4 py-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            onClick={handleSendInvites}
-            disabled={selectedFriendUids.length === 0 || isSendingInvites}
-          >
-            {isSendingInvites ? "送信中..." : "招待を送信"}
-          </button>
-        </div>
+      </label>
+      <div className="my-2 flex flex-wrap gap-x-5">
+        <Action kind="text" small onClick={selectAllFiltered} disabled={!filteredFriends.length}>
+          表示中を全選択
+        </Action>
+        <Action kind="text" small onClick={() => setSelectedFriendUids([])} disabled={!selectedFriendUids.length}>
+          選択解除
+        </Action>
       </div>
-    </div>
+      <div className="bb-invite-list overflow-y-auto overscroll-contain">
+        {isLoadingFriends ? (
+          <p className="bb-note py-6 text-center">フレンドを読み込み中です…</p>
+        ) : filteredFriends.length === 0 ? (
+          <p className="bb-note py-6 text-center">
+            {friendSearch ? "一致するフレンドがいません" : "招待できるフレンドがいません"}
+          </p>
+        ) : (
+          filteredFriends.map((friend) => (
+            <label key={friend.uid} className="bb-divider flex min-h-14 cursor-pointer items-center gap-3 py-2 pr-2">
+              <Avatar variant="account" photoURL={friend.photoURL} displayName={friend.displayName} size={36} />
+              <span className="min-w-0 flex-1 text-sm font-medium">{friend.displayName}</span>
+              <input
+                type="checkbox"
+                checked={selectedFriendUidsSet.has(friend.uid)}
+                onChange={() => toggleFriend(friend.uid)}
+                className="size-5 shrink-0 accent-[var(--accent)]"
+                aria-label={friend.displayName}
+              />
+            </label>
+          ))
+        )}
+      </div>
+      {inviteError && <p className="bb-error mt-3" role="alert">{inviteError}</p>}
+      {inviteSuccess && <p className="bb-saved mt-3" role="status">{inviteSuccess}</p>}
+      <div className="bb-divider flex flex-wrap items-center justify-between gap-3 pt-4">
+        <p className="bb-note" aria-live="polite">{selectedFriendUids.length}人選択中</p>
+        <Action
+          onClick={handleSendInvites}
+          disabled={!selectedFriendUids.length || isSendingInvites}
+        >
+          {isSendingInvites ? "送信中…" : "招待を送信"}
+        </Action>
+      </div>
+    </Modal>
   );
 }
