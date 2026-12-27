@@ -42,7 +42,7 @@ npm run studio:test
 npm run test:game -- hellapagos
 ```
 
-映像には FFmpeg と ffprobe が必要。H.264（libx264）・AAC・EBU R128・silencedetect・blackdetect・freezedetect が使える構成を使う。フォントは [fonts.ts](../../scripts/studio/film/fonts.ts) が初回にハッシュを検査して取得する。`.studio/fonts/` が揃っていればダウンロードは発生しない。実盤の撮影は専用の Game Lab をループバックで一時起動し、ローカルの Chromium に保存済みの1視点を渡す。Firebase、既存のルーム、Worker や外部フォントには接続しない。
+映像には FFmpeg と ffprobe が必要。H.264（libx264）・AAC・EBU R128・silencedetect・blackdetect・freezedetect が使える構成を使う。フォントは [fonts.ts](../../scripts/studio/core/film/fonts.ts) が初回にハッシュを検査して取得する。`.studio/fonts/` が揃っていればダウンロードは発生しない。実盤の撮影は専用の Game Lab をループバックで一時起動し、ローカルの Chromium に保存済みの1視点を渡す。Firebase、既存のルーム、Worker や外部フォントには接続しない。
 
 ### 新しいセリフを合成するとき
 
@@ -72,18 +72,18 @@ Codex では、プロジェクトを開き `$bodobako-play` にゲーム・参�
 1. 全席と進行役が同時に維持できることを確認する。進行役の専用の対話端末で `stty -echo; exec node --import tsx scripts/studio/room.ts new island03 0` を起動。Linux の使い捨て TTY を想定している。通常のシェルで使う場合は別端末を開き、終了後に必要に応じて `stty echo` で戻す。
 2. 標準入力に `{"model":"gpt-6.3-astra","effort":"medium","cast":{"A":{"name":"アオ","profile":"穏やか"},"B":{"name":"ベニ","profile":"慎重"},"C":{"name":"チャ","profile":"好奇心旺盛"}}}` の形式で全員分を1行で送る。例は3人用。再戦時は既存の `record.json` の model、effort、cast の3項目だけを使い、前の手札や判断を渡さない。席 ID は大文字の英字で始まる英大文字・数字・下線、20文字以内。新しい収録名が必要。
 3. 進行役だけが初回の port、pid、recovery、seats を受け取る。recovery は復旧と終了後の書き出しに必須。進行役だけが読める別の保管先に控え、コマンドラインや共有ディレクトリ、Git、配布物には残さない。seats は1席1回だけ使える番号。各プレイヤーに渡すのは本人分だけ。
-4. [Skill の席への指示](../../.agents/skills/bodobako-play/SKILL.md#席に渡す指示) に従い、各席を独立した新規スレッドで起動。親の文脈は継承させない。各自の端末が `stty -echo; exec node scripts/studio/seat.mjs ポート番号` で起動したら本人分の番号を標準入力に送る。1手ごとに当人が判断し、全員の個別取材が完了するまで他席の秘密は開示されない。進行役は停止や接続だけを扱う。
+4. [Skill の席への指示](../../.agents/skills/bodobako-play/references/hellapagos.md#席に渡す指示) に従い、各席を独立した新規スレッドで起動。親の文脈は継承させない。各自の端末が `stty -echo; exec node scripts/studio/seat.mjs ポート番号` で起動したら本人分の番号を標準入力に送る。1手ごとに当人が判断し、全員の個別取材が完了するまで他席の秘密は開示されない。進行役は停止や接続だけを扱う。
 5. `kill -USR1 卓のPID` で受付状況を表示できる。接続が途切れた席は同じスレッドで再接続する。`kill -USR2 卓のPID` は**未使用の全番号**を更新する。接続済みの席はそのまま。卓が停止したら古いプロセスの停止を確認し、同じ版・収録名・ポートで `resume` を指定し復旧鍵を標準入力に送る。受理済みの入力が残り、未入力の本人だけに聞き直す。代役も抽選のやり直しも不要。スレッドが失われ、本人として戻れない場合は中断として扱う。
 6. 同じ5席での感想戦が完了し、全員の完了表示を確認して卓を Ctrl+C で停止する。別の専用 TTY で `stty -echo; exec node --import tsx scripts/studio/room.ts export island03` を起動し、復旧鍵を送る。未完了の書き出しや既存ファイルの上書きは拒否される。
 7. `npm run studio:replay -- island03` が全員の回答・確定手と各時点の状態を再計算し、shared の `replayGame` でも照合する。検証後、HTML と JSON が生成される。対戦だけでよければここで終了。
 
-席の分離はローカルのアプリケーション層で行う。共有する OS の権限は別途必要に応じて分離する。ループバック以外へ公開せず、手動の上書きや複数の進行役による同じ卓の同時起動は避ける。カードの説明、交渉、割り込み、投票の入力形式は [packet.ts](../../scripts/studio/packet.ts)、合法性の正本は [shared](../../packages/shared/src/games/hellapagos/definition.ts) にある。
+席の分離はローカルのアプリケーション層で行う。共有する OS の権限は別途必要に応じて分離する。ループバック以外へ公開せず、手動の上書きや複数の進行役による同じ卓の同時起動は避ける。カードの説明、交渉、割り込み、投票の入力形式は [packet.ts](../../scripts/studio/games/hellapagos/packet.ts)、合法性の正本は [shared](../../packages/shared/src/games/hellapagos/definition.ts) にある。
 
 ### 色駒で再戦するとき
 
 参加 ID を `RED`、`BLUE`、`YELLOW`、`GREEN`、`PURPLE` とし、公開名を赤・青・黄・緑・紫にする。５席すべてに同じ profile を指定できる。演技を求めない場合は「自分の勝率だけを最大化する。自分が脱出したとき、ほかの勝者の人数は問わない。ロールプレイをせず卓上のプレイヤーとして判断する」など。前回と同じ条件は `record.json` の cast から復元できる。
 
-映像の配色、声と描画方式は５つの ID で決まる。色駒は [piece.ts](../../scripts/studio/film/piece.ts) から描画し、`.studio/art` は不要。`node --import tsx scripts/studio/film/contest/sample.ts` はテスト記録で短い色駒の試写を行う。本戦の再生時に実行する必要はない。
+映像の配色、声と描画方式は５つの ID で決まる。色駒は [piece.ts](../../scripts/studio/games/hellapagos/film/piece.ts) から描画し、`.studio/art` は不要。`node --import tsx scripts/studio/games/hellapagos/film/contest/sample.ts` はテスト記録で短い色駒の試写を行う。本戦の再生時に実行する必要はない。
 
 ## 記録から場面を探す
 
@@ -119,7 +119,7 @@ python3 -m zipfile -e "$archive" "$temp" &&
 
 | 場所 | 内容 |
 | --- | --- |
-| `.studio/art/` | 前作の5人の透過 PNG と生成指示。色駒の場合は原画不要。[piece.ts](../../scripts/studio/film/piece.ts) で表情まで描画し、収録フォルダーの `faces/` にガイド用の絵を出力 |
+| `.studio/art/` | 前作の5人の透過 PNG と生成指示。色駒の場合は原画不要。[piece.ts](../../scripts/studio/games/hellapagos/film/piece.ts) で表情まで描画し、収録フォルダーの `faces/` にガイド用の絵を出力 |
 | `.studio/sound/` | Sound で作ったステレオ WAV。通常島内の island、相談の huddle、駆け引きの duel、懸念の tide、緊張の tension、終盤の reckoning、回想の sunset。効果音は splash・wood・card・vote・bell・thud・wind・surf・report・toast。再編集用 ZIP は使用した音源を収録 |
 | `.studio/fonts/` | 指定4書体と OFL。文字をゲームの画像素材に焼き込まず毎フレーム描く |
 | `.studio/voice/` | テキスト、合成条件、エンジン識別名をキーにした読み上げ WAV と読みの記録。発話内容を含むため非公開 |
@@ -127,7 +127,7 @@ python3 -m zipfile -e "$archive" "$temp" &&
 
 ### 編集用 JSON
 
-`.studio/収録名/edit.json` に [Shot 型](../../scripts/studio/film/script.ts) の配列を置く。イベント番号は編集用 HTML または replay.json の timeline で確認する。下の例は本番とは別の `npm run studio:sample` 用ダミー記録に対応する。
+`.studio/収録名/edit.json` に [Shot 型](../../scripts/studio/games/hellapagos/film/script.ts) の配列を置く。イベント番号は編集用 HTML または replay.json の timeline で確認する。下の例は本番とは別の `npm run studio:sample` 用ダミー記録に対応する。
 
 ```json
 [
@@ -147,7 +147,7 @@ python3 -m zipfile -e "$archive" "$temp" &&
 - `ledger` は終局後の共有への追加量。label が「行動回数」なら行動別と使用札の回数。`history` は focus で指定した本人が申告した信頼度の変化。`stats` の items は時計回りの席順に対応する。数値を入力する場合は stats.json と照合する。
 - `history` の `change` に、注目する変更の event、相手の ID を target、きっかけを label として指定できる。前後の値を記録から取り出しグラフ上にも印を付ける。本人が変更する前の数値がない場合、または現在の場面より後の申告の場合はエラーになる。
 - `polls` は終局後に開票履歴を5回分ずつ並べる。6回目以降を表示するには次のカットで `"page":1` と指定する。items に投票者の ID を並べると、その行を強調できる。
-- `chapter` は MP4 の章と概要欄用の時刻。`music` は次に指定するまで引き継ぎ、surf で波音、none で背景音なし。`effect` は通常カットの冒頭で1回。「一斉開票」の vote は1票ごとに、roll の wood と splash は玉の着地ごとに鳴る。射撃が確定した shoot では report で発射音を鳴らし、0.3秒後に解説を始める。別の効果音に差し替える場合は [mix.ts](../../scripts/studio/film/mix.ts) で素材ごとの音の立ち上がりも調整する。`pause` は声の後の秒数、`hold` はカット全体の最短秒数。`transition` は章替わりのワイプ。章の時刻は [YouTube の条件](https://support.google.com/youtube/answer/9884579?hl=ja) に合わせて確認する。
+- `chapter` は MP4 の章と概要欄用の時刻。`music` は次に指定するまで引き継ぎ、surf で波音、none で背景音なし。`effect` は通常カットの冒頭で1回。「一斉開票」の vote は1票ごとに、roll の wood と splash は玉の着地ごとに鳴る。射撃が確定した shoot では report で発射音を鳴らし、0.3秒後に解説を始める。別の効果音に差し替える場合は [mix.ts](../../scripts/studio/games/hellapagos/film/mix.ts) で素材ごとの音の立ち上がりも調整する。`pause` は声の後の秒数、`hold` はカット全体の最短秒数。`transition` は章替わりのワイプ。章の時刻は [YouTube の条件](https://support.google.com/youtube/answer/9884579?hl=ja) に合わせて確認する。
 
 ### 色駒の編集
 
@@ -166,7 +166,7 @@ python3 -m zipfile -e "$archive" "$temp" &&
 
 - 各日、天候公開後の `day` と、札が判断を左右する場面に `inventory` を配置。`page: 1` と `highlights` で紹介する札だけを所有者と一緒に描く。全員を比較する従来の表示では `focus` で１行を強調できる。
 - 解説に合わせて札の位置を示すには `inventory` に `highlights` を指定する。各要素は所有者の `id`、札の種類 `kind`、カット先頭からの秒数 `at`。例は `[{"id":"YELLOW","kind":"shell","at":1.1}]`。該当局面の手札にあることと、時刻順を確認してから表示する。`trust` の `focus` と `partner` で、前者が後者に付けた値を表の中で強調できる。
-- `rule` の `jobs` で仕事の選択肢を紹介する。`action` と `roll` では直前の本人視点から選んだ行動を取り、結果を時間差で表示する。日付や手番を再構成する処理は [decisions.ts](../../scripts/studio/decisions.ts)。カードの使用は `card`、射撃は `shoot`、譲渡や伏せた交換は `exchange`。各局面の全選択肢と札の使用可否は制作側の手札ガイドで照合できる。
+- `rule` の `jobs` で仕事の選択肢を紹介する。`action` と `roll` では直前の本人視点から選んだ行動を取り、結果を時間差で表示する。日付や手番を再構成する処理は [decisions.ts](../../scripts/studio/games/hellapagos/decisions.ts)。カードの使用は `card`、射撃は `shoot`、譲渡や伏せた交換は `exchange`。各局面の全選択肢と札の使用可否は制作側の手札ガイドで照合できる。
 - ガイドの「いまの５人の手札を比べる」は同じ局面で全席の手札と公開装備を表示する。✓ が付いた札は、その人がその場で使える。人を押すとその席に固定し、個別のカードの説明に移動する。「自動」を押すと解説に合わせて人物が切り替わる。
 - `roundup` は指定時点までに行動した人の４択・選択・獲得結果を行動順に並べる。日末に置く場合は次の朝へ進む直前を指定する。ガイドの「全員の手番と結果を見る」は各人の行動直前の手札と公開装備、４択と結果をまとめて比較できる。手番が来なかった人には朝の手札と手番がなかった理由を表示する。行を押すとその手番に移動する。先の結果を伏せるため、日が変わると表は閉じる。
 - 縦長のスマートフォンでガイドを開くと、動画を上部に残したまま「日付・章」「会話」「色・行動」「手札」「ルール」へ移動できる。特定の色を選ぶとその人を追い続ける。「自動」で発言者や手番の人に戻る。横画面や縦の狭い画面では動画の固定を解除する。
@@ -193,7 +193,7 @@ npm run studio:thumbnail -- island01
 1. prepare で実測した音声長からカット位置を決め、`film/timeline.json`、`film/subtitles.srt`、`film/readings.tsv`、`film/mix.wav`、`film/mix.mp3`、`credits.txt`、`chapters.txt`、`review.html` を作る。読みを変更する場合は edit.json の reading を調整し再度 prepare。字幕は維持される。タイムラインは自動生成するため直接編集しない。
 2. storyboard は発話中の代表フレームを12カット単位で並べる。`qc/draft/` と `qc/labels.json` で視認性を確認する。render は音声の準備も兼ね、カットごとのキャッシュを使って映像を再生成する。異なる edit ファイルは `npm run studio:film -- island01 render 別案.json` と指定できる。出力先は常に同じなので比較する版を先に保管する。
 3. `film/movie.mp4` は H.264、1920×1080、30 fps、BT.709、AAC ステレオ48 kHz。movie モードの storyboard は実ファイルを復号して `qc/movie/` に一覧を作る。audit は全フレームの時刻、MP4 の章と投稿用一覧、字幕、録音との対応、黒画面、フリーズ、長い無音、ラウドネスとトゥルーピークを確認する。音声のずれは波形の強弱を10ミリ秒刻みで比較した推定値。誤読や発言のニュアンスは `readings.tsv`、再生、元の記録で別途確認する。色駒の回で `transition` を使うと、`audit` は完成 MP4 の各切り替えを復号し、最初のコマと帯が開く間に次の絵が先に出ていないかを調べる。該当カット、開始フレーム、異常画素の個数は `qc/readability/wipes.json` に残る。
-4. 音声設定は [voice.ts](../../scripts/studio/film/voice.ts) の voices を変更。Engine を替える場合は SpeechEngine を実装し、版名を変更して48 kHz・16 bit・モノラル PCM WAV を返す。利用条件とクレジットも更新する。音量や BGM 素材だけを同じ時刻のまま変えるなら `npm run studio:film -- island01 mix` が使える。映像キャッシュがない場合は render を使う。
+4. 音声設定は [voice.ts](../../scripts/studio/games/hellapagos/film/voice.ts) の voices を変更。Engine を替える場合は [SpeechEngine](../../scripts/studio/core/film/voice.ts) を実装し、版名を変更して48 kHz・16 bit・モノラル PCM WAV を返す。利用条件とクレジットも更新する。音量や BGM 素材だけを同じ時刻のまま変えるなら `npm run studio:film -- island01 mix` が使える。映像キャッシュがない場合は render を使う。
 5. thumbnail は cover.json がなければ3案を `covers/` に出力する。選んだ JSON を同じ収録の cover.json として保存して再実行すると `thumbnail.jpg` ができる。
 6. 自作の `titles.txt`、`description.txt`、`production.json`（収録の方式と検証の記録）を収録フォルダーに置く。概要欄に最新の `chapters.txt` と `credits.txt` の内容を反映する。任意で `qc/first-review.md`、`qc/final-review.md` を添付できる。Python 3 で `npm run studio:pack -- island01` を実行すると、手元の `index.html` と、`.studio/delivery/island01/` の ZIP ができる。投稿や公開の操作はしない。
 
@@ -209,8 +209,14 @@ npm run studio:thumbnail -- island01
 ### 再利用の範囲
 
 - 同じメンバーでも新しい5スレッド・新しい収録名で再抽選する。人格を変えるときは新しい cast の profile を変更する。人数はゲーム側で3〜12人、実行環境では同時に維持できる独立席数まで。今回の Codex では親と5席の合計6枠。5人以外の映像にはレイアウト、人物、声、集計表示、サムネイルを変更する。
-- 別のゲームは [game.ts](../../scripts/studio/game.ts) で GameDefinition・手の表現と列挙・乱数を接続し、match の参加者・相談・割り込みと packet のルール説明・公開範囲を適合させる。リプレイの View、集計、画像も専用のものが必要。卓の認証、保存、録音のタイミングと映像の結合は再利用できる。
+- 別のゲームでは [ヘルパゴスの接続例](../../scripts/studio/games/hellapagos/game.ts) を参考に、各ゲームの `game.ts` で GameDefinition・手の表現と列挙・乱数を接続し、match の参加者・相談・割り込みと packet のルール説明・公開範囲を適合させる。リプレイの View、集計、画像も専用のものが必要。卓の認証、保存、録音のタイミングと映像の結合は再利用できる。
 - 収録不要の確認には `npm run studio:preview` で画面一覧、`npm run studio:sample` でテスト用の短い動画を生成できる。sample の初回には音声エンジンと対応する音源が必要。テストの手順や固定配札を実際のプレイヤーに渡さない。
+
+## 制作コードの分け方
+
+- [core](../../scripts/studio/core/) にはゲームを知らなくても動く処理を置く。卓の接続、暗号化保存、再開、音声合成とキャッシュ、フォント、章、映像の結合、瞬間的な画面の逆戻りの検査、ZIP 作成を共有する。TypeScript でここから `games/` 以下を直接 import すると ESLint が検出する。
+- [games/hellapagos](../../scripts/studio/games/hellapagos/) はルールとの接続、進行、各席に開示する情報、リプレイ、演出、読み方・配役、梱包するファイルを決める。ゲーム固有のテストも同じ場所に置く。
+- 入口は既存の npm コマンドと卓・席の端末。現在はヘルパゴスに接続している。保存形式と音声のキーは共通化前と同じ。描画コードが変わるため以前の映像断片には初回に `render` が必要。
 
 ## ゲームを追加するとき
 
@@ -223,5 +229,5 @@ npm run studio:thumbnail -- island01
 
 1. [ゲーム一覧](../games/index.md) と shared でゲームIDを確認する。収録記録の `game` と資料のファイル名に同じIDを使う。
 2. 対応する役割の資料を追加し、各 `SKILL.md` から直接リンクする。試合固有の演出例には対象の収録を明記する。別ゲームの資料を前提にしない。
-3. 上記の「再利用の範囲」に沿って収録・描画を実装し、対応済みの工程と人数を明記する。資料の追加だけでは新しい卓や映像は動かない。
-4. 制作資料を梱包する場合は `scripts/studio/pack.py` の対象にそのゲームの資料を明示する。`pack_test.py` で他ゲームの資料が混ざらず、公開用に制作資料が入らないことを検査する。
+3. `scripts/studio/games/<ゲームID>/` に [RoomGame](../../scripts/studio/core/room.ts) の実装を置く。[ヘルパゴスの接続例](../../scripts/studio/games/hellapagos/room.ts) を参考に卓の作成・検算・席別の表示・進捗を定義する。「再利用の範囲」に沿って収録・描画とコマンドの接続を実装し、対応済みの工程と人数を明記する。資料の追加だけでは新しい卓や映像は動かない。
+4. 制作資料を梱包する場合は各ゲームの `pack.py` の対象にそのゲームの資料を明示する。`pack_test.py` で他ゲームの資料が混ざらず、公開用に制作資料が入らないことを検査する。

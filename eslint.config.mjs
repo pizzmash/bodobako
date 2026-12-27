@@ -13,4 +13,15 @@ export default [
       "@typescript-eslint/no-unused-vars": ["error", { args: "none", caughtErrors: "none", varsIgnorePattern: "^_", ignoreRestSiblings: true }],
     },
   },
+  {
+    files: ["scripts/studio/core/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["**/games/**"],
+          message: "ゲーム固有の実装は games/<ゲームID> に置き、共通処理には引数で渡してください。",
+        }],
+      }],
+    },
+  },
 ];
