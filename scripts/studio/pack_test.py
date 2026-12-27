@@ -88,13 +88,17 @@ class PackTest(unittest.TestCase):
         (self.root / "qc/coverage.json").write_text("{}")
         Path("docs/studio/island02.md").write_text("二戦目")
         Path("docs/studio/recut.md").write_text("再編集")
+        Path("docs/studio/viewer.md").write_text("本編")
+        (self.root / "qc/frames.json").write_text("[]")
         (self.root / "qc/readability").mkdir()
-        for leaf in ["recut.md", "other.md", "wipes.json"]:
+        for leaf in ["recut.md", "other.md", "wipes.json", "captions.json", "whole-motion.json",
+                     "youtube-final.md", "youtube-unrelated.md"]:
             (self.root / "qc/readability" / leaf).write_text(leaf)
         cues = json.loads(self.timeline.read_text())
+        cues[0].update({"scene": "aside", "source": "privateComment"})
         cues[1]["effect"] = "report"
         self.timeline.write_text(json.dumps(cues))
-        for sound in ["report", "thud"]:
+        for sound in ["report", "thud", "bell"]:
             Path(".studio/sound/" + sound + ".wav").write_text(sound)
         for name in ["docs/games/hellapagos.md", ".agents/skills/bodobako-play/SKILL.md",
                      ".agents/skills/bodobako-play/agents/openai.yaml",
@@ -108,8 +112,8 @@ class PackTest(unittest.TestCase):
             (self.root / "replay" / (player + ".html")).write_text(player)
         main("mock")
         with zipfile.ZipFile(self.output / "youtube.zip") as public:
-            self.assertFalse(any("guide" in n or "faces" in n or "qc/" in n or n.startswith(("docs/", ".agents/"))
-                                 for n in public.namelist()))
+            self.assertEqual(set(public.namelist()), {"movie.mp4", "thumbnail.jpg", "subtitles.srt", "credits.txt",
+                                                     "description.txt", "chapters.txt", "titles.txt", "SHA256SUMS.txt"})
         with zipfile.ZipFile(self.output / "production-private.zip") as private:
             self.assertIn(".studio/mock/guide.html", private.namelist())
             self.assertIn(".studio/mock/qc/coverage.json", private.namelist())
@@ -119,10 +123,17 @@ class PackTest(unittest.TestCase):
             self.assertIn('href="qc/coverage.json"', start)
             self.assertIn('href="../../docs/studio/island02.md"', start)
             self.assertIn('href="../../docs/studio/recut.md"', start)
+            self.assertIn('href="../../docs/studio/viewer.md"', start)
+            self.assertIn('href="qc/frames.json"', start)
+            for leaf in ["captions.json", "whole-motion.json", "youtube-final.md"]:
+                self.assertIn(f'href="qc/readability/{leaf}"', start)
+                self.assertIn(".studio/mock/qc/readability/" + leaf, private.namelist())
             self.assertIn('href="qc/readability/recut.md"', start)
             self.assertIn('href="qc/readability/wipes.json"', start)
             self.assertNotIn(".studio/mock/qc/readability/other.md", private.namelist())
+            self.assertNotIn(".studio/mock/qc/readability/youtube-unrelated.md", private.namelist())
             self.assertIn(".studio/sound/thud.wav", private.namelist())
+            self.assertIn(".studio/sound/bell.wav", private.namelist())
             self.assertIn('href="../../docs/games/hellapagos.md"', start)
             self.assertIn("docs/games/hellapagos/cards.md", private.namelist())
             self.assertIn(".agents/skills/bodobako-play/SKILL.md", private.namelist())
