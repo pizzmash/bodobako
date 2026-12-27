@@ -9,7 +9,8 @@ export const W = 1920, H = 1080;
 export const ink = "#062939", dark = "#041a2c", cream = "#fff7dc", gold = "#ffd15b", mint = "#70f5e1";
 export const clamp = (n: number) => Math.min(1, Math.max(n, 0));
 export const ease = (n: number) => 1 - (1 - clamp(n)) ** 3;
-export const pop = (n: number) => 1 + 2.55 * (clamp(n) - 1) ** 3 + 1.55 * (clamp(n) - 1) ** 2;
+// 札や強調枠を出す前は、丸め誤差で微小な正の値を返さない。
+export const pop = (n: number) => n <= 0 ? 0 : 1 + 2.55 * (clamp(n) - 1) ** 3 + 1.55 * (clamp(n) - 1) ** 2;
 const pi = Math.PI;
 const moods = { calm: 0, happy: 1, angry: 2, worried: 3, surprised: 4, sad: 3, confident: 5 };
 const assets: Record<string, Image> = {};
@@ -123,7 +124,54 @@ export class Paint {
     this.g.drawImage(img, sw * col + (sw - aw) * focalX, sh * row + (sh - ah) * focalY, aw, ah, x, y, w, h);
   }
 
-  item(kind: HellapagosKind | "wood" | "rafts", x: number, y: number, d: number) {
+  // 水滴と魚はみんなの物資。絵札のボトルやサンドは個人の持ち物に限る。
+  private ration(kind: "water" | "food", x: number, y: number, d: number) {
+    const g = this.g;
+    this.group(() => {
+      g.translate(x, y);
+      g.scale(d / 100, d / 100);
+      g.lineJoin = g.lineCap = "round";
+      const water = kind === "water";
+      const fill = g.createLinearGradient(0, -34, 0, 40);
+      fill.addColorStop(0, water ? "#98fcff" : "#fff27f");
+      fill.addColorStop(1, water ? "#188afa" : "#ff7436");
+      g.beginPath();
+      if (water) {
+        g.moveTo(0, -44);
+        g.bezierCurveTo(12, -26, 33, -8, 33, 11);
+        g.bezierCurveTo(33, 54, -33, 54, -33, 11);
+        g.bezierCurveTo(-33, -8, -12, -26, 0, -44);
+      } else {
+        g.moveTo(-45, 0);
+        g.bezierCurveTo(-31, -30, -3, -36, 22, -9);
+        g.lineTo(44, -27);
+        g.lineTo(40, 0);
+        g.lineTo(44, 27);
+        g.lineTo(22, 9);
+        g.bezierCurveTo(-3, 36, -31, 30, -45, 0);
+      }
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+      g.strokeStyle = "#fffdf3";
+      g.lineWidth = 5;
+      g.stroke();
+      g.beginPath();
+      if (water) {
+        g.moveTo(-20, 8);
+        g.quadraticCurveTo(-20, 21, -9, 25);
+        g.lineWidth = 8;
+      } else {
+        g.moveTo(-7, -12);
+        g.quadraticCurveTo(0, 0, -7, 12);
+      }
+      g.stroke();
+      if (!water) this.circle(-24, -3, 5.6, ink);
+    });
+  }
+
+  item(kind: HellapagosKind | "wood" | "rafts" | "water" | "food", x: number, y: number, d: number) {
+    if (kind === "water" || kind === "food") return this.ration(kind, x, y, d);
     const n = kind === "wood" ? 34 : kind === "rafts" ? 35 : hellapagosKinds.indexOf(kind);
     this.group(() => {
       this.circle(x, y, d / 2, cream);

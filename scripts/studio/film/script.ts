@@ -343,7 +343,8 @@ export function sourceText(replay: Replay, shot: Shot) {
   }
   if (shot.holdings) {
     const cards=shot.holdings;
-    const usesTitle=shot.title && !shot.delayTitle;
+    // 手札の出番まで見出しを先に置ける。同時に表示する指定は受け付けない。
+    const usesTitle=shot.title && (shot.delayTitle ? cards.some(k=>k.cue) : !cards[0]?.cue);
     if (shot.scene!=="duet" || !colorTable(replay.ids) || usesTitle || shot.topicCard || shot.prop ||
         !cards.length || cards.some(({id,kind,cue=0},i)=>{
           const hand=replay.positions[e.position].state.hands[replay.ids.indexOf(id)];

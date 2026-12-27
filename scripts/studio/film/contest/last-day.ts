@@ -1,4 +1,5 @@
 import { living } from "../../../../packages/shared/src/games/hellapagos/common.js";
+import { hellapagosCards } from "../../../../packages/shared/src/games/hellapagos/cards.js";
 import { cardName } from "../../decisions.js";
 import type { Director } from "../director.js";
 import { ease, W } from "../paint.js";
@@ -17,8 +18,8 @@ export function costs(d:Director){
     const y=482+t*44;
     plate(d,x-293,y-204,586,408,navy,29);
     d.text(title,x,y-110,66,white,"center","Display",521);
-    d.item("bottle",x-126,y+61,194);
-    d.item("sandwich",x+126,y+61,194);
+    d.item("water",x-126,y+61,194);
+    d.item("food",x+126,y+61,194);
     if(reduced && t>.5)d.text("＋１人分",x,y+60,96,sun,"center","Display",540,20,edge);
   }
   if(!reduced)d.text("＋",W/2,492,85,aqua);
@@ -31,7 +32,10 @@ export function basket(d:Director) {
   const beat=Math.round(d.t*fps);
   const cues=captionCues(c);
   const second=beat>=(cues[1]?.begin ?? 45);
-  islandCard(d,"basket",537,432+9*Math.sin(d.t*2.7),411,cardName("basket"));
+  const y=426+9*Math.sin(d.t*2.7);
+  plate(d,327,y-237,420,474,paper,35);
+  d.item("basket",537,y,362);
+  d.text(hellapagosCards.basket.name,537,736,69,white,"center","Display",835,12,edge);
   if(c.page===2 || c.page===3){
     const guess=c.page===2;
     d.text(guess?"紫の勘違い":"実際の効果",1260,282,85,guess?"#cea3ff":aqua,"center","Display",825,14,edge);
@@ -48,11 +52,13 @@ export function basket(d:Director) {
 export function dirty(d: Director) {
   sceneBase(d);
   const wave=10*Math.sin(d.t*2.6);
-  const ready=Math.round(d.t*fps)>=(captionCues(d.c)[1]?.begin??47);
-  islandCard(d,"dirty",502,455,373,cardName("dirty"));
-  d.text("マヒしても",502,174,76,white,"center","Display",693,14,edge);
+  const frame=Math.round(d.t*fps), cues=captionCues(d.c);
+  const ready=frame>=(cues[1]?.begin??47);
+  const example=frame>=(cues[2]?.begin??Infinity);
+  islandCard(d,"dirty",502,489,373,cardName("dirty"));
+  d.text(example?"仮に１匹でも":"マヒしても",502,202,76,white,"center","Display",693,14,edge);
   if(ready){
-    d.text("乗船できる",1365,174,85,sun,"center","Display",746,13,edge);
+    d.text(frame>=(cues[3]?.begin??Infinity)?"紫は脱出できた":"乗船できる",1365,202,85,sun,"center","Display",746,13,edge);
     d.item("rafts",1365,552+wave,457);
     pawn(d,d.c.focus!,1365,605+wave,252,-.52,{mood:"happy",mute:true});
   }
@@ -82,8 +88,8 @@ export function bridge(d:Director){
     d.text("２人分",990,394,106,sun,"center","Display",446,16,edge);
     d.text("出航",990,529,67,white,"center","Display",415,9,edge);
     d.text("＝",1217,411,88,white);
-    d.item("bottle",1435,331,121);
-    d.item("sandwich",1435,499,121);
+    d.item("water",1435,331,121);
+    d.item("food",1435,499,121);
     for(const y of [331,499])d.text(goal,1593,y,123,aqua,"center","Digits",191,12,edge);
     return;
   }
@@ -95,7 +101,7 @@ export function bridge(d:Director){
       const shrink=i<n?1-.85*ease((d.t-.34-i*.39)/.5):1;
       d.group(()=>{
         d.g.globalAlpha=shrink;
-        d.item("sandwich",x,425,268*shrink);
+        d.item("food",x,425,268*shrink);
       });
     }
     if(d.t>1.7)d.text("残る食料は "+left+"人分",960,685,91,sun,"center","Display",1295,16,edge);
@@ -109,9 +115,14 @@ export function bridge(d:Director){
     d.g.clip();
     actionPicture(d,fish?"fish":"water",260,279,498,327);
   });
-  d.text("→",930,442,111,pale);
-  d.text(fish?"２人脱出":"１人脱出",1387,437,139,sun,"center","Display",668,15,edge);
-  d.text(fish?"３匹の確率は６分の１":"手札は使わない",1380,642,63,white,"center","Display",846,12,edge);
+  const cues=captionCues(c), frame=Math.round(d.t*fps);
+  if(fish)d.text("食料２ → 水２",509,679,68,white,"center","Display",583,12,edge);
+  if(!fish || frame>=(cues[1]?.begin??0)){
+    d.text("→",930,442,111,pale);
+    d.text(fish?"２人脱出":"１人脱出",1387,437,139,sun,"center","Display",668,15,edge);
+  }
+  if(!fish || frame>=(cues[2]?.begin??0))
+    d.text(fish?"３匹の確率は６分の１":"手札は使わない",1380,679,63,white,"center","Display",846,12,edge);
 }
 
 export function rescuePair(d:Director,id:string,exempt:string){

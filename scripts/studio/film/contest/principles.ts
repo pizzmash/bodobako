@@ -86,7 +86,7 @@ function jobs(d:Director) {
     d.text("水汲み１回",496,729,62,white,"center","Display",492,12,edge);
     for(let j=0;j<n;j++){
       const k=pop((d.t-.18*j-.3)/.38);
-      if(k>0)d.item("bottle",1363+237*(j-(n-1)/2),456,208*k);
+      if(k>0)d.item("water",1363+237*(j-(n-1)/2),456,208*k);
     }
     d.text("水 ＋"+n,1363,729,75,sun,"center","Display",547,12,edge);
     return;
@@ -148,7 +148,7 @@ function portions(d:Director){
   const shown=launch ? 3 : 2;
   lead(d,launch?"出航には、もう１食ずつ":"毎晩の配給");
   for(const [i,[kind,name,start,current]] of ([
-    ["bottle","水",previous.water,b.water],["sandwich","食料",previous.food,b.food],["rafts","いかだ",previous.rafts,b.rafts],
+    ["water","水",previous.water,b.water],["food","食料",previous.food,b.food],["rafts","いかだ",previous.rafts,b.rafts],
   ] as const).entries()){
     if(i>=shown)break;
     const x=W/2+(i-(shown-1)/2)*548;
@@ -244,12 +244,12 @@ export function principle(d:Director){
     case "scarcity":
       if(c.page)lesson(d,"誰も助けなければ","投票","脱落","vote");
       else{
-        lead(d,"５人に４食しかなかったら？");
+        lead(d,"夜の配給の例　５人に４食");
         for(const [i,id] of replay.ids.entries()){
           const x=seatX(replay.ids,id);
           pawn(d,id,x,523,276,(2-i)*.28,{mood:"worried",mute:true});
         }
-        for(let i=0;i<4;i++)d.item("sandwich",960+(i-1.5)*322,682,214);
+        for(let i=0;i<4;i++)d.item("food",960+(i-1.5)*322,682,214);
       }
       break;
     default: return false;

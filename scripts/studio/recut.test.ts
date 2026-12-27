@@ -140,6 +140,24 @@ test("水汲みの連続再生でも欠けた手番・翌日の手をつなげ�
   }
 });
 
+test("水汲みで増えた分を各人の手番で示し、ボトルの使用と区別する",async()=>{
+  const r=buildReplay(colorFixture());
+  const [water]=await timeline(r,[{event:8,scene:"action",text:"",run:[6,8,10,12],hold:2}],silent);
+  const d=new Director(r);
+  d.image=()=>{};
+  const draw=(frame:number)=>{
+    const labels:string[]=[];
+    d.text=(s,_x,_y,size)=>{labels.push(String(s));return size};
+    d.item=kind=>{assert.notEqual(kind,"bottle")};
+    d.frame(water,frame);
+    assert(labels.includes("水汲み"));
+    return labels.filter(s=>s.startsWith("＋"));
+  };
+  const f=resultFrame(r,water);
+  assert.deepEqual(draw(f-1),["＋2"]);
+  assert.deepEqual(draw(f),["＋2","＋2"]);
+});
+
 test("最後の玉を引き終えるまで音声と字幕に結果を出さない",async()=>{
   const r=buildReplay(colorFixture());
   const c:Shot={scene:"roll",event:4,chooseAt:1.15,narrateAt:"result",text:"",hold:4};
@@ -422,12 +440,12 @@ test("共有物資は手札を含めず、玉が止まるコマと配給を差�
     d.frame(c,f);
     return result;
   };
-  const before=["bottle","10","sandwich","8","rafts","0"];
-  const raft=["bottle","10","sandwich","8","rafts","1"];
+  const before=["water","10","food","8","rafts","0"];
+  const raft=["water","10","food","8","rafts","1"];
   assert.deepEqual(stock(roll,resultFrame(r,roll)-1),before);
   assert.deepEqual(stock(roll,resultFrame(r,roll)),raft);
   assert.deepEqual(stock(water,resultFrame(r,water)-1),raft);
-  assert.deepEqual(stock(water,resultFrame(r,water)),["bottle","12","sandwich","8","rafts","1"]);
+  assert.deepEqual(stock(water,resultFrame(r,water)),["water","12","food","8","rafts","1"]);
   const paid={...night,lead:4,captionCuts:[{after:"今夜は",frame:31}]};
   assert.equal(portionFrame(paid),35);
   assert.equal(supplyPosition(r,paid,34),r.timeline[7].position-1);
@@ -486,12 +504,17 @@ test("毒ヘビでは未確定の獲得数を出さず、治療を見送った�
   };
   assert(labels(roll,110).includes("木　0＋6＝6本"));
   const e=r.timeline[4];
+  assert(e.move?.type==="act" && e.move.action==="chop");
+  e.move={...e.move,extra:2};
   const b=r.positions[e.position].state.board;
   b.interrupt={type:"snake",target:r.ids.indexOf("YELLOW"),safe:1,offeredBy:null};
   b.wood=3;
   b.rafts=0;
   Object.assign(b.actionResult!,{balls:[1,3],gain:0,built:0});
   const pending=labels(roll,110);
+  assert(labels(roll,0).includes("伐採　玉を2個引く"));
+  assert(pending.includes("伐採　玉を2個引く"));
+  assert(!pending.some(s=>s.includes("追加2本")));
   assert(pending.includes("毒ヘビ！　追加なし"));
   assert(!pending.some(s=>/木.*＋0/.test(s)));
   r.timeline[5].move={...r.timeline[5].move!,type:"takeHit"};
@@ -501,4 +524,54 @@ test("毒ヘビでは未確定の獲得数を出さず、治療を見送った�
   assert(labels(settled,38).includes("解毒剤なし"));
   assert(labels(settled,39).includes("木　3 → 4本"));
   assert(labels(settled,74).includes("黄はマヒ"));
+});
+
+test("会話の見出しを次の字幕で２人の手札に替え、札は持ち主の席順に保つ",async()=>{
+  const r=buildReplay(colorFixture());
+  const [base]=await timeline(r,[{scene:"duet",event:2,text:"",hold:4}],silent);
+  const hands=r.positions[r.timeline[2].position].state.hands;
+  hands[r.ids.indexOf("YELLOW")][0].kind="mill";
+  hands[r.ids.indexOf("RED")][0].kind="dirty";
+  const talk={...base,text:"今日は雨だね。",source:"publicSpeech" as const,speaker:"GREEN" as const,
+    title:"黄の最初の案",lead:5,voiceFrames:75,captionCuts:[{after:"今日は",frame:36}],
+    holdings:[{id:"RED" as const,kind:"dirty" as const,cue:1},{id:"YELLOW" as const,kind:"mill" as const,cue:1}]};
+  assert.equal(sourceText(r,talk),"GREEN");
+  const d=new Director(r);
+  d.image=()=>{};
+  const draw=(f:number)=>{
+    const shown:string[]=[];
+    d.text=(s,_x,_y,size)=>{if(s===talk.title)shown.push(s);return size};
+    d.item=(kind)=>{if(kind==="dirty"||kind==="mill")shown.push(kind)};
+    d.frame(talk,f);
+    return shown;
+  };
+  assert.deepEqual(draw(40),[talk.title]);
+  assert.deepEqual(draw(41),["mill","dirty"]);
+  assert.throws(()=>sourceText(r,{...talk,delayTitle:true}),/表示時刻/);
+  assert.throws(()=>sourceText(r,{...talk,holdings:talk.holdings.map(k=>({...k,cue:0}))}),/表示時刻/);
+});
+
+test("脱落で移った５枚のうち弾を先に示し、ミルと水は次の字幕まで伏せる",async()=>{
+  const r=buildReplay(colorFixture());
+  const [base]=await timeline(r,[{scene:"spoils",event:5,text:"",hold:6}],silent);
+  const {position}=r.timeline[5];
+  const from=r.ids.indexOf("RED"), to=r.ids.indexOf("PURPLE");
+  const before=r.positions[position-1].state, after=r.positions[position].state;
+  const kinds=["pants","club","dirty","mill","bullet"] as const;
+  before.hands[from]=kinds.map((kind,i)=>({kind,serial:i+100,key:i+100}));
+  after.hands[from]=[];
+  after.hands[to]=before.hands[from].map(card=>({...card,key:card.key+50}));
+  const clip={...base,text:"弾。ミルと水。全部で５枚。",lead:4,voiceFrames:151,topicCard:"bullet" as const,
+    captionCuts:[{after:"弾。",frame:36},{after:"弾。ミルと水。",frame:85}]};
+  const d=new Director(r);
+  d.image=()=>{};
+  const draw=(f:number)=>{
+    const shown:string[]=[];
+    d.item=(kind)=>{if(kinds.some(v=>kind===v))shown.push(kind)};
+    d.frame(clip,f);
+    return shown.sort();
+  };
+  assert.deepEqual(draw(39),["bullet"]);
+  assert.deepEqual(draw(68),["bullet","dirty","mill"]);
+  assert.deepEqual(draw(130),[...kinds].sort());
 });

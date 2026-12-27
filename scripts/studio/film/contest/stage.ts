@@ -77,13 +77,15 @@ export function seated(d:Director,from:string[],to:string[],activity:Activity="s
     const active=isFrom||isTo;
     const color=tint(id), away=!!seat.death&&!salon;
     const bottom=687;
-    const size=away?146:isFrom?334:isTo?299:to.length?200:238;
+    // 解説が２人の判断を並べるときは同じ大きさで見せる。
+    const primary=isFrom || (isTo && activity==="watch");
+    const size=away?146:primary?334:isTo?299:to.length?200:238;
     const direction=(isFrom?destination:origin)-x;
     const face=Math.max(-.86,Math.min(.86,direction/447));
     if(active&&!away){
-      const radius=isFrom?163:148;
-      d.circle(x,551,radius+8,color+(isFrom?"34":"16"));
-      d.circle(x,551,radius,color+(isFrom?"4b":"23"),color+(isFrom?"e8":"a8"),isFrom?6:4);
+      const radius=primary?163:148;
+      d.circle(x,551,radius+8,color+(primary?"34":"16"));
+      d.circle(x,551,radius,color+(primary?"4b":"23"),color+(primary?"e8":"a8"),primary?6:4);
       if(talk&&isFrom){
         call(d,x,lane-16,color);
       }else if(talk&&isTo){
@@ -121,8 +123,10 @@ function heldCards(d:Director) {
   const elapsed=Math.round(d.t*fps)-c.lead;
   const beat=c.captionCuts?.filter(cut=>cut.frame<=elapsed).length??0;
   const at=c.holdings!.filter(k=>(k.cue??0)<=beat).at(-1)?.cue??0;
-  const show=c.holdings!.filter(k=>(k.cue??0)===at);
-  if(!show.length)return;
+  // 呼びかけの順番が変わっても、札の並びは本人の左右関係を保つ。
+  const show=c.holdings!.filter(k=>(k.cue??0)===at)
+    .sort((a,b)=>replay.ids.indexOf(a.id)-replay.ids.indexOf(b.id));
+  if(!show.length)return false;
   const one=show.every(k=>k.id===show[0].id);
   const y=190;
   const styles=show.map(({id,kind},i)=>{
@@ -147,6 +151,7 @@ function heldCards(d:Director) {
       x+=w+gap;
     }
   });
+  return true;
 }
 
 // 話題の札と見出しは同じ位置を使い、同時に読ませない。
@@ -178,8 +183,10 @@ export function conversation(d: Director) {
   }
   const card=c.topicCard;
   const title=c.title??(card?cardName(card):"");
-  if(c.holdings && (!c.delayTitle || Math.round(d.t*fps)<c.lead+c.captionCuts![0].frame))return heldCards(d);
-  if(c.delayTitle && Math.round(d.t*fps)<c.lead+c.captionCuts![0].frame)return;
+  const elapsed=Math.round(d.t*fps)-c.lead;
+  const waiting=c.delayTitle && elapsed<c.captionCuts![0].frame;
+  if(c.holdings && (!c.delayTitle || waiting) && heldCards(d))return;
+  if(waiting)return;
   if(title){
     const x=card ? 1058 : W/2;
     if(card){

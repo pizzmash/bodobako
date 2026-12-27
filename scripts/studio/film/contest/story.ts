@@ -108,7 +108,7 @@ export function recall(d:Director){
     label(d,first,x-108,718,216,87);
     pawn(d,thief,W-x,636,403,-direction*.78,{out:lost,mute:true});
     label(d,thief,W-x-108,718,216,87,"",lost);
-    islandCard(d,"bullet",W/2+direction*(move-.5)*416,435-128*Math.sin(Math.PI*move),311,"弾");
+    islandCard(d,"bullet",W/2+direction*(move-.5)*416,435-128*Math.sin(Math.PI*move),311,day+"日目の弾");
     return;
   }
   const search=d.c.page===2;

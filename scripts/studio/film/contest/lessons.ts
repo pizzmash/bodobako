@@ -74,8 +74,8 @@ export function cost(d:Director) {
         d.g.globalAlpha=(1-served)*(active?1:.61);
         const lift=voyage?0:16*(1-ease((t-.012*i)/.09));
         plate(d,x-114,y-80+lift,228,160,paper);
-        if(water)d.item("bottle",x-51-20*move,y+23*(1-water),(107-13*move)*water);
-        if(food)d.item("sandwich",x+46-49*move,y+23*(1-food),(103-18*move)*food);
+        if(water)d.item("water",x-51-20*move,y+23*(1-water),(107-13*move)*water);
+        if(food)d.item("food",x+46-49*move,y+23*(1-food),(103-18*move)*food);
         if(voyage&&move)d.item("rafts",x+69,y+28*(1-move),87*move);
       });
     }
@@ -87,7 +87,7 @@ export function cost(d:Director) {
 export function minimum(d:Director) {
   const centers=[787,1187,1587];
   const terms=["水","食料","いかだ"];
-  const icons=["bottle","sandwich","rafts"] as const;
+  const icons=["water","food","rafts"] as const;
   d.text("生きている人数",303,265,48,pale);
   centers.forEach((x,i)=>{
     d.item(icons[i],x-74,263,92);
@@ -216,7 +216,7 @@ export function lastChoice(d:Director){
     if(fish){
       d.circle(161,y,35,fish===3?edge:white,fish===3?"#ffac93":paper,4);
       d.text(fish,161,y,41,fish===3?white:edge,"center","Digits");
-    }else d.item("bottle",161,y,83);
+    }else d.item("water",161,y,83);
     d.text(fish?fish+"匹 ＋ ミル":"水汲み",355,y,47,white,"center","Display",375);
     d.text("水 "+water+"　食 "+food,cells[1],y,49,white,"center","Heavy",380);
     d.text("→",1020,y,50,pale);

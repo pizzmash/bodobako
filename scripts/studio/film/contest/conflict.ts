@@ -4,7 +4,7 @@ import { atSeat, cardName } from "../../decisions.js";
 import type { Replay } from "../../replay.js";
 import type { Director } from "../director.js";
 import { ease, pop, W } from "../paint.js";
-import { crystalDelay, fps, ja, lastVoter, muzzleTime, palette, votesPerSecond } from "../script.js";
+import { captionCues, crystalDelay, fps, ja, lastVoter, muzzleTime, palette, votesPerSecond } from "../script.js";
 import { islandCard } from "./principles.js";
 import { seated } from "./stage.js";
 import { gearLine, strip } from "./deck.js";
@@ -223,19 +223,32 @@ export function spoils(d: Director) {
     const left=d.replay.ids.indexOf(from)<d.replay.ids.indexOf(to);
     const departed=!!b.seats[d.replay.ids.indexOf(from)].death;
     const shown=acquired.cards.find(v=>v.kind===c.topicCard)??acquired.cards[0];
+    const amount=acquired.cards.length;
+    const wide=amount>1 && amount<=5;
+    const margin=wide?258:409;
     sceneBase(d);
     if(shown.kind==="bullet")ammunitionLeft(d,to,d.t>=.72);
-    for(const [id,x] of [[from,left?409:1511],[to,left?1511:409]] as const){
+    for(const [id,x] of [[from,left?margin:W-margin],[to,left?W-margin:margin]] as const){
       const out=id===from&&departed;
       pawn(d,id,x,608,387,x<960 ? .7 : -.7,{out});
       label(d,id,x-107,693,214,82,"",out);
     }
     const start=shown.kind==="basket" && c.captionCuts?.length ? (c.lead+c.captionCuts[0].frame)/fps:0;
     const move=ease((d.t-start)/1.31);
-    const x=960+(left?1:-1)*244*(move-.5);
-    islandCard(d,shown.kind,x,386,281,shown.name);
-    const amount=acquired.cards.length;
-    const caption=amount>1?"手札"+amount+"枚":shown.name;
+    const x=960+(left?1:-1)*244*(move-(wide?1:.5));
+    if(wide){
+      // １枚目の弾を中心に、実際に移動した残りの札を２枚ずつ開く。
+      const cues=captionCues(c);
+      const rest=acquired.cards.filter(v=>v!==shown).reverse();
+      for(const [i,card] of rest.entries()){
+        const row=Math.floor(i/2);
+        const at=cues[1+row]?.begin??(1+row)*fps;
+        const k=pop((d.t-at/fps-.12*(i%2))/.4);
+        if(k>0)d.item(card.kind,960+(i%2?1:-1)*(232+row*196)*k,389,(201-35*row)*k);
+      }
+    }
+    islandCard(d,shown.kind,x,386,wide?241:281,shown.name);
+    const caption=amount>1?ja(from)+"の手札"+amount+"枚":shown.name;
     d.text(d.t<start?"未使用":(left?"":"←　")+caption+(left?"　→":""),960,701,69,sun,"center","Display",758,12,edge);
     return;
   }

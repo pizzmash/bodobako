@@ -95,7 +95,7 @@ export function rules(d: Director) {
       const x = 599+w*i;
       const y = 261+(1-pop((d.t-.08*i)/.47))*59;
       plate(d,x,y,w-64,361,paper);
-      d.item((["bottle","sandwich","rafts"] as const)[i],x+w/2-32,y+134,224);
+      d.item((["water","food","rafts"] as const)[i],x+w/2-32,y+134,224);
       d.text(name+" １",x+w/2-32,y+287,58,edge,"center","Display",w-90);
       if (i!==word.length-1) d.text("＋",x+w-34,y+171,54,white);
     });
@@ -238,8 +238,8 @@ export function finish(d: Director) {
   const y=439+8*Math.sin(d.t*2);
   d.text(c.title??"",W/2,159,102,sun,"center","Display",1525,17,edge);
   if(!c.page){
-    d.item("bottle",726,y+53,285);
-    d.item("sandwich",1194,y+53,285);
+    d.item("water",726,y+53,285);
+    d.item("food",1194,y+53,285);
   }else if(!final){
     for(let i=-1;i<=1;i++){
       const t=pop((d.t-.19*(1+i))/.54);

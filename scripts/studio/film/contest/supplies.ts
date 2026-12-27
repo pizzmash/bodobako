@@ -39,7 +39,7 @@ export function supplyStrip(d: Director) {
   for (const [i, item] of shared.entries()) {
     const left = x + step * i;
     if (i) d.rect(left-1,34,3,55,"#f8faff36");
-    d.item(item.icon,left+47,62,88);
+    d.item(item.key,left+47,62,88);
     d.text(board[item.key],left+126,61,72,white,"center","Digits",87);
   }
 }

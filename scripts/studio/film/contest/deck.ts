@@ -186,8 +186,8 @@ function thought(d:Director){
   const x=related?655:W/2;
   tab(d,62,99,413,87,ja(focus)+"の心の声",who.color);
   pawn(d,focus,x,780,740,related ? .61 : .11);
-  if(related)islandCard(d,related,1351,c.title?385:435,390,cardName(related));
-  if(c.title)d.text(c.title,1351,725,62,white,"center","Display",921,10,edge);
+  if(related)islandCard(d,related,1351,435,390,cardName(related));
+  if(c.title)d.text(c.title,510,99,70,white,"left","Display",803,13,edge);
 }
 
 

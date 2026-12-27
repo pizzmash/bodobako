@@ -30,19 +30,25 @@ function water(d:Director,pick:Turn,ready:boolean){
   const info=runInfo(replay,c)!;
   const start=replay.positions[info.start].state.board.water;
   const b=ready?pick.after:pick.before;
-  const completed=c.run!.slice(0,info.index+Number(ready)).map(event=>replay.timeline[event].id);
-  d.text("水",697,207,95,white,"center","Display",154,11,edge);
-  d.text(start,871,207,148,pale,"center","Digits",178,12,edge);
-  d.text("→",1032,207,92,aqua,"center","Heavy",127,12,edge);
-  d.text(b.water,1212,207,158,aqua,"center","Digits",228,15,edge);
+  const completed=c.run!.slice(0,info.index+Number(ready)).map(event=>replay.timeline[event]);
+  d.text("水汲み",639,207,94,white,"center","Display",322,11,edge);
+  d.text(start,924,207,148,pale,"center","Digits",178,12,edge);
+  if(completed.length){
+    d.text("→",1102,207,92,aqua,"center","Heavy",127,12,edge);
+    d.text(b.water,1294,207,158,aqua,"center","Digits",228,15,edge);
+  }
   for(const [i,id] of replay.ids.entries()){
-    const now=id===pick.id,done=completed.includes(id);
+    const now=id===pick.id,done=completed.find(e=>e.id===id);
     const x=seatX(replay.ids,id);
     const out=!!b.seats[i].death;
     d.group(()=>{
       if(!done&&!now)d.g.globalAlpha=.58;
       pawn(d,id,x,658,now?340:297,(2-i)*.22,{out,signal:now&&ready});
-      if(done)d.item("bottle",x+106,556,116);
+      if(done){
+        const gain=replay.positions[done.position].state.board.actionResult!.gain;
+        d.rect(x+32,542,154,84,edge,35);
+        d.text("＋"+gain,x+109,585,65,aqua,"center","Display",142);
+      }
       label(d,id,x-89,724,178,74,"",out);
     });
   }
@@ -82,11 +88,11 @@ export function turn(d: Director) {
   const fish=action==="fish",chop=action==="chop";
   const made=ready && chop && !snake && result.built>0;
   const title=ready && card && c.title ? c.title : made ? "木　"+before.wood+"＋"+result.gain+"＝"+(before.wood+result.gain)+"本" :
-    actionNames[action]+(chop&&extra?"　追加"+extra+"本":"");
+    actionNames[action]+(chop&&extra?"　玉を"+extra+"個引く":"");
   d.text(title,1264,166,74,white,"center","Display",951,12,edge);
   if(card)return find(d,pick,ready,since);
   if(result.balls.length)balls(d,result.balls,fish,since);
-  else d.item(chop?"wood":"bottle",1264,375,248);
+  else d.item(chop?"wood":"water",1264,375,248);
   if(!ready)return;
   // 黒玉を引いた時点では治療するか未決。基本分の木は中断を解決したあとに見せる。
   const text=fish?result.gain+"匹":chop?snake?"毒ヘビ！　追加なし":made?"いかだ ＋"+result.built:"木 ＋"+result.gain:"水 ＋"+result.gain;
@@ -165,7 +171,7 @@ export function supplyCheck(d: Director) {
     const diff = have+held-need;
     const paid = !voyage && b.need === "food" && r === "water";
     const x = 75 + i*width, mid = x+(width-22)/2;
-    const item = r === "water" ? "bottle" : r === "food" ? "sandwich" : "rafts";
+    const item = r === "water" ? "water" : r === "food" ? "food" : "rafts";
     const title = r === "water" ? "水" : r === "food" ? "食料" : "いかだ";
     const focus=ease((t-i*.49/resources.length)/.09)*(1-ease((t-(i+1)*.49/resources.length-.12)/.14));
     const reveal=ease((t-.49-.12*i)/.15);

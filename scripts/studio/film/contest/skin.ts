@@ -9,10 +9,10 @@ import { piece, suit } from "../piece.js";
 export const navy = "#09182b", paper = "#fff5d8", white = "#fffdf5", sun = "#ffda38",
   citrus = "#ffaf32", red = "#ff5858", aqua = "#75f4d8", pale = "#c9deec", panel = "#0c2236", edge = "#0b1525";
 export const supply = [
-  { key: "water", icon: "bottle", name: "水", color: "#65d8ff" },
-  { key: "food", icon: "sandwich", name: "食料", color: "#ffb85e" },
-  { key: "wood", icon: "wood", name: "木材", color: "#f4c17b" },
-  { key: "rafts", icon: "rafts", name: "いかだ", color: aqua },
+  { key: "water", name: "水", color: "#65d8ff" },
+  { key: "food", name: "食料", color: "#ffb85e" },
+  { key: "wood", name: "木材", color: "#f4c17b" },
+  { key: "rafts", name: "いかだ", color: aqua },
 ] as const;
 export const top = 116, floor = 842;
 export const middle = (top + floor) / 2;
@@ -85,7 +85,7 @@ export function header(d: Director, b: HellapagosBoard, title = phaseLabel(b), p
     const color = !value && item.key !== "wood" && item.key !== "rafts" ? red : item.color;
     d.rect(x,18,2,77,"#42576d");
     if (changed) d.rect(x+8,9,241,94,color + "29",13);
-    d.item(item.icon, x+56,55,68);
+    d.item(item.key, x+56,55,68);
     d.text(item.name,x+102,54,33,white,"left","Heavy",item.key === "rafts" ? 87 : 73);
     d.text(value,x+239,55,64,changed ? sun : color,"right","Digits",item.key === "rafts" ? 47 : 58);
   }

@@ -112,7 +112,7 @@ export function stock(d:Director){
     const n=b[s.key];
     const y=439+33*(1-ease((d.t-.09*i)/.28));
     plate(d,x-228,y-168,456,401,navy,26);
-    d.item(s.icon,x-99,y-58,151);
+    d.item(s.key,x-99,y-58,151);
     d.text(s.name,x+74,y-56,62,white,"center","Display",206);
     d.text(n,x,y+115,163,n?s.color:red,"center","Digits",399);
   }
@@ -120,7 +120,7 @@ export function stock(d:Director){
 
 export function seatsLeft(d:Director){
   const { b,replay }=d;
-  sceneBase(d);
+  sceneBase(d,b.phase==="dusk" && !d.c.page?"夜の配給後":"");
   const all=replay.ids.filter((_,i)=>!b.seats[i].death);
   for(const [i,id] of all.entries()){
     pawn(d,id,seatX(all,id),413,288,.2*(2-i),{mood:"happy",mute:true});
@@ -139,9 +139,9 @@ export function mill(d:Director) {
   sceneBase(d);
   islandCard(d,"mill",960,302,269,"フードミル");
   for(const i of [-1,1]){
-    d.item("sandwich",538+i*125,589,222);
+    d.item("food",538+i*125,589,222);
     const t=pop((d.t-1.58-.12*i)/.44);
-    if(t>0)d.item("bottle",1382+i*125,589,222*t);
+    if(t>0)d.item("water",1382+i*125,589,222*t);
   }
   d.text("→",W/2,582,112,sun);
 }
