@@ -321,8 +321,12 @@ export function sourceText(replay: Replay, shot: Shot) {
     let last=-1;
     for (const {id,kind,at} of shot.highlights) {
       const hand=replay.positions[e.position].state.hands[replay.ids.indexOf(id)];
-      if (shot.scene!=="inventory" || !colorTable(replay.ids) || !hand?.some(c=>c.kind===kind) ||
-          !Number.isFinite(at) || at<0 || at<=last) throw Error("強調する手札と順序を確認してください " + shot.event);
+      // すでに持っている同種の札は最初から表向きに並べられる。裏から開く演出は１枚ずつ。
+      const faceUp=shot.page===1 && at===0;
+      const copies=shot.page===1 ? shot.highlights.filter(h=>h.id===id && h.kind===kind).length : 1;
+      const available=hand?.filter(c=>c.kind===kind).length ?? 0;
+      if (shot.scene!=="inventory" || !colorTable(replay.ids) || copies>available || !Number.isFinite(at) ||
+          at<0 || at<last || (at===last && !faceUp)) throw Error("強調する手札と順序を確認してください " + shot.event);
       last=at;
     }
   }

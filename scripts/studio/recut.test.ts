@@ -457,6 +457,29 @@ test("共有物資は手札を含めず、玉が止まるコマと配給を差�
     assert.equal(supplyPosition(r,{...recall,page:i+1},11),r.timeline[event].position);
 });
 
+test("手持ちのサンド２枚を最初から表向きで示す。１枚使った後は２枚に見せられない",async()=>{
+  const r=buildReplay(colorFixture());
+  const event=2;
+  const hand=r.positions[r.timeline[event].position].state.hands[r.ids.indexOf("YELLOW")];
+  for(const [i,card] of hand.entries()) card.kind=i<2?"sandwich":"key";
+  const mark={id:"YELLOW",kind:"sandwich" as const,at:0};
+  const shot:Shot={scene:"inventory",page:1,event,text:"",hold:2,highlights:[mark,mark]};
+  const [two]=await timeline(r,[shot],silent);
+  const d=new Director(r);
+  d.image=()=>{};
+  const icons:string[]=[];
+  d.item=kind=>{icons.push(kind)};
+  d.frame(two,0);
+  assert.equal(icons.filter(k=>k==="sandwich").length,2);
+  const flip={...mark,at:.5};
+  assert.throws(()=>sourceText(r,{...shot,highlights:[flip,flip]}),/強調/);
+  assert.throws(()=>sourceText(r,{...shot,highlights:[flip,mark]}),/強調/);
+  hand.shift();
+  assert.throws(()=>sourceText(r,shot),/強調/);
+  assert.throws(()=>sourceText(r,{...shot,highlights:[mark,flip]}),/強調/);
+  assert.doesNotThrow(()=>sourceText(r,{...shot,highlights:[mark]}));
+});
+
 test("手札紹介は初期の４枚、途中の手元は同一人物の現物。会話は話者と所持者を分ける",async()=>{
   const r=buildReplay(colorFixture());
   const event=2;
