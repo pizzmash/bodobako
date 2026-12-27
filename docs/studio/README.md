@@ -1,6 +1,19 @@
 # ボド箱の AI 対戦と動画制作
 
-[設計と完了条件](design.md) ・ [初回の実施記録](progress.md) ・ [色駒での再戦](island02.md) ・ [２戦目の再編集](recut.md) ・ [初見向けの編集](viewer.md) ・ [素材と利用条件](credits.md) ・ [進行役の Skill](../../.agents/skills/bodobako-play/SKILL.md)
+## 次の動画を作るとき
+
+- [`$bodobako-play`](../../.agents/skills/bodobako-play/SKILL.md) は新しい対戦の収録を担当する。対戦だけなら記録の検算で終了する。
+- [`$bodobako-video`](../../.agents/skills/bodobako-video/SKILL.md) は保存した試合の編集、試写、投稿素材を担当する。同じ試合を直すときは収録名を指定する。
+
+新規の依頼例
+
+> $bodobako-play でヘルパゴスを５人で新しく収録し、$bodobako-video でYouTube用の動画にして。全員が自分の勝ちを目指す。最初に冒頭と取引の場面を試写して。
+
+再編集の依頼例
+
+> $bodobako-video で island02 の交渉を見直して。誰が何を知って弾を渡したか、初見で追えるようにして。
+
+仕組みを調べるときは[設計](design.md)と[素材の利用条件](credits.md)を参照。過去の制作記録は[初回](progress.md)、[再戦](island02.md)、[再編集](recut.md)、[初見向けの改善](viewer.md)に分けている。
 
 ## どこから始めるか
 
@@ -189,7 +202,7 @@ npm run studio:thumbnail -- island01
 | `youtube.zip` | 本編、サムネイル、字幕、タイトル、概要欄、クレジット、章の7ファイル |
 | `production-private.zip` | 上記と、収録ログ、個別取材、リプレイ全視点、編集台本、音声・絵・フォント、手順と検証資料。秘密の手札・非公開コメントも含む |
 
-色駒の回の制作資料には手札ガイド、全手番と札の掲載記録、ヘルパゴスのルールとカード解説、進行用の `bodobako-play` Skill も収録する。ゲーム本体とソースコードへのリンクは同じ版のリポジトリで開く。
+色駒の回の制作資料には手札ガイド、全手番と札の掲載記録、ヘルパゴスのルールとカード解説、対戦用と動画制作用の２つの Skill も収録する。ゲーム本体とソースコードへのリンクは同じ版のリポジトリで開く。
 
 どちらにも `SHA256SUMS.txt` が入る。制作資料に含む合成済みセリフは本編に使用した部分のみ。エンジン、復旧鍵、暗号化された卓、他の対戦、音源プロジェクトの内部データは含めない。`python3 -B scripts/studio/pack_test.py` で対象の切り分け・ハッシュ・HTMLのエスケープ・古い検査結果の検出を確認できる。
 

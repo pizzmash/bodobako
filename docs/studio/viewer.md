@@ -82,12 +82,12 @@ npm run studio:audit -- island02
 
 ## 別の作業場所で制作資料を開く
 
-今回の配布先では `youtube-public.zip` が投稿用、`private/production-private.zip` と `private/studio.bundle` が制作者用。視聴は `youtube/movie.mp4` だけでできる。制作資料の ZIP を空のフォルダーに展開して `START.html` を開くと、対戦中に伏せられていた情報も調べられる。制作資料の中身は公開しない。
+当時の納品先では `youtube-public.zip` が投稿用、`private/production-private.zip` と `private/studio.bundle` が制作者用。視聴は `youtube/movie.mp4` だけでできる。制作資料の ZIP を空のフォルダーに展開して `START.html` を開くと、対戦中に伏せられていた情報も調べられる。制作資料の中身は公開しない。
 
-制作コードの差分は `cb4f27d4e328687026634bad4667a61450331a1e` を含むボド箱のリポジトリで使う。次は Linux で空の作業場所を作る例。配布先を移したときは最初の行を変更する。
+制作コードの差分は `cb4f27d4e328687026634bad4667a61450331a1e` を含むボド箱のリポジトリで使う。次は Linux で空の作業場所を作る例。納品先の整理後は、制作資料と同じ版の bundle がある保管先を指定する。以下は２戦目の作業用コピーを残した場合の例。
 
 ```sh
-private="$HOME/Videos/Bodobako/island02-v3/private"
+private="$PWD/.studio/delivery/island02"
 work=$(mktemp -d)
 git bundle verify "$private/studio.bundle" &&
   git fetch --no-tags "$private/studio.bundle" refs/heads/codex/astra-island-studio &&
