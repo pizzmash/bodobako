@@ -31,3 +31,4 @@
 - UI は [Game Lab](../development.md#game-lab) で視点と画面幅を切り替え、実通信は E2E で検証する。再利用する局面のみ [scenes.ts](../../packages/client/src/dev/scenes.ts) に合法手の列を残す。
 - スマホでは手番の判断に必要な相手の情報と操作をゲームタブ内に置く。プレイヤータブを開かずに対戦が完結するか、各席の公開範囲で確認する。プレイヤータブにはPCと同じ色分けされたプレイヤーカードを並べ、アバターから参加者情報を開く。縦横の回転では選択中のタブを保ち、終局・再戦時にはゲームへ戻る。通常表示の必要幅は [useCompactGame](../../packages/client/src/hooks/useCompactGame.ts) に渡し、ヘッダーとタブを除いた高さには `var(--game-height)` を使える。
 - 新しいゲーム固有 CSS はゲーム配下に置き、クラス・アニメーション名に固有の接頭辞を付け、該当コンポーネントから読み込む。既存の Tailwind のレイヤーに依存する場合は [index.css](../../packages/client/src/index.css) の import 順を保つ。[global.css](../../packages/client/src/styles/global.css) に残っている旧スタイルは関連画面の変更時に移し、移動前後を比較する。
+- `PlayerSlot` は[共通の表示テーマ](../main-ui.md#表示テーマ)に従う。カードの地色と文字色を継承し、補足や強調には [match.css](../../packages/client/src/styles/match.css) の `bb-seat-note` や `bb-seat-value` を使う。盤面と同じ部品を使う場合、カード用の配色は `.bb-seat-detail` 内に限定する。

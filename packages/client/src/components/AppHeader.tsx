@@ -9,6 +9,7 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { useSoundSettings } from "../hooks/useSoundSettings";
 import { MAX_PLAYER_NAME_LENGTH } from "../lib/constants";
 import { Z } from "../styles/tokens";
+import { ThemePicker } from "./AppHeader/ThemePicker";
 import { Avatar } from "./ui/Avatar";
 import { GoogleSignIn } from "./ui/GoogleSignIn";
 
@@ -64,7 +65,9 @@ export function AppHeader({ onMenuClick, directEntry }: AppHeaderProps) {
   const brand = (
     <>
       <img alt="" src="/mark.svg" width="26" height="26" />
-      <img alt="ボド箱" src="/wordmark.svg" width="68" height="26" />
+      <svg viewBox="36 0 94 36" width="68" height="26" role="img" aria-label="ボド箱">
+        <use href="/wordmark.svg#wordmark" />
+      </svg>
     </>
   );
 
@@ -90,6 +93,7 @@ export function AppHeader({ onMenuClick, directEntry }: AppHeaderProps) {
           </div>
         )}
 
+        <ThemePicker />
         {room?.status === "playing" && (
           <button
             type="button"

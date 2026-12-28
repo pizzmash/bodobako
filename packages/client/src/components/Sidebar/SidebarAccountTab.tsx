@@ -140,10 +140,10 @@ export function SidebarAccountTab() {
               size={64}
             />
             <span
-              className="absolute -bottom-0.5 -right-0.5 grid size-6 place-items-center rounded-full bg-[var(--ink)] text-white ring-2 ring-white"
+              className="absolute -bottom-0.5 -right-0.5 grid size-6 place-items-center rounded-full bg-[var(--ink)] text-[var(--panel)] ring-2 ring-[var(--panel)]"
               aria-hidden="true"
             >
-              {isUploading ? <Spinner size={14} colorClass="border-white/40 border-t-white" /> : <Camera size={14} />}
+              {isUploading ? <Spinner size={14} colorClass="border-transparent border-t-current" /> : <Camera size={14} />}
             </span>
           </button>
           {showMenu && (

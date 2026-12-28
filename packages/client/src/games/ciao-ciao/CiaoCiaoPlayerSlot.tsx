@@ -3,6 +3,7 @@ import { Star } from "lucide-react";
 import type { PlayerSlotProps } from "../../components/GameSidebar/PlayerCard";
 import { useRoom } from "../../context/RoomContext";
 import { useResolvedPlayerColors } from "../../hooks/useResolvedPlayerColors";
+import { playerLabelColor } from "../../lib/color";
 import { CC, CIAO_PLAYER_COLORS } from "./constants";
 import { Meeple } from "./Meeple";
 
@@ -28,27 +29,28 @@ export function CiaoCiaoPlayerSlot({ playerId }: PlayerSlotProps) {
   const isEliminated = bridgePos === null && stock === 0 && goals === 0;
 
   return (
-    <div className="flex items-center gap-2 text-xs">
+    <div className="flex items-center gap-2 text-xs" style={{ color: playerLabelColor(CC.outline) }}>
       {/* ゴール数 */}
       <span
         className="px-1.5 py-0.5 rounded font-bold"
-        style={{ background: CC.primaryContainer, color: CC.onPrimaryContainer }}
+        style={{
+          background: `light-dark(${CC.primaryContainer}, #194226)`,
+          color: `light-dark(${CC.onPrimaryContainer}, ${CC.onPrimary})`,
+        }}
       >
-        <Star size={12} fill={CC.primary} color={CC.primary} className="inline" /> {goals}
+        <Star size={12} fill="currentColor" className="inline" /> {goals}
       </span>
 
       {/* 着順ポイント */}
-      <span className="font-bold" style={{ color: CC.primary }}>
+      <span className="font-bold" style={{ color: `light-dark(${CC.primary}, ${CC.primaryContainer})` }}>
         {slotPt} pt
       </span>
 
       {/* ステータス */}
-      {isEliminated && (
-        <span style={{ color: CC.outline }}>脱落</span>
-      )}
+      {isEliminated && <span>脱落</span>}
 
       {/* 残りストック */}
-      <span className="ml-auto flex items-center gap-0.5" style={{ color: CC.outline }}>
+      <span className="ml-auto flex items-center gap-0.5">
         {Array.from({ length: Math.min(stock, 6) }).map((_, i) => (
           <Meeple key={i} color={color} size={10} />
         ))}

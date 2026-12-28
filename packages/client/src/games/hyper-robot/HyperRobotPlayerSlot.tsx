@@ -18,11 +18,11 @@ export function HyperRobotPlayerSlot({ playerId }: PlayerSlotProps) {
   const confirmed = s.confirmedBidders.includes(playerId);
   const solving = !gameResult && s.phase === "solving" && s.bids[s.currentBidIndex]?.playerId === playerId;
   if (!gameResult && s.phase === "configuring") {
-    return <span className="text-xs text-slate-600">{s.hostPlayerId === playerId ? "ホスト・設定中" : "待機中"}</span>;
+    return <span className="text-xs">{s.hostPlayerId === playerId ? "ホスト・設定中" : "待機中"}</span>;
   }
 
   return (
-    <div className="text-xs font-bold text-slate-700">
+    <div className="text-xs font-bold bb-seat-value">
       <div className="flex items-center justify-between gap-2">
         <span className="tabular-nums">チップ {s.chips[playerId]} / {s.winChips}</span>
         {!gameResult && s.phase === "bidding" && (
@@ -31,7 +31,11 @@ export function HyperRobotPlayerSlot({ playerId }: PlayerSlotProps) {
             {bid ? `${bid.count}手` : confirmed ? "パス" : "考え中"}
           </span>
         )}
-        {solving && <span className="rounded-md bg-indigo-100 px-2 py-1 text-indigo-800">解答中</span>}
+        {solving && (
+          <span className="rounded-md px-2 py-1 [background:light-dark(#e0e7ff,#373775)] [color:light-dark(#3730a3,#e0e7ff)]">
+            解答中
+          </span>
+        )}
       </div>
       <div className="mt-1.5 flex flex-wrap gap-1" aria-hidden="true">
         {Array.from({ length: s.winChips }, (_, i) => {
@@ -39,7 +43,7 @@ export function HyperRobotPlayerSlot({ playerId }: PlayerSlotProps) {
           const Icon = target && iconMap.get(target.id);
           return Icon && target
             ? <TargetChip key={i} Icon={Icon} color={TARGET_COLORS[target.color]} />
-            : <span key={i} className="h-[18px] w-[18px] rounded-full border border-slate-300 bg-slate-200/60" />;
+            : <span key={i} className="size-[18px] rounded-full border [border-color:light-dark(#cbd5e1,var(--seat-border))] [background:light-dark(#e2e8f099,var(--seat-field))]" />;
         })}
       </div>
     </div>

@@ -6,7 +6,7 @@ export default function BluffitPlayerSlot({ playerId }: PlayerSlotProps) {
   if (gameState?.gameId !== "bluffit") return null;
   const s = gameState.state;
   return (
-    <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-600">
+    <div className="flex flex-wrap justify-between gap-2 text-xs">
       <span>得点山の上　{s.tops[playerId] ?? "―"}</span>
       <strong>
         {!s.order.includes(playerId)

@@ -1,20 +1,39 @@
+@layer base {
+  :root {
+    --bb-scheme: light dark;
+    --bb-canvas: light-dark(white, #111419);
+  }
+  :root[data-theme="light"] { --bb-scheme: light; }
+  :root[data-theme="dark"] { --bb-scheme: dark; }
+
+  /* 盤面の既定色やフォーム部品は各ゲームのままにする。 */
+  :root:not(:has([data-game-board])) {
+    color-scheme: var(--bb-scheme);
+    background-color: var(--bb-canvas);
+  }
+}
+
 /* 盤面に色・フォント・操作のスタイルを継承させない。 */
 @layer components {
   .bb {
-    --ink: #1d1d1f;
-    --muted: #55555c;
-    --line: #d2d2d7;
-    --surface: #f5f5f7;
-    --soft: #e8e8ed;
-    --accent: #06c;
-    --focus: #005fcc;
-    --error: #a22820;
+    --ink: light-dark(#1d1d1f, #f5f6f8);
+    --muted: light-dark(#55555c, #bac1cc);
+    --line: light-dark(#d2d2d7, #404650);
+    --surface: light-dark(#f5f5f7, #1a1e24);
+    --panel: light-dark(white, #20242b);
+    --soft: light-dark(#e8e8ed, #333944);
+    --soft-hover: light-dark(#dedee4, #404754);
+    --accent: light-dark(#06c, #7bbaff);
+    --accent-hover: light-dark(#0057b0, #9eccff);
+    --on-accent: light-dark(white, #071a31);
+    --focus: light-dark(#005fcc, #92c8ff);
+    --error: light-dark(#a22820, #ff9c93);
     --gutter: max(20px, 6.25vw);
     --gap: 16px;
     --cols: 4;
     --bar: 48px;
     --tap: 140ms cubic-bezier(.22, .68, .21, 1);
-    color-scheme: light;
+    color-scheme: var(--bb-scheme);
     font-family: system-ui, "Hiragino Sans", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
     font-size: 1rem;
     line-height: 1.5;
@@ -45,10 +64,11 @@
   }
 
   .bb-muted { color: var(--muted); }
+  .bb-avatar { background: var(--soft); color: light-dark(#454549, #e0e5ed); }
   .bb-label { @apply block mb-2 text-sm font-bold; }
   .bb-note { @apply text-sm leading-relaxed; color: var(--muted); }
   .bb-error { @apply text-sm leading-relaxed; color: var(--error); }
-  .bb-saved { @apply text-sm leading-relaxed; color: #14683d; }
+  .bb-saved { @apply text-sm leading-relaxed; color: light-dark(#14683d, #73dfa6); }
   .bb-divider { border-block-start: 1px solid var(--line); }
   .bb-title { @apply font-bold text-2xl tracking-tight text-balance; }
   .bb :where(button, a, input, [tabindex]):focus-visible {
@@ -61,9 +81,9 @@
   .bb :where(button:disabled) { cursor: default; }
   .bb-action {
     --fill: var(--accent);
-    --over: #0057b0;
-    --down: #00488f;
-    --label: white;
+    --over: var(--accent-hover);
+    --down: light-dark(#00488f, #64a9f5);
+    --label: var(--on-accent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -104,8 +124,8 @@
   .bb-action:is([data-kind="soft"], [data-kind="icon"]) {
     --label: var(--ink);
     --fill: var(--soft);
-    --over: #dedee4;
-    --down: #cfcfd6;
+    --over: var(--soft-hover);
+    --down: light-dark(#cfcfd6, #4b5361);
   }
   .bb-action[data-kind="icon"] { flex: none; }
   .bb-action[data-kind="icon"] .bb-face {
@@ -116,7 +136,7 @@
   }
   .bb-action[data-kind="google"] {
     --label: var(--ink);
-    --fill: white;
+    --fill: var(--panel);
     --over: var(--surface);
     --down: var(--soft);
   }
@@ -129,7 +149,11 @@
     --fill: transparent;
     border-radius: 6px;
   }
-  .bb-action[data-kind="danger"] { --label: var(--error); }
+  .bb-action[data-kind="danger"] {
+    --label: var(--error);
+    --over: light-dark(#801911, #ffbdb6);
+    --down: light-dark(#66150f, #ff887e);
+  }
   .bb-action:is([data-kind="text"], [data-kind="danger"]) .bb-face {
     min-height: 24px;
     padding: 0;
@@ -148,7 +172,6 @@
       background: transparent;
       text-decoration: underline;
     }
-    .bb-action[data-kind="danger"] { --over: #801911; --down: #66150f; }
   }
   .bb-action:enabled:active .bb-face { background-color: var(--down); transition: background-color 80ms linear; }
   .bb-action:is([data-kind="text"], [data-kind="danger"]):enabled:active .bb-face {
@@ -157,7 +180,11 @@
     text-decoration: underline;
   }
   .bb .bb-action:disabled { opacity: 1; }
-  .bb-action:disabled .bb-face { background: #f0f0f2; color: #686870; transition: none; }
+  .bb-action:disabled .bb-face {
+    background: light-dark(#f0f0f2, #282d35);
+    color: light-dark(#686870, #9ca4b1);
+    transition: none;
+  }
   .bb-action[data-kind="text"]:disabled .bb-face { background: transparent; }
 
   .bb-input {
@@ -166,15 +193,15 @@
     width: 100%;
     min-height: 44px;
     padding: 9px 14px;
-    border: 1px solid #8b8b92;
+    border: 1px solid light-dark(#8b8b92, #747d8b);
     border-radius: 12px;
-    background: white;
+    background: light-dark(white, #191d23);
     font: inherit;
     font-size: 1rem;
     line-height: 1.5;
     color: var(--ink);
   }
-  .bb-input::placeholder { color: #686870; letter-spacing: normal; font-weight: 400; }
+  .bb-input::placeholder { color: light-dark(#686870, #abb3c1); letter-spacing: normal; font-weight: 400; }
   .bb-input:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
   .bb-search { position: relative; display: block; }
   .bb-search svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
@@ -191,13 +218,13 @@
     width: min(460px, 100% - 32px);
     max-width: 100%;
     max-height: calc(100dvh - 32px);
-    background: white;
+    background: var(--panel);
     border-radius: 24px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    box-shadow: 0 16px 64px rgb(0 0 0 / 15%);
+    box-shadow: inset 0 0 0 1px light-dark(transparent, #ffffff17), 0 16px 64px rgb(0 0 0 / 15%);
   }
-  .bb-modal::backdrop { background: rgb(0 0 0 / 40%); }
+  .bb-modal::backdrop { background: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 62%)); }
   .bb-modal-body { padding: clamp(20px, 5vw, 32px); }
   .bb-modal-head { @apply flex items-center justify-between gap-3 mb-4; }
   .bb-modal-head h2 { @apply font-bold text-xl; }

@@ -4,7 +4,7 @@
     flex-direction: column;
     min-height: calc(100dvh - var(--app-header-height, var(--bar)));
     scroll-margin-top: var(--app-header-height, var(--bar));
-    background: white;
+    background: var(--bb-canvas);
   }
   .bb-hero {
     padding-block: 32px 40px;
@@ -27,9 +27,6 @@
   .bb-hero-art img {
     width: 100%;
     height: auto;
-    mask-image: linear-gradient(to right, transparent, black 3% 97%, transparent),
-                linear-gradient(to bottom, transparent, black .65% 97%, transparent);
-    mask-composite: intersect;
   }
   .bb-hero-art:has(img[hidden]) { display: none; }
   .bb-hero-controls p {
@@ -76,7 +73,7 @@
     line-height: 1.25;
   }
   .bb-catalog-top .bb-search { width: 100%; }
-  .bb-catalog-top .bb-input { background: #e8e8ed; }
+  .bb-catalog-top .bb-input { background: var(--soft); }
   .bb-game-grid { row-gap: 28px; }
   .bb-game {
     position: relative;
@@ -130,16 +127,16 @@
     position: absolute;
     top: 8px;
     right: 8px;
-    --fill: white;
+    --fill: var(--panel);
     --over: var(--surface);
   }
-  .bb-favorite[aria-pressed="true"] { --label: #995500; }
+  .bb-favorite[aria-pressed="true"] { --label: light-dark(#995500, #ffca55); }
   .bb-pager { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin-top: 32px; }
   .bb-pager .bb-action[aria-current="page"] {
     --fill: var(--ink);
-    --label: white;
-    --over: #313135;
-    --down: #454549;
+    --label: var(--bb-canvas);
+    --over: light-dark(#313135, #dde2e9);
+    --down: light-dark(#454549, #c8cdd6);
   }
   .bb-pager button:disabled .bb-face { border: 1px solid var(--line); }
   .bb-notice {
@@ -150,7 +147,7 @@
     align-items: center;
     gap: 16px;
     padding: 6px 16px;
-    background: #fff2f0;
+    background: light-dark(#fff2f0, #3c2223);
     color: var(--error);
   }
 

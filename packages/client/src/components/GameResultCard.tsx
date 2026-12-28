@@ -13,6 +13,7 @@ export function GameResultCard({ result, winnerName, heading, ...actions }: Game
   return (
     <div
       className="bb bb-result my-2 flex max-w-full flex-col items-center gap-3 px-3 py-4 min-[980px]:gap-5 min-[980px]:px-6 min-[980px]:py-8"
+      data-game-heading={!!heading || undefined}
       role="status"
       aria-live="polite"
     >

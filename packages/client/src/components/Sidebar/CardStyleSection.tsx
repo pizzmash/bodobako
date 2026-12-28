@@ -1,6 +1,7 @@
 import { BG_PATTERNS, PRESET_ACCENT_COLORS, getBgPatternLabel, isSvgBgPattern, type BgPattern, type PlayerCardStyle } from "@bodobako/shared";
 import { MoreHorizontal, Shuffle, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { withAlpha } from "../../lib/color";
 import { buildCssPatternStyle, svgPatternOverlayStyle } from "../../lib/patternStyle";
 import { Z } from "../../styles/tokens";
 import { PlayerCard } from "../GameSidebar/PlayerCard";
@@ -23,7 +24,7 @@ function PatternButton({ pattern, color, selected, onSelect }: {
 }) {
   const style = isSvgBgPattern(pattern)
     ? svgPatternOverlayStyle(pattern)
-    : buildCssPatternStyle(pattern, color, 0.35);
+    : buildCssPatternStyle(pattern, withAlpha(color, 0.35));
   return (
     <button type="button" className="bb-pattern" aria-pressed={selected} onClick={onSelect}>
       <span className="bb-pattern-sample">

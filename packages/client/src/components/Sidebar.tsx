@@ -41,7 +41,7 @@ function AccountDrawer({ isOpen, onClose }: SidebarProps) {
         </div>
       ) : !firebaseUser ? (
         <div className="bb-divider text-center">
-          <img src="/lobby/table.webp" width={1120} height={560} alt="" className="mx-auto mb-6 mt-12 w-3/4" />
+          <img src="/lobby/table-alpha.webp" width={1120} height={560} alt="" className="mx-auto mb-6 mt-12 w-3/4" />
           <p className="bb-note mx-auto mb-6 max-w-[20em]">
             <span className="inline-block">サインインすると、プロフィールの編集や</span>
             <span className="inline-block">フレンドの招待ができます。</span>

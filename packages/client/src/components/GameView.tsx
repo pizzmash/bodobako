@@ -145,7 +145,7 @@ export function GameView({ preview = false }: { preview?: boolean }) {
         </div>
         {expanded ? null : tabs ? (
           <>
-            <div style={{ ...mobilePanel, visibility: mobileTab === "sidebar" ? "visible" : "hidden" }}>
+            <div className="bb bg-[var(--bb-canvas)]" style={{ ...mobilePanel, visibility: mobileTab === "sidebar" ? "visible" : "hidden" }}>
               {sidebarContent}
             </div>
             <MobileTabBar position={tabs} activeTab={mobileTab} onTabChange={setMobileTab} />

@@ -10,7 +10,7 @@ export function GameSidebar({ children }: GameSidebarProps) {
   return (
     <aside
       aria-label="プレイヤーとゲームログ"
-      className="fixed right-0 bg-white border-l border-[#d2d2d7] overflow-y-auto"
+      className="bb fixed right-0 bg-[var(--bb-canvas)] border-l border-[var(--line)] overflow-y-auto"
       style={{
         top: `var(--game-sidebar-top, var(--app-header-height, ${APP_HEADER_HEIGHT}px))`,
         bottom: 0,

@@ -20,9 +20,13 @@ test("初回の名前入力と再訪時のルーム参加を、ロビーの写�
     await expect(page).toHaveScreenshot(file, { animations: "disabled", maxDiffPixelRatio: 0.002 });
   };
   await checkLobby("lobby-entry-1440.png");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await checkLobby("lobby-entry-dark-1440.png");
   await page.getByRole("button", { name: "ゲームを始める" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("textbox", { name: "ルームコード入力" })).toBeVisible();
+  await checkLobby("lobby-join-dark-390.png");
+  await page.emulateMedia({ colorScheme: "light" });
   await checkLobby("lobby-join-390.png");
 });
 
@@ -136,6 +140,10 @@ test.describe("スマホの盤面と手札", () => {
     await expect(current).toHaveCSS("border-left-width", "0px");
     await stabilizeFonts(page);
     await expect(page).toHaveScreenshot("player-cards-390.png", {
+      animations: "disabled", maxDiffPixelRatio: 0.002,
+    });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page).toHaveScreenshot("player-cards-dark-390.png", {
       animations: "disabled", maxDiffPixelRatio: 0.002,
     });
   });

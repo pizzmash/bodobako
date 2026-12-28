@@ -1,32 +1,57 @@
 @layer components {
   .bb-panel {
-    --player-label-accent: 48%;
     display: flex;
     flex-direction: column;
     gap: 12px;
     height: 100%;
     padding: 16px 12px;
-    background: white;
+    background: var(--bb-canvas);
+  }
+  /* プレビュー、待機室、対戦で同じ柄を描く。ダークでは細い線の重なりを抑える。 */
+  .bb-seat, .bb-seat-row {
+    --muted: light-dark(#55555c, #d5dce6);
+    --bb-pattern-color: light-dark(
+      color-mix(in srgb, var(--bb-seat-color) 18%, transparent),
+      color-mix(in srgb, var(--bb-seat-color) 11%, transparent)
+    );
   }
   .bb-seat {
+    --tint: 6%;
+    background-color: color-mix(in srgb, var(--bb-seat-color) var(--tint), light-dark(white, #21262f));
     position: relative;
     overflow: hidden;
     padding: 10px 14px;
     margin-bottom: 8px;
     border-radius: 14px;
   }
+  .bb-seat[aria-current="true"] { --tint: 12%; }
+  /* 多色の SVG は元の配色を保ち、CSS 柄と同じ不透明度だけを適用する。 */
+  .bb-seat-pattern {
+    mask-image: linear-gradient(var(--bb-pattern-color) 0 100%);
+  }
+  /* ゲームの補足情報もカードと同じ地色・柄の上に置く。 */
+  .bb-seat-detail {
+    --seat-field: light-dark(white, #151a22);
+    --seat-border: light-dark(#d4d4d4, #677385);
+    color: light-dark(#475569, var(--muted));
+  }
+  .bb-seat-note { color: light-dark(#64748b, var(--muted)); }
+  .bb-seat-unit { color: light-dark(#94a3b8, var(--muted)); }
+  .bb-seat-value { color: light-dark(#1e293b, var(--ink)); }
+  .bb-seat-warning { color: light-dark(#92400e, #ffda91); }
+  .bb-seat-success { color: light-dark(#115e59, #92eddb); }
   .bb-seat-photo {
     display: block;
     flex: none;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px white, 0 0 0 4px var(--bb-seat-color);
+    box-shadow: 0 0 0 2px var(--bb-canvas), 0 0 0 4px var(--bb-seat-color);
   }
   .bb-seat-turn {
     flex: none;
     padding: 2px 9px;
     border-radius: 999px;
-    background-color: var(--ink);
-    color: white;
+    background-color: color-mix(in srgb, var(--bb-seat-color) var(--player-label-accent, 48%), light-dark(#071324, white));
+    color: light-dark(white, #071324);
     font-size: .75rem;
     font-weight: 700;
     line-height: 1.5;
@@ -50,11 +75,14 @@
   .bb-game-tabs.flex-col [aria-pressed="true"] { box-shadow: inset 2px 0; }
 
   .bb-result {
-    background: white;
+    background: var(--panel);
     border-radius: 24px;
     box-shadow: 0 12px 48px rgb(0 0 0 / 14%);
     text-align: center;
   }
+  /* 盤面独自の見出しや説明は従来の配色を維持。共通の再戦ダイアログはテーマに従う。 */
+  .bb-result[data-game-heading],
+  [data-game-board] .bb-modal:not(.bb-rematch-dialog) { color-scheme: light; }
   .bb-result-actions {
     display: flex;
     justify-content: center;
@@ -71,7 +99,7 @@
     padding: 10px 12px;
     border-radius: 999px;
     background: var(--accent);
-    color: white;
+    color: var(--on-accent);
     font-size: .875rem;
     font-weight: 500;
     line-height: 1.4;
@@ -84,8 +112,8 @@
   /* 盤面内の順位表に指定された行高で再戦希望者のアイコンを切らない。 */
   .bb-modal .bb-rematch > li { max-height: none; }
   @media (hover: hover) and (pointer: fine) {
-    .bb-result-actions > button:first-child:hover { background: #0057b0; }
-    .bb-result-actions > button:last-child:hover { background: #dedee4; }
+    .bb-result-actions > button:first-child:hover { background: var(--accent-hover); }
+    .bb-result-actions > button:last-child:hover { background: var(--soft-hover); }
   }
   @media (min-width: 980px) {
     .bb-result-actions > * { font-size: 1rem; }

@@ -2,6 +2,7 @@ import { getHelicoptersForPlayer } from "@bodobako/shared";
 import type { CitychasePlayerView } from "@bodobako/shared";
 import type { PlayerSlotProps } from "../../components/GameSidebar/PlayerCard";
 import { useRoom } from "../../context/RoomContext";
+import { playerLabelColor } from "../../lib/color";
 import { HELI_COLORS } from "./constants";
 
 export function CitychasePlayerSlot({ playerId: slotPlayerId, isMe }: PlayerSlotProps) {
@@ -29,7 +30,7 @@ export function CitychasePlayerSlot({ playerId: slotPlayerId, isMe }: PlayerSlot
 
   if (roleUnknown) {
     return (
-      <div className="text-xs mt-1" style={{ color: "#94a3b8" }}>
+      <div className="text-xs mt-1 bb-seat-unit">
         ?
       </div>
     );
@@ -40,7 +41,7 @@ export function CitychasePlayerSlot({ playerId: slotPlayerId, isMe }: PlayerSlot
       {/* 役割バッジ */}
       <span
         className="text-xs font-bold font-orbitron tracking-[0.05em]"
-        style={{ color: accentColor }}
+        style={{ color: playerLabelColor(accentColor) }}
       >
         {isCriminal ? "FUGITIVE" : "POLICE"}
       </span>
@@ -60,7 +61,7 @@ export function CitychasePlayerSlot({ playerId: slotPlayerId, isMe }: PlayerSlot
                   padding: "0.1rem 0.4rem",
                   borderRadius: 4,
                   background: isActive ? color : `${color}33`,
-                  color: isActive ? "white" : color,
+                  color: isActive ? "white" : playerLabelColor(color),
                   border: `1px solid ${color}99`,
                   boxShadow: isActive ? `0 0 8px ${color}66` : "none",
                 }}

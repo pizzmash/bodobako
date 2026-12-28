@@ -1,7 +1,7 @@
 import type { BgPattern } from "@bodobako/shared";
 import { isSvgBgPattern } from "@bodobako/shared";
 import type { ReactNode } from "react";
-import { PLAYER_COLORS, playerLabelColor, withAlpha } from "../../lib/color";
+import { PLAYER_COLORS } from "../../lib/color";
 import { bgPatternStyleForCard, svgPatternOverlayStyle } from "../../lib/patternStyle";
 import { Avatar } from "../ui/Avatar";
 
@@ -56,12 +56,11 @@ export function PlayerCard({
   const isCurrent = isCurrentPlayer === true;
   const cardStyle = {
     "--bb-seat-color": accentColor,
-    backgroundColor: compact ? undefined : withAlpha(accentColor, isCurrent ? 0.12 : 0.06),
-    ...bgPatternStyleForCard(bgPattern, accentColor),
+    ...bgPatternStyleForCard(bgPattern),
   };
   const overlay = bgPattern && isSvgBgPattern(bgPattern) && (
     <div
-      className="absolute inset-0 pointer-events-none"
+      className="bb-seat-pattern absolute inset-0 pointer-events-none"
       style={svgPatternOverlayStyle(bgPattern) ?? undefined}
       aria-hidden="true"
     />
@@ -75,7 +74,7 @@ export function PlayerCard({
 
   if (compact) {
     return (
-      <div className="relative border-b border-[var(--line)] px-1" style={cardStyle}>
+      <div className="bb-seat-row relative border-b border-[var(--line)] px-1" style={cardStyle}>
         {overlay}
         <div className="relative flex min-h-11 items-center gap-3 text-left text-sm">
           {avatar}
@@ -106,11 +105,9 @@ export function PlayerCard({
         <span className="flex-1 truncate text-sm font-bold" title={playerName}>{playerName}</span>
         {isOnline === false && <span className="bb-muted shrink-0 text-xs">退出済み</span>}
         {isMe && <span className="bb-muted shrink-0 text-xs">あなた</span>}
-        {isCurrent && (
-          <span className="bb-seat-turn" style={{ backgroundColor: playerLabelColor(accentColor) }}>手番</span>
-        )}
+        {isCurrent && <span className="bb-seat-turn">手番</span>}
       </div>
-      {children && <div className="relative mt-2">{children}</div>}
+      {children && <div className="bb-seat-detail relative mt-2">{children}</div>}
     </div>
   );
 }

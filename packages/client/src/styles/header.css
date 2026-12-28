@@ -2,8 +2,8 @@
   .bb-bar {
     position: sticky;
     top: 0;
-    background: white;
-    box-shadow: inset 0 -1px #0002;
+    background: var(--bb-canvas);
+    box-shadow: inset 0 -1px light-dark(#0002, #fff2);
   }
   .bb-bar-row {
     min-height: var(--bar);
@@ -20,7 +20,8 @@
     min-height: 44px;
     flex-shrink: 0;
   }
-  .bb-brand img { width: auto; height: 26px; }
+  .bb-brand :is(img, svg) { width: auto; height: 26px; }
+  .bb-brand svg { color: light-dark(#193967, white); }
   .bb-bar-row:has(.bb-nav-signin) { flex-wrap: wrap; row-gap: 0; }
   .bb-bar :where(a, button):focus-visible { outline-offset: -1px; }
   .bb-nav-link, .bb-player-name, .bb-bar-icon {
@@ -37,8 +38,46 @@
   .bb-player-name svg { color: var(--muted); }
   .bb-nav-link { display: none; }
   .bb-bar-icon { flex: none; width: 44px; border-radius: 50%; }
+  .bb-theme-trigger { anchor-name: --bb-theme; }
+  .bb-theme-picker {
+    position: fixed;
+    inset: calc(var(--app-header-height, var(--bar)) + 6px) 12px auto auto;
+    margin: 0;
+    width: min(15rem, 100% - 24px);
+    max-height: calc(100dvh - var(--app-header-height, var(--bar)) - 18px);
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    color: var(--ink);
+    background: var(--panel);
+    box-shadow: 0 8px 32px #0003;
+  }
+  @supports (left: anchor(center)) {
+    .bb-theme-picker {
+      position-anchor: --bb-theme;
+      top: calc(anchor(bottom) + 8px);
+      left: clamp(12px, anchor(center) - 7.5rem, 100% - 15rem - 12px);
+      right: auto;
+    }
+  }
+  .bb-theme-picker button {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    font-size: .875rem;
+    border-radius: 10px;
+    text-align: left;
+  }
+  .bb-theme-picker svg { flex: none; }
+  .bb-theme-picker [aria-pressed="true"] { color: var(--accent); font-weight: 600; }
+  .bb-theme-trigger:has(+ :popover-open) { background: var(--soft); color: var(--ink); }
   .bb-room-info {
     display: flex;
+    flex-shrink: 0;
+    max-width: 45%;
     align-items: center;
     min-width: 0;
     gap: 16px;
@@ -56,6 +95,10 @@
   }
   .bb-nav-signin svg { width: 16px; height: 16px; }
   .bb-nav-signin .bb-error { max-width: 24em; padding-bottom: 8px; }
+  @media (max-width: 374px) {
+    .bb-nav-signin .bb-google-name { display: none; }
+    .bb-bar-row { gap: 4px; }
+  }
 
   /* 対戦時は既存の盤面と同じ可視範囲を保つ。 */
   .bb-bar-play .bb-bar-row { width: calc(100% - 32px); min-height: 57px; }
@@ -65,12 +108,12 @@
   }
   @media (min-width: 834px) {
     .bb-bar-row { width: min(1216px, 100% - var(--gutter) * 2); gap: 16px; }
-    .bb-brand img { height: 30px; }
+    .bb-brand :is(img, svg) { height: 30px; }
     .bb-nav-link { display: inline-flex; padding-inline: 8px; font-size: .8125rem; }
   }
   @media (hover: hover) and (pointer: fine) {
     .bb-nav-link:hover, .bb-player-name:enabled:hover { color: var(--accent); }
-    .bb-bar-icon:hover { background: var(--surface); color: var(--ink); }
+    .bb-bar-icon:hover, .bb-theme-picker button:hover { background: var(--surface); color: var(--ink); }
   }
   @media (max-height: 480px) {
     .bb-bar:not(.bb-bar-play) { position: relative; }

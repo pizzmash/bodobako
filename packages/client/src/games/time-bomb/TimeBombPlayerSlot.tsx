@@ -10,11 +10,11 @@ export default function TimeBombPlayerSlot({ playerId, isCurrentPlayer }: Player
   if (!seat) return null;
   const setup = board.phase === "setup";
   return (
-    <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600">
+    <div className="flex flex-wrap items-center gap-x-2 text-xs">
       <b>{index + 1}番席</b>
       {setup ? (index === 0 && !gameResult && "最初のニッパー係") :
         <span>残り{seat.wires.filter(w => w === null).length}枚</span>}
-      {isCurrentPlayer && <b className="text-amber-800">{setup ? "設定中" : "ニッパー係"}</b>}
+      {isCurrentPlayer && <b className="bb-seat-warning">{setup ? "設定中" : "ニッパー係"}</b>}
     </div>
   );
 }

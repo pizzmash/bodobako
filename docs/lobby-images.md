@@ -27,6 +27,29 @@ Create one edge-to-edge 3:2 landscape studio photograph of an original handmade 
 | 4 | [sonic-restaurant](../packages/client/public/lobby/sonic-restaurant.webp) | [blokus](../packages/client/public/lobby/blokus.webp) | [blokus-trigon](../packages/client/public/lobby/blokus-trigon.webp) | [nana](../packages/client/public/lobby/nana.webp) |
 | 5 | [nyamens](../packages/client/public/lobby/nyamens.webp) | [hyper-robot](../packages/client/public/lobby/hyper-robot.webp) | [bluffit](../packages/client/public/lobby/bluffit.webp) | [hellapagos](../packages/client/public/lobby/hellapagos.webp) |
 
+## 初回とルーム参加の背景透過版
+
+白い背景の原画1・2を元に、添付の PNG をそれぞれ Codex の組み込みツール `image_gen.imagegen` の画像編集モードで処理した（`transparent_background: true`）。コマの間も透明にし、サイコロの白と半透明の影を残した。元の WebP は参照用に保持し、透過版をライトとダークで共用する。
+
+| 用途 | 入力 | 表示用 WebP |
+| --- | --- | --- |
+| 初回 | 768 × 512 px | [pieces-alpha.webp](../packages/client/public/lobby/pieces-alpha.webp)（1536 × 1024 px）、[pieces-small-alpha.webp](../packages/client/public/lobby/pieces-small-alpha.webp)（768 × 512 px） |
+| ルーム参加・ゲストのマイページ | 1120 × 560 px | [table-alpha.webp](../packages/client/public/lobby/table-alpha.webp)（1120 × 560 px） |
+
+WebP への変換には sharp の `quality: 83`、`alphaQuality: 100`、`effort: 6`、`smartSubsample: true` を使った。影の階調を保つためアルファは可逆圧縮する。
+
+### 初回の透過指示
+
+```text
+Use case: background-extraction. Image 1 is the edit target, a landscape 3:2 photo for a website. Remove only the white studio backdrop, including all white between pieces. Output genuine RGBA transparency. Keep exactly the same composition, scale, positions, overlaps, camera angle, lighting and photographic detail. Preserve the single vermilion wooden meeple, two fanned geometric blue and cream cards, green and maple cubes, gold pawn, two blue disks, and ivory die with 1 black pip on top, 5 front and 3 right. Preserve cream edges, white highlights and wood grain as fully opaque. Keep only subtle translucent black cast shadows on alpha, no white floor, no outline or halo. All objects fully inside the original frame. No additions, no text, no checkerboard.
+```
+
+### ルーム参加の透過指示
+
+```text
+Use case: background-extraction. Image 1 is the edit target, a wide 2:1 website photograph. Replace only the white background and white floor, including between the pieces, with genuine RGBA transparency. Keep the exact composition, scale and locations, photographic lighting, colors and wood grain. Keep precisely four wooden tokens in the same loose arc, from left to right yellow, red, green, blue, and one solid ivory die in front showing 1 black pip on top, 5 front, 3 right. Keep all highlights intact and opaque. Keep the soft contact shadows as faint translucent black on alpha, no white spill or halo. Keep the whole group inside the frame. No additions, no text, no checkerboard.
+```
+
 ## 使用したプロンプト
 
 ### 原画1　初回

@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import type { PlayerSlotProps } from "../../components/GameSidebar/PlayerCard";
 import { useRoom } from "../../context/RoomContext";
 import { withAlpha } from "../../lib/color";
-import { C, FONT, PLAYER_COLORS } from "./constants";
+import { FONT, PLAYER_COLORS } from "./constants";
 import { HandActions } from "./OpponentArea";
 
 export function NanaPlayerSlot({ playerId: slotPlayerId, isMe }: PlayerSlotProps) {
@@ -31,22 +31,22 @@ export function NanaPlayerSlot({ playerId: slotPlayerId, isMe }: PlayerSlotProps
     <div style={{ fontFamily: FONT }}>
       {/* セット数 + 手札枚数 */}
       <div
+        className="bb-seat-unit"
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           marginBottom: 6,
           fontSize: 11,
-          color: C.muted,
           fontWeight: 600,
         }}
       >
         <span>
-          <span style={{ color: C.text, fontWeight: 700 }}>{sets.length}</span>{" "}
+          <span className="bb-seat-value font-bold">{sets.length}</span>{" "}
           セット
         </span>
         <span>
-          <span style={{ color: C.text, fontWeight: 700 }}>{hand.length}</span>{" "}
+          <span className="bb-seat-value font-bold">{hand.length}</span>{" "}
           枚
         </span>
         {/* MIN / MAX ボタン（自分以外のプレイヤーのみ） */}
