@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ニャーメンズ｜対戦をたどる</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#0a1a29;color:#fff6dc;padding:24px 16px;max-width:1080px;font:17px/1.6 system-ui,sans-serif}
+header,nav,.grid,section{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+h1{font-size:clamp(21px,5vw,34px);margin:0}h2{font-size:1.08em;margin:0 0 6px}p{margin:.3em 0}
+button,select{font:inherit;color:inherit;background:#18364d;border:1px solid #466075;border-radius:10px;padding:7px 12px;cursor:pointer}
+button:disabled{opacity:.5}input{flex:1;min-width:100px;accent-color:#ffcc61}nav{margin:18px 0;position:sticky;top:0;z-index:1;background:#0a1a29;padding:8px 0}
+section,article{background:#112b41;border-radius:16px;padding:16px;margin-bottom:14px}
+section{justify-content:space-between}article{flex:1 1 285px;align-self:stretch;min-width:0;overflow-wrap:anywhere}b{color:#ffcc61}
+#people{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}#people article{padding:10px;background:#18364d}
+small{color:#9eb7ca}strong{color:#7bedd4}#notes p{padding:8px 12px;background:#1c364e;border-radius:8px}
+@media(max-width:680px){#people{grid-template-columns:repeat(2,1fr)}body{font-size:15px}nav{gap:6px}article{padding:12px}button{padding:5px 8px}}
+</style>
+<header><h1>ニャーメンズ <small>対戦記録</small></h1><select aria-label="視点" id="view"></select></header>
+<nav><button id="prev">← 前</button><input aria-label="局面" type="range" min="0" value="0" id="range"><b id="pos"></b><button id="next">次 →</button></nav>
+<section><b id="phase"></b><span id="field"></span></section>
+<div class="grid"><article><h2 style="color:#6bf0d1">↑ アップ</h2><div id="up"></div></article>
+<article><h2 style="color:#ff9969">↓ ダウン</h2><div id="down"></div></article>
+<article><h2>リサイクル</h2><div id="box"></div></article></div>
+<div id="people"></div>
+<div class="grid"><article><h2 id="decision">公開の記録</h2><div id="speech"></div></article><article><h2>この視点の情報</h2><div id="notes"></div></article></div>
+<small>左右キーでも移動できます。同じ番号での相談は同時回答。提出した札の内訳は本人と編集者の視点でのみ確認できます。</small>
+<script type="module">
+const $=s=>document.getElementById(s), add=(el,tag,t,color)=>{const obj=document.createElement(tag);obj.textContent=t;if(color)obj.style.color=color;el.append(obj);return obj};
+const buffer=Uint8Array.from(atob("REPLAY_DATA"),c=>c.charCodeAt(0));
+const data=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+const {names,ids,rows}=data, view=$('view'),bar=$('range'), n=id=>names[id]||({none:'無投票',nyamens:'隊員',assassin:'アサシン'}[id]??id);
+const color={RED:'#ff8582',BLUE:'#70caff',GREEN:'#56df97',PURPLE:'#c59dff',YELLOW:'#ffda43'};
+const phases={'role-reveal':'準備','dice-roll':'サイコロ','draw-cards':'補充',repair:'配置','card-selection':'提出','event-shirokuma':'シロクマ','event-tuning':'チューニング',vote:'投票',finished:'終局'};
+const stages={talk:'相談',ready:'準備',play:'当番・補充',select:'選択',confirm:'確定の確認',debate:'投票前の討論',vote:'秘密投票',interview:'開示前の取材',salon:'感想戦'};
+const events={shirokuma:'シロクマ',tuning:'チューニング',okami:'オオカミ'};
+for(const id of Object.keys(rows))view.add(new Option(id==='*'?'編集者（全員の手札）':id?n(id)+'の視点':'観戦者',id));
+view.value=data.viewer;bar.max=rows[data.viewer].length-1;
+function render(i){
+ bar.value=String(i);i=+bar.value;const p=rows[view.value][i]; $('pos').textContent=i+' / '+bar.max;
+ $('prev').disabled=!i;$('next').disabled=i===+bar.max;history.replaceState(null,'','#'+i);
+ $('phase').textContent=n(p.duty)+' 当番　'+(p.wolf?'オオカミ':phases[p.phase])+(p.dice?'　出目 '+p.dice:'');
+ $('field').textContent='公開 '+(p.revealed?.join('・')||'—')+'　山札 '+p.stock+'枚　待機 '+(p.events.map(e=>events[e]).join(' → ')||'なし');
+ for(const k of ['up','down'])$(k).textContent=p.track[k].join(' → ')||'空';
+ $('box').textContent=(p.track.recycleBox??'空')+'　焼却 '+(p.burned.join('・')||'なし');
+ const team=$('people'),speech=$('speech'),notes=$('notes');for(const el of [team,speech,notes])el.replaceChildren();
+ const cards=a=>Array.isArray(a)?(a.join('・')||'なし'):a+'枚';
+ for(const id of ids){
+   const item=add(team,'article','');
+   add(item,'b',n(id)+(id===p.duty?'　当番':''),color[id]);
+   add(item,'p','手札 '+cards(p.hands[id]));
+   if(p.phase==='card-selection')add(item,'p','選択 '+cards(p.selected[id]));
+   if(p.roles)add(item,'strong',n(p.roles[id]));
+   if(p.votes?.[id])add(item,'p','投票 → '+n(p.votes[id]));
+ }
+ $('decision').textContent=p.log?stages[p.log.stage]:'初期配札';
+ if(p.log)for(const a of p.log.talk){add(speech,'b',n(a.id)+' → '+(a.to.map(n).join('・')||'全員'),color[a.id]);add(speech,'p',a.said)}
+ for(const msg of p.log?.action??[])add(speech,'p',ids.reduce((t,id)=>t.replaceAll(id,n(id)),msg));
+ if(p.role)add(notes,'b','自分は'+n(p.role)+(p.allies?.length?'（仲間は'+p.allies.map(n).join('・')+'）':''));
+ for(const a of p.notes??[]){add(notes,'strong',n(a.id),color[a.id]);for(const text of a.review??[a.comment])add(notes,'p',text)}
+ if(p.result)add(notes,'b',n(p.result.winner)+'陣営の勝利');
+ for(const el of [speech,notes])if(!el.childElementCount)add(el,'small','この時点の追加情報はありません');
+}
+view.onchange=bar.oninput=()=>render(+bar.value);
+$('prev').onclick=()=>render(+bar.value-1);$('next').onclick=()=>render(+bar.value+1);
+document.addEventListener('keydown',e=>{if(e.target===bar||e.target===view)return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
+render(Number(location.hash.slice(1))||0)
+</script></html>

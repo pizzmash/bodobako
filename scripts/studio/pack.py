@@ -1,7 +1,25 @@
+import json
 import os
+import re
 import sys
+from pathlib import Path
 
-from games.hellapagos.pack import main
+from core.archive import require_file
+from games.hellapagos.pack import main as hellapagos
+from games.nyamens.pack import main as nyamens
+
+
+def main(name):
+    if not re.fullmatch("[a-zA-Z0-9_-]+", name):
+        raise ValueError("収録名を指定してください")
+    path = require_file(Path(".studio") / name / "record.json")
+    game = json.loads(path.read_text(encoding="utf-8")).get("game", "hellapagos")
+    if game == "nyamens":
+        nyamens(name)
+    elif game == "hellapagos":
+        hellapagos(name)
+    else:
+        raise ValueError("未対応のゲームです")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { drawFor, runtime, type Draw } from "../../core/draw.js";
 import { hellapagosDefinition as game } from "../../../../packages/shared/src/games/hellapagos/definition.js";
 import { hellapagosCards } from "../../../../packages/shared/src/games/hellapagos/cards.js";
 import { active, living, pending } from "../../../../packages/shared/src/games/hellapagos/common.js";
@@ -6,35 +6,14 @@ import { hellapagosOptions } from "../../../../packages/shared/src/games/hellapa
 import { shuffle } from "../../../../packages/shared/src/games/hellapagos/state.js";
 import { actions, type HellapagosCommand, type HellapagosMove, type HellapagosState,
   type HellapagosView } from "../../../../packages/shared/src/games/hellapagos/types.js";
-import type { GameRuntime } from "../../../../packages/shared/src/types/game.js";
 
 export { game, living, pending };
 export type State = HellapagosState;
 export type Move = HellapagosMove;
 export type View = HellapagosView;
 
-export interface Draw {
-  seed: string;
-  epoch: number;
-  entrants: string[];
-}
-
-export function newDraw(entrants: string[]): Draw {
-  if (entrants.some(id => !/^[A-Z][A-Z0-9_]{0,19}$/.test(id)) ||
-      new Set(entrants).size !== entrants.length || entrants.length < game.minPlayers ||
-      entrants.length > game.maxPlayers!) throw Error("参加者を確認してください");
-  return { seed: randomBytes(32).toString("hex"), epoch: Date.now(), entrants };
-}
-
-// 順番決めとゲームに別の列を使う。シードは対戦中の View には載せない。
-export function runtime(draw: Draw, stream = "game"): GameRuntime {
-  let n = 0, time = draw.epoch;
-  return {
-    random: () => createHmac("sha256", Buffer.from(draw.seed, "hex"))
-      .update(stream + "/" + n++).digest().readUIntBE(0, 6) / 2 ** 48,
-    now: () => time++,
-  };
-}
+export { runtime, type Draw };
+export const newDraw = (entrants: string[]) => drawFor(entrants, game.minPlayers, game.maxPlayers!);
 
 export function start(draw: Draw) {
   const ids = shuffle([...draw.entrants], runtime(draw, "seats").random);
