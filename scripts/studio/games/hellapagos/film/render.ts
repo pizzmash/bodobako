@@ -19,7 +19,7 @@ import { readings, srt, timeline } from "./voice.js";
 
 function videoVersion(edit: Shot[], contest: boolean) {
   const files = ["director.ts","paint.ts","render.ts","script.ts","charts.ts","props.ts","../stats.ts"].map(k => "scripts/studio/games/hellapagos/film/" + k)
-    .concat(["scripts/studio/core/film/fonts.ts", "scripts/studio/core/film/format.ts", "scripts/studio/core/film/encode.ts"],
+    .concat(["fonts","format","encode","cast","paint","piece","subtitle"].map(f => "scripts/studio/core/film/" + f + ".ts"),
       contest ? ["scripts/studio/games/hellapagos/film/piece.ts"] : actors.map(id => ".studio/art/" + id + ".png"),
       ["items", "shore", "actions", "weather", "voyage"].map(k => "packages/client/public/hellapagos/" + k + ".webp"));
   if (edit.some(c => c.scene === "harbor")) files.push(".studio/art/HARBOR.png");

@@ -1,3 +1,5 @@
+import { pieces, isPiece, colorTable, piecePalette, type Piece } from "../../../core/film/cast.js";
+import { splitSubtitle } from "../../../core/film/subtitle.js";
 import type { HellapagosKind } from "../../../../../packages/shared/src/games/hellapagos/cards.js";
 import type { Decision } from "../match.js";
 import type { Replay } from "../replay.js";
@@ -14,10 +16,7 @@ export const revealAfter = (n: number) => n ? fallTime + ballDelay*(n-1) + .16 :
 export const muzzleTime = 19 / fps;
 export const crystalDelay = 36 / fps;
 export const actors = ["VEGA", "SIRIUS", "ALTAIR", "RIGEL", "SPICA"] as const;
-export const pieces = ["RED", "BLUE", "YELLOW", "GREEN", "PURPLE"] as const;
-export type Piece = typeof pieces[number];
-export const isPiece = (id: string): id is Piece => pieces.includes(id as Piece);
-export const colorTable = (ids: string[]) => ids.length === pieces.length && pieces.every(id => ids.includes(id));
+export { pieces, isPiece, colorTable, type Piece };
 export type Actor = typeof actors[number] | Piece;
 export const palette: Record<Actor, { ja: string; color: string; dark: string }> = {
   VEGA: { ja: "ベガ", color: "#ff98b8", dark: "#ac274e" },
@@ -25,11 +24,7 @@ export const palette: Record<Actor, { ja: string; color: string; dark: string }>
   ALTAIR: { ja: "アルタイル", color: "#ffab49", dark: "#c04913" },
   RIGEL: { ja: "リゲル", color: "#6bc3ff", dark: "#1453a0" },
   SPICA: { ja: "スピカ", color: "#79e4a4", dark: "#087351" },
-  RED: { ja: "赤", color: "#ff5b56", dark: "#af2040" },
-  BLUE: { ja: "青", color: "#54baff", dark: "#1a62c8" },
-  YELLOW: { ja: "黄", color: "#ffda43", dark: "#ed8f13" },
-  GREEN: { ja: "緑", color: "#56df97", dark: "#069060" },
-  PURPLE: { ja: "紫", color: "#bb8bff", dark: "#7341b7" },
+  ...piecePalette,
 };
 export const scenes = ["title", "cast", "profile", "rule", "day", "table", "duet", "aside", "action",
   "vote", "exit", "result", "stats", "trust", "interview", "ending", "credits", "hook", "board",
@@ -397,22 +392,7 @@ export function sourceText(replay: Replay, shot: Shot) {
 }
 
 export function subtitleLines(raw: string, maxUnits = 23) {
-  const line = display(raw);
-  const units = (s: string) => [...s].reduce((n, c) => n + (/[a-z0-9A-Z.,!? ]/.test(c) ? 0.55 : 1), 0);
-  if (units(line) <= maxUnits) return [line];
-  const glyphs = [...line];
-  let best = Infinity, split = 0;
-  for (let i = 1; i < glyphs.length; i++) {
-    const a = glyphs.slice(0, i).join(""), b = glyphs.slice(i).join("");
-    const cost = Math.abs(units(a) - units(b)) - (/[。！？、」]/.test(glyphs[i - 1]) ? 8 :
-      /[がをにではとものらてよねた]/.test(glyphs[i - 1]) ? 3 : 0) +
-      (/^[ぁぃぅぇぉゃゅょっ、。！？ー…」』）]/.test(b) || /[「『（っ]$/.test(a) ? 50 : 0) +
-      (/(?:し|い|だっ|き|み|り|え|れ|かっ|てい|って|まし)$/.test(a) && /^(?:た|て|ない|たい|ます|る|った)/.test(b) ? 12 : 0) +
-      (/[0-9０-９]$/.test(a) && /^[0-9０-９本枚人個回日票匹点]/.test(b) ? 17 : 0) +
-      (/[一-龠]$/.test(a) && /^[一-龠]/.test(b) ? 5 : 0);
-    if (cost < best) { best = cost; split = i; }
-  }
-  return [glyphs.slice(0, split).join(""), glyphs.slice(split).join("")];
+  return splitSubtitle(display(raw), maxUnits);
 }
 
 export function captionLines(shot: Pick<Shot, "text" | "breakAfter">) {
