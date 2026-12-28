@@ -148,6 +148,63 @@ class PackTest(unittest.TestCase):
                 self.assertIn("faces/" + k + ".png", start)
                 self.assertIn(".studio/mock/faces/" + k + ".png", private.namelist())
 
+    def test_nyamens_private_materials_and_audit_version(self):
+        from games.nyamens.pack import ART, AUDITED, COLORS, DOCS, PRIVATE, PUBLIC
+        malicious = "</script><img src=x>"
+        cast = {key: {"name": key} for key in COLORS}
+        first = next(iter(cast))
+        reply = {"id": first, "publicSpeech": malicious}
+        record = {"game": "nyamens", "cast": cast, "rounds": [{"stage": "talk", "replies": [reply]}]}
+        (self.root / "record.json").write_text(json.dumps(record))
+        (self.root / "replay/replay.json").write_text(json.dumps({"ids": list(cast)}))
+        existing = [*(self.root / leaf for leaf in (*AUDITED, *PRIVATE)),
+                    *(self.root / "art" / (key + ".svg") for key in ART),
+                    *(self.root / "replay" / (key + ".html") for key in cast),
+                    *(Path(f) for f in DOCS), Path("docs/games/hellapagos.md"),
+                    Path(".agents/skills/bodobako-play/references/hellapagos.md")]
+        audio = ".studio/voice/" + "a"*32 + ".wav"
+        existing.extend([Path(audio+".kana"), self.root/"sound/lock.wav", Path(".studio/sound/huddle.wav"),
+                         self.root/"qc/other.md", self.root/"sound/lock.dat", self.root/"sound/unused.wav"])
+        for f in existing:
+            if not f.exists():
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(f.name)
+        (self.root/"description.txt").write_text("本文\nchapters.txt\nVOICEVOX Nemo")
+        timeline = [dict(start=0, frames=90, audio=audio, music="huddle", sounds=[dict(effect="lock")],
+                         turn=1, position=0, source="publicSpeech", scene="close", speaker=first, text=malicious)]
+        self.timeline.write_text(json.dumps(timeline))
+        sounds = self.root/"film/sounds.json"
+        sounds.write_text(json.dumps([".studio/mock/sound/lock.wav", ".studio/sound/huddle.wav"]))
+
+        def mark_checked():
+            checks = {key: hashlib.sha256((self.root/key).read_bytes()).hexdigest() for key in AUDITED}
+            report = {"summary": {"frames": 90, "shots": 1}, "ok": True, "files": checks}
+            (self.root/"qc/report.json").write_text(json.dumps(report))
+
+        mark_checked()
+        main("mock")
+        with zipfile.ZipFile(self.output/"youtube.zip") as public:
+            self.assertEqual(set(public.namelist()), {Path(f).name for f in PUBLIC} | {"SHA256SUMS.txt"})
+        with zipfile.ZipFile(self.output/"production-private.zip") as private:
+            names = private.namelist()
+            self.assertIn(".studio/mock/sound/lock.wav", names)
+            self.assertIn(audio+".kana", names)
+            self.assertTrue(set(DOCS).issubset(names))
+            self.assertFalse(any("hellapagos" in n or n.endswith(("table.bin", ".env", ".dat", "other.md",
+                                                                  "unused.wav", "unrelated.wav")) for n in names))
+            page = private.read("START.html").decode()
+            self.assertIn('<base href=".studio/mock/">', page)
+            self.assertNotIn(malicious, page)
+            self.assertIn("film/movie.mp4", page)
+            self.assertNotIn("<base ", private.read(".studio/mock/index.html").decode())
+        (self.root/"edit.json").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "studio:audit"):
+            main("mock")
+        sounds.write_text(json.dumps(["../lock.wav", ".studio/sound/huddle.wav"]))
+        mark_checked()
+        with self.assertRaisesRegex(ValueError, "音源のパス"):
+            main("mock")
+
     def test_refuse_unchecked_cut_and_paths(self):
         with self.assertRaises(ValueError):
             main("../mock")

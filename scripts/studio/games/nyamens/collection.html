@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ニャーメンズ ｜ ボド箱 対戦記録</title>
+<style>
+*{box-sizing:border-box}html{background:#071824;color:#fbf5e5;font:16px/1.55 system-ui,sans-serif;color-scheme:dark}
+body{margin:0 auto;max-width:1620px;padding:clamp(12px,2.5vw,38px)}button,input,select{font:inherit;color:inherit}
+button,a,input,select{border:0;border-radius:9px;cursor:pointer;background:none;text-decoration:none;color:inherit;text-align:left}
+button:hover,a:hover{background:#194657}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffce5a}
+header,nav,.bar,.info,.filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;gap:0;margin-bottom:18px}header strong{color:#ffcd57;letter-spacing:.12em;font-size:.87em}
+h1{line-height:1.2;margin:.24em 0;font-size:clamp(22px,3vw,40px)}h2{font-size:1em;margin:14px 0 6px;color:#7de0c0}
+.muted,small{color:#adc7ce}.pill{color:#ffd57b;border:1px solid #6d6544;background:#312f24;padding:5px 12px;border-radius:10em;font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(352px,1fr);gap:24px;align-items:start}
+video{width:100%;aspect-ratio:16/9;display:block;background:#081220;border-radius:14px;box-shadow:0 8px 28px #030c1444}
+.bar{padding:14px 0}.bar span{flex:1;min-width:110px;color:#b0d3d5;font-size:.93rem}.bar button,.bar a,.documents a,select,input{padding:.5em .76em;background:#123145}
+.bar time{font-weight:700}.bar button:hover,.bar a:hover,.documents a:hover{background:#20546a}
+cite{font-style:normal}.comment{background:#102837;border-radius:12px;padding:16px 22px;min-height:100px}
+#spoken{font-size:1.16rem;font-weight:620;margin:.45em 0 0}
+aside{background:#0d2432;border:1px solid #21404d;border-radius:14px;overflow:hidden}nav{border-bottom:1px solid #24444f;gap:3px;padding:9px}
+nav button{flex:1;white-space:nowrap;text-align:center;padding:9px 3px;font-weight:650}nav button[aria-pressed=true]{background:#65e3bf;color:#09242c}
+ul{list-style:none;padding:0;margin:0}#list{max-height:min(67vh,720px);overflow:auto;scrollbar-color:#39606a #112936}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid #1b3947;padding:4px 7px}
+li button{display:grid;grid-template-columns:60px minmax(0,1fr);align-items:baseline;padding:12px 9px;overflow-wrap:anywhere;width:100%}
+li time,.bar time{font-variant-numeric:tabular-nums;color:#ffcf67;font-size:.92em}li[aria-current=true]{background:#1b4348;box-shadow:inset 4px 0 #7bf3bf}
+li[aria-current=true] time{color:#7bf3bf}li a{font-size:.8rem;padding:10px 6px;color:#a4cad5}li b{display:block;font-size:.85em}
+.filter{gap:7px;padding:10px}.filter input[type=search]{cursor:text;flex:1;min-width:110px;width:100px}.filter label{display:flex;gap:5px;align-items:center;font-size:.87rem}.filter input[type=checkbox]{accent-color:#70eec5}
+.documents{padding:0 17px 17px}.documents a{display:inline-block;margin:3px 4px 3px 0}.documents p{font-size:.9rem;color:#c0d3d9}
+[hidden]{display:none!important}footer{font-size:.86rem;color:#92b3be;margin-top:16px}.info{gap:12px}#status{padding:.5em 1em;font-size:13px}
+@media(max-width:900px){main{grid-template-columns:1fr;gap:12px}header{margin-bottom:13px}.comment{display:none}
+.bar{padding:9px 0 0}.bar button,.bar a{font-size:.87rem}.bar span{font-size:.87rem}#list{max-height:49vh}li button{padding:10px 5px}.pill{font-size:12px}}
+@media(max-width:650px) and (orientation:portrait){.screen{position:sticky;top:0;z-index:1;background:#071824;padding:4px 0 8px}.bar{gap:5px}.bar span{flex-basis:100%;order:4}}
+</style>
+<header><div><strong>ボド箱　／　ＡＩ５人の対戦記録</strong><h1>ニャーメンズ</h1></div><div class="pill">非公開の制作資料</div></header>
+<main>
+<div class="screen">
+<video controls playsinline preload="metadata" src="film/movie.mp4" poster="thumbnail.jpg"></video>
+<div class="bar"><time id="now">00:00</time><span id="chapter"></span><button id="back">−５秒</button><button id="forth">＋５秒</button><a id="jump" target="_blank" rel="noopener">局面 ↗</a></div>
+<div class="comment"><div class="info"><b id="person"></b><small id="scope"></small></div><p id="spoken"></p></div>
+</div>
+<aside>
+<nav aria-label="制作資料"><button aria-pressed="true">章</button><button aria-pressed="false">発言と解説</button><button aria-pressed="false">資料</button></nav>
+<div class="filter" hidden>
+<input id="filter" type="search" placeholder="字幕・発言原文を検索" aria-label="字幕と発言原文">
+<select id="seat" aria-label="話者"><option value="">全員</option></select>
+<label><input type="checkbox" id="follow" checked>追従</label>
+</div>
+<ul id="list"></ul>
+<div id="status" class="muted"></div>
+<div class="documents" hidden>
+<h2>５人の視点</h2><div id="people"></div>
+<h2>対戦記録</h2>
+<a href="replay/spectator.html" target="_blank">観戦者</a><a href="replay/editor.html" target="_blank">全員の手札と役職</a>
+<a href="replay/verification.json">再生検算</a><a href="production.json">制作記録</a>
+<h2>試写と再編集</h2>
+<a href="film/movie.mp4">本編</a><a href="film/mix.mp3">音声</a><a href="film/subtitles.srt">字幕</a>
+<a href="credits.txt">クレジット</a><a href="edit.json">台本</a><a href="film/readings.tsv">読み方</a>
+<a href="qc/coverage.json">手の照合</a><a href="qc/report.json">音量・同期</a><a href="qc/captions.json">字幕帯</a><a href="qc/motion.json">映像の連続性</a>
+<p>編集用の記録は、各席の手札、提出した数字、役職、非公開のコメントを含みます。</p>
+</div>
+</aside>
+</main>
+<footer>発言は収録した原文からの抜粋です。各行の「記録」から回答と操作を確認できます。同じ回の相談は、全員の回答がそろってから一斉に公開されました。</footer>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const {clips,players}=JSON.parse(document.getElementById("data").textContent)
+const $=id=>document.getElementById(id),qs=s=>document.querySelector(s),v=qs("video"),buttons=[...document.querySelectorAll("nav button")]
+const clock=s=>[Math.floor(s/60),Math.floor(s)%60].map(n=>String(n).padStart(2,"0")).join(":")
+function add(parent,tag,t){const el=document.createElement(tag);if(t)el.textContent=t;parent.append(el);return el}
+function link(parent,title,path){const a=add(parent,"a",title);a.href=path;a.target="_blank";a.rel="noopener";return a}
+const index=clips.filter(c=>c.chapter)
+const normalize=s=>s.normalize("NFKC").toLowerCase().replace(/\s+/g,"")
+for(const [id,p] of Object.entries(players)){
+ $("seat").add(new Option(p.name,id))
+ if(id!=="NARRATOR")link($("people"),p.name,"replay/"+id+".html").style.color=p.color
+}
+let page=0,current=-1
+function playAt(at){v.currentTime=at;v.play().catch(()=>{});update()}
+function draw(mode){
+ page=mode;current=-1
+ buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(page===i)))
+ $("list").replaceChildren();qs(".filter").hidden=page!==1;qs(".documents").hidden=page!==2;$("status").hidden=page===2
+ if(page===2)return
+ const word=normalize($("filter").value),seat=$("seat").value
+ const rows=page===0?index:clips.filter(c=>c.text&&(!seat||seat===c.id)&&normalize(c.text+c.original+c.label+players[c.id].name).includes(word))
+ for(const c of rows){
+   const item=add($("list"),"li");item.dataset.index=c.i
+   const b=add(item,"button");b.onclick=()=>playAt(c.at);add(b,"time",clock(c.at))
+   const body=add(b,"span")
+   if(page===1){
+     add(body,"b",players[c.id].name+"　"+c.label).style.color=players[c.id].color
+     body.append(c.text)
+     if(c.original)b.title=c.original
+     link(item,"記録 ↗","replay/editor.html#"+c.turn)
+   }else body.textContent=c.chapter
+ }
+ $("status").textContent=rows.length+(page===0?"章　・　選ぶとその場面から再生":"件　・　「記録」で該当の発言を開く")
+ update()
+}
+function update(){
+ const t=v.currentTime||0,c=clips.findLast(a=>a.at<=t+.001)||clips[0],chapter=index.findLast(a=>a.at<=t+.001)||index[0]
+ $("now").textContent=clock(t);$("chapter").textContent=chapter.chapter
+ $("jump").href="replay/editor.html#"+(c.position+Math.min(c.steps,Math.max(0,Math.floor((t-c.at)/c.pace))))
+ const player=players[c.id]
+ $("person").textContent=c.text?player.name:"判定・演出";$("person").style.color=c.text?player.color:"#ffd059"
+ $("scope").textContent=c.label;$("spoken").textContent=c.text||c.title
+ const id=page===0?chapter.i:c.i
+ if(id===current||page===2)return
+ current=id
+ const list=$("list")
+ for(const row of list.children){
+   const active=+row.dataset.index===id
+   if(!active){row.removeAttribute("aria-current");continue}
+   row.setAttribute("aria-current","true")
+   if(page===1&&$("follow").checked&&!v.paused){
+     const top=row.getBoundingClientRect().top-list.getBoundingClientRect().top
+     if(top<0||top+row.offsetHeight>list.clientHeight)list.scrollTop+=top-list.clientHeight*.28
+   }
+ }
+}
+buttons.forEach((b,i)=>b.onclick=()=>draw(i))
+$("filter").oninput=$("seat").onchange=()=>draw(1)
+$("back").onclick=()=>{v.currentTime=Math.max(0,v.currentTime-5)}
+$("forth").onclick=()=>{v.currentTime=Math.min(v.duration||Infinity,v.currentTime+5)}
+v.addEventListener("timeupdate",update);v.addEventListener("seeked",update);draw(0)
+</script>
+</html>
