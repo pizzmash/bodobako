@@ -165,6 +165,19 @@ const order: Step<"sonic-restaurant">[] = [
 
 const trio = { seed: 1, playerIds: seats.slice(0, 3) };
 
+function timeBomb(seed: number, includeSpy: boolean, targets: string, positions: number[] = []) {
+  const playerIds = seats.slice(0, 4);
+  const { matchId } = getGameDefinition("time-bomb").createInitialState(playerIds, "a", fixedRuntime(seed)).board;
+  const steps: Step<"time-bomb">[] = [
+    { playerId: "a", move: { type: "deal", matchId, includeSpy } },
+    ...[...targets].map((targetId, i): Step<"time-bomb"> => ({
+      playerId: targets[i - 1] ?? "a",
+      move: { type: "cut", matchId, targetId, turn: i + 1, position: positions[i] ?? 1 },
+    })),
+  ];
+  return { seed, playerIds, gameId: "time-bomb", viewer: targets.at(-1) ?? "a", steps };
+}
+
 // 12人で2日間、追加の伐採をせずに木材だけを集める。2日目の配給で食料が4人分足りない。
 const islanders = seats.slice(0, 12);
 function islandVote(): Step<"hellapagos">[] {
@@ -212,6 +225,9 @@ export const scenes: Scene[] = [
   { seed: 1, playerIds: bridgePlayers, gameId: "ciao-ciao", id: "finish", title: "4人・3個目のゴール直前", viewer: "d", steps: lastGoal, playerNames: { b: longName } },
   { seed: 1, playerIds: seats.slice(0, 10), gameId: "hyper-robot", id: "finish", title: "10人・あと1枚で終了", viewer: "a", steps: lastChip, playerNames: { b: longName } },
   { seed: 1, playerIds: islanders, gameId: "hellapagos", id: "vote", title: "12人・食料不足の秘密投票", viewer: "a", steps: islandVote(), playerNames: { l: longName } },
+  { ...timeBomb(7, false, "bcb", [2, 1, 3]), id: "round", title: "4人・配り直しの直前" },
+  { ...timeBomb(27, true, "bcda".repeat(3) + "bab", [...Array(14).fill(1), 2]), id: "finish", title: "スパイ入り・最後の切断" },
+  { ...timeBomb(767, true, ""), id: "absent", title: "ボマー団不在・全員敗北の直前" },
   ...getAllGames().map(({ id, minPlayers }) => ({
     seed: 1, playerIds: seats.slice(0, minPlayers), gameId: id, id: "initial", title: "開始直後", viewer: "a", steps: [],
   })),

@@ -1,6 +1,6 @@
 import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getGameDefinition, type GameSync, type RoomInfo } from "@bodobako/shared";
+import { getGameDefinition, type GamePlayerView, type GameSync, type RoomInfo } from "@bodobako/shared";
 import { connectWs, createRoom, sendMsg } from "./roomHarness";
 
 declare module "cloudflare:test" {
@@ -194,5 +194,60 @@ describe("接続とルームの寿命", () => {
     expect(await again.queue.nextOfType("ack")).toMatchObject(expected);
     again.ws.send(JSON.stringify({ type: "session:reconnect", sessionToken: other.token, reqId: "again" }));
     expect(await again.queue.nextOfType("ack")).toMatchObject(expected);
+  });
+
+  it("タイムボムの配札と切断は本人向けにだけ配信し、二重送信や復帰では手を進めない", async () => {
+    type Update = { state: GamePlayerView<"time-bomb">; sync: GameSync };
+    const { seats, connect } = await waitingRoom(3, "time-bomb");
+    const [host, guest] = seats;
+    host.ws.send(JSON.stringify({ type: "game:start" }));
+    const started = await Promise.all(seats.map(async seat => {
+      expect(await seat.queue.next()).toMatchObject({ type: "room:updated", room: { gameState: null } });
+      return await seat.queue.nextOfType("game:started") as Update;
+    }));
+    const { matchId } = started[0].state.board;
+    const deal = JSON.stringify({ type: "game:move", move: { type: "deal", matchId, includeSpy: true } });
+    guest.ws.send(deal);
+    expect(await guest.queue.next()).toMatchObject({ type: "error" });
+    host.ws.send(deal);
+    const dealt = await Promise.all(seats.map(async seat => {
+      const { state, sync } = await seat.queue.nextOfType("game:stateUpdated") as Update;
+      expect(sync.revision).toBe(1);
+      expect(state.board.includeSpy).toBe(true);
+      for (const s of state.seats) {
+        expect(s.role !== null).toBe(s.id === seat.id);
+        expect(s.wires).toEqual(Array(5).fill(null));
+      }
+      return state;
+    }));
+    host.ws.send(deal);
+    expect(await host.queue.next()).toMatchObject({ type: "error" });
+    const cutter = seats.find(s => s.id === dealt[0].board.cutterId)!;
+    // 次の手番を確認するため、本人がBOOMを持っていないと分かる席を選ぶ。
+    const target = seats.find((s, i) => s !== cutter && dealt[i].myCounts?.boom === 0)!;
+    const cut = JSON.stringify({
+      type: "game:move", move: { type: "cut", matchId, turn: 1, targetId: target.id, position: 2 },
+    });
+    target.ws.send(cut);
+    expect(await target.queue.next()).toMatchObject({ type: "error" });
+    cutter.ws.send(cut);
+    cutter.ws.send(cut);
+    const updates = await Promise.all(seats.map(async s => await s.queue.nextOfType("game:stateUpdated") as Update));
+    expect(await cutter.queue.next()).toMatchObject({ type: "error" });
+    for (const [i, { state, sync }] of updates.entries()) {
+      expect(sync.revision).toBe(2);
+      expect(state.board).toMatchObject({ cutterId: target.id, cutsThisRound: 1, defused: expect.any(Number) });
+      expect(state.board.history).toHaveLength(1);
+      const publicWire = state.board.history[0].wire;
+      const expected = structuredClone(dealt[i]);
+      expected.board = state.board;
+      expected.seats.find(s => s.id === target.id)!.wires[1] = publicWire;
+      if (seats[i] === target) expected.myCounts![publicWire]--;
+      expect(state).toEqual(expected);
+      const again = await connect(seats[i].token);
+      expect(await again.queue.nextOfType("ack")).toMatchObject({
+        data: { sync, room: { gameState: null }, gameState: state },
+      });
+    }
   });
 });

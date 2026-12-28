@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 88" fill="none" preserveAspectRatio="none">
+  <defs>
+    <path id="lead" d="M19 5C19 34 53 20 53 42S20 61 20 83"/>
+    <linearGradient id="case" x2="1" y2="1">
+      <stop stop-color="#879aae"/><stop offset=".25" stop-color="#e0e4df"/><stop offset=".5" stop-color="#8295a8"/><stop offset=".8" stop-color="#51657b"/><stop offset="1" stop-color="#9ca9b1"/>
+    </linearGradient>
+    <g id="plug">
+      <path d="M12 0v8h2v4h11V8h2V0" stroke="#162742" stroke-width="2" fill="url(#case)"/>
+      <path d="M13 5h13" stroke="#293752" stroke-width="2"/>
+    </g>
+  </defs>
+  <path d="M7 31V10h3m20 0h15l10 10v8M7 58v13l9 8h34l7-7v-8" stroke="#c7b895" stroke-width="1.5"/>
+  <use href="#lead" stroke="#9a774f" stroke-opacity=".25" stroke-width="10" y="2"/>
+  <use href="#lead" stroke="#862233" stroke-width="9"/>
+  <use href="#lead" stroke="#ee3c36" stroke-width="6" x="-.3"/>
+  <use href="#lead" stroke="#ff8360" stroke-width="2" x="-1.8" y="-.5"/>
+  <use href="#plug"/><use href="#plug" transform="translate(1 88) scale(1 -1)"/>
+</svg>
