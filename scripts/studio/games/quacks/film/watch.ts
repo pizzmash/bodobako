@@ -304,7 +304,9 @@ const tidy=t=>t.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g,c=>String.f
 const start=document.querySelector("#start");
 movie.controls=false;
 start.hidden=false;
+let retry;
 function playFrom(time){
+ clearTimeout(retry);
  start.hidden=true;
  movie.controls=true;
  movie.currentTime=time;
@@ -312,6 +314,13 @@ function playFrom(time){
  movie.focus({preventScroll:true});
  window.scrollTo(0,0);
  movie.play().catch(()=>{});
+ // WebKitで連続して頭出しすると、再生中のまま時刻が止まることがある。
+ // 進んだときや自分で止めたときは触らず、停止した場合だけ同じ位置を一度開き直す。
+ if(time>0)retry=setTimeout(()=>{
+   if(document.hidden||movie.paused||movie.ended||movie.error||Math.abs(movie.currentTime-time)>.002)return;
+   movie.src="film/movie.mp4#t="+time;
+   movie.play().catch(()=>{});
+ },1700);
 }
 start.onclick=()=>playFrom(0);
 for(const item of buttons("button[data-start]"))item.onclick=()=>playFrom(Number(item.dataset.start));

@@ -451,6 +451,52 @@ test("スマホの表紙は鍋の再生ボタンだけを見せ、本編と章�
   }
 });
 
+test("章へ移動して再生時刻が止まったときだけ、その時刻から一度開き直す", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "quacks-seek-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { p, frames } = productionFixture(dir);
+  watch(p, frames, dir);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.clock.install();
+  await page.goto(pathToFileURL(join(dir, "watch.html")).href);
+  const video = page.locator("video");
+  // 再生要求が成功しても、ブラウザの時刻が移動先で止まるケースを再現する。
+  await video.evaluate((v: HTMLVideoElement) => {
+    Object.defineProperties(v, {
+      paused: { value: true, writable: true },
+      currentTime: { value: 0, writable: true },
+      error: { value: null },
+    });
+    v.play = async () => {
+      Object.assign(v, { paused: false });
+      v.dataset.starts = String(Number(v.dataset.starts ?? 0) + 1);
+    };
+    v.pause = () => Object.assign(v, { paused: true });
+  });
+  const seek = async () => {
+    await page.getByRole("button", { name: "章から見る" }).click();
+    const item = page.locator("#toc button").nth(1);
+    const time = await item.getAttribute("data-start");
+    await item.click();
+    return time;
+  };
+  await seek();
+  await video.evaluate((v: HTMLVideoElement) => v.pause());
+  await page.clock.fastForward(3000);
+  assert.equal(await video.getAttribute("src"), "film/movie.mp4");
+  await seek();
+  await video.evaluate((v: HTMLVideoElement) => (v.currentTime += 0.25));
+  await page.clock.fastForward(3000);
+  assert.equal(await video.getAttribute("src"), "film/movie.mp4");
+  const time = await seek();
+  await page.clock.fastForward(3000);
+  assert.equal(await video.getAttribute("src"), "film/movie.mp4#t=" + time);
+  await page.clock.fastForward(3000);
+  assert.equal(await video.getAttribute("data-starts"), "4");
+});
+
 test("鍋の着地前後、複数回の効果音、値段表と注文は同じ局面を参照する", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "quacks-story-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
