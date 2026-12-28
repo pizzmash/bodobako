@@ -1,16 +1,19 @@
 import { writeFileSync } from "node:fs";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, type Canvas } from "@napi-rs/canvas";
 import { loadFonts } from "../../../core/film/fonts.js";
 import { illustration, paper } from "./art.js";
 import { chapters } from "../../../core/film/chapters.js";
 import { fps } from "../../../core/film/format.js";
-import { bagText } from "../replay.js";
+import { bagText, readMatch } from "../replay.js";
+import { basename } from "node:path";
+import { capture } from "./capture.js";
+import { readPieces, type Pieces } from "./pieces.js";
 import type { Clip, Production } from "./script.js";
 import { speaker, stamp } from "./speech.js";
 
 // YouTube の一覧で縮小されても、勝敗を伏せて「もう1枚引く？」だけで迷いどころが伝わる構図にする。
 // 本編と同じ書体と図を使う。右下の再生時間や操作バーの位置に文字を置かない。
-export function poster() {
+export function poster(chip: Canvas) {
   const c = createCanvas(1920, 1080);
   const g = c.getContext("2d");
   const b = g.createLinearGradient(0, 0, 1150, 1080);
@@ -41,7 +44,7 @@ export function poster() {
   g.drawImage(illustration("brew"), 1102, 238, 762, 762);
   g.translate(1275, 207);
   g.rotate(-0.28);
-  g.drawImage(illustration("白2"), -135, -135, 270, 270);
+  g.drawImage(chip, -135, -135, 270, 270);
   g.lineCap = "round";
   g.strokeStyle = "#e65d33";
   g.lineWidth = 20;
@@ -55,14 +58,15 @@ export function poster() {
   return c.toBuffer("image/jpeg", 93);
 }
 
-function savePoster(root: string) {
-  writeFileSync(root + "/thumbnail.jpg", poster(), { mode: 0o600 });
+export function savePoster(root: string, bank: Pieces) {
+  writeFileSync(root + "/thumbnail.jpg", poster(bank.get("白2")!), { mode: 0o600 });
 }
 
 // 本編の描画を通らず、表紙だけを作り直す場合。
 export async function thumbnail(root: string) {
   await loadFonts();
-  savePoster(root);
+  const library = await capture(readMatch(basename(root)), [], root + "/film");
+  savePoster(root, await readPieces(library.sheet));
 }
 
 const safe = (s: string) =>
@@ -81,7 +85,7 @@ export function ruleLinks(clips: Clip[]) {
   add(
     "どんなゲーム？",
     "9回の合計勝利点を競う",
-    first("lesson", (c) => c.round === 0 && (c.view === "rounds" || c.text.includes("優勝"))),
+    first("lesson", (c) => c.round === 0 && (c.view === "rounds" || c.region === "lamps" || c.text.includes("優勝"))),
   );
   add(
     "毎回の流れ",
@@ -128,7 +132,12 @@ export function ruleLinks(clips: Clip[]) {
   add(
     "追いつく仕組み",
     "得点の間のしっぽで今回の起点が進む",
-    first("score", (c) => /しっぽ/.test(c.text)),
+    first("score", (c) => c.region === "route") ?? first("score", (c) => /しっぽ/.test(c.text)),
+  );
+  add(
+    "ネズミの置き方",
+    "この回だけ、雫からしっぽの本数分だけ先へ",
+    first("pot", (c) => c.lens === "start"),
   );
   const rewards = [
     ["ダイス", "バーストせずに最も先へ進んだ全員が振る"],
@@ -146,6 +155,16 @@ export function ruleLinks(clips: Clip[]) {
       first("steps", (c) => c.step === step),
     );
   });
+  add(
+    "初回の値段表と5色の効果",
+    "チップの数字は歩数。値段は色と歩数で決まる",
+    first("lesson", (c) => c.round === 1 && c.view === "market" && !c.offer),
+  );
+  add(
+    "買い物の計算",
+    "予算が同じでも、買う色で袋の育ち方が変わる",
+    first("shop", (c) => c.round === 1 && c.view === "order"),
+  );
   const seen = new Set<string>();
   for (const c of clips) {
     if (c.scene !== "book" || !c.key || seen.has(c.key) || c.quote !== undefined) continue;
@@ -201,7 +220,6 @@ export function roundTables(p: Production, clips: Clip[]) {
 
 // このHTMLには公開する発話と章、表だけを含める。記録のパスも非採用のコメントも不要。
 export function watch(p: Production, clips: Clip[], root: string) {
-  savePoster(root);
   const tables = roundTables(p, clips);
   const nav = chapters(clips)
     .map((c) => `<button data-start="${c.start / fps}"><time>${c.time}</time> ${safe(c.title)}</button>`)

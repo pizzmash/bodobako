@@ -1,5 +1,4 @@
 import { createCanvas, Path2D } from "@napi-rs/canvas";
-import { q } from "../game.js";
 
 export const ink = "#143544",
   sub = "#44626a",
@@ -8,16 +7,6 @@ export const ink = "#143544",
   paper = "#fff8e9";
 export const seatColor = ["#AF3823", "#135299", "#975100", "#00654A"];
 const rim = ["#e95f48", "#498bea", "#f8b139", "#20ac80"];
-export const pigment: Record<q.Color, string> = {
-  白: "#fffefa",
-  橙: "#ff9932",
-  黒: "#344253",
-  緑: "#38b66e",
-  青: "#4191f2",
-  赤: "#ef594c",
-  黄: "#ffd455",
-  紫: "#b577e5",
-};
 export const names: Record<string, string> = {
   bag: "袋",
   star: "勝利点",
@@ -96,131 +85,53 @@ export function illustration(key: string) {
     const m = g.measureText(s);
     g.fillText(s, x, y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   };
-  const brow = (x: number, y: number) => shape(`M${x - 5} ${y}q5 -3 10 0`, none, ink, 3.3);
-  if (q.isChip(key)) {
-    const c = q.color(key),
-      col = pigment[c],
-      pale = ["白", "黄", "橙"].includes(c);
-    oval(100, 108, 88, 86, "#83a299", ink, 6);
-    oval(100, 96, 88, 86, col, ink, 6);
-    oval(100, 96, 74, 72, none, c === "白" ? "#b6c9c6" : "#ffffff93", 3);
-    shape("M29 77Q37 40 72 29", none, "#ffffffc0", 6);
-    big(String(q.value(key)), 100, 94, 111, pale ? ink : ivory);
-    if (!pale) {
-      g.font = "111px Digits, Heavy";
-      const m = g.measureText(key[1]);
-      const yy = 94 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
-      g.lineWidth = 4;
-      g.strokeStyle = ink;
-      g.strokeText(key[1], 100, yy);
-      g.fillStyle = ivory;
-      g.fillText(key[1], 100, yy);
-    }
-    if (c === "白") {
-      for (const [x, y] of [
-        [48, 102],
-        [57, 118],
-        [62, 96],
-      ])
-        dot(x, y, 6, "#fdd36d", ink, 2.2);
-    }
-    if (c === "橙") {
-      oval(158, 153, 32, 22, "#f88020", ink, 4);
-      oval(158, 153, 14, 22, "#ffae37", ink, 3);
-      shape("M155 133q0 -14 11 -17l4 6q-9 1 -9 12Z", "#5da647", ink, 3);
-    }
-    if (c === "赤") {
-      rect(149, 149, 19, 31, 8, cream, ink, 3);
-      shape("M129 155 C122 146 143 121 158 121 S193 144 188 153 Q165 164 129 155Z", "#db362a", ink, 4);
-      for (const [x, y] of [
-        [144, 144],
-        [159, 131],
-        [174, 146],
-      ])
-        dot(x, y, 5, ivory);
-    }
-    if (c === "紫") {
-      shape("M133 180V149 C133 113 184 115 184 149 V180 L171 172 L158 181 L145 172Z", "#fff0fe", ink, 4);
-      dot(150, 148, 3.5, ink);
-      dot(166, 148, 3.5, ink);
-    }
-    if (c === "緑") {
-      shape(
-        "M155 140l-16 -9 -10 9 M161 140l16 -9 10 9M153 149H130M163 149H187M155 155l-19 7 -5 12 M161 155l19 7 5 12",
-        none,
-        ink,
-        5,
-      );
-      oval(158, 151, 15, 21, ink, ink, 3);
-      shape("M158 140v18M152 147h12", none, ivory, 4);
-    }
-    if (c === "黒") {
-      shape(
-        "M158 145 C112 103 108 153 136 153 C123 180 151 178 158 157 C172 182 190 176 183 153 C203 129 188 112 158 145 Z",
-        "#c6d6d6",
-        ink,
-        4,
-      );
-      oval(158, 150, 5, 20, ink, ink, 1);
-    }
-    if (c === "黄") {
-      shape("M154 143 C110 125 126 107 148 124 C149 98 166 104 163 127 C192 101 195 134 161 143Z", "#6dc263", ink, 3);
-      shape("M147 179 Q121 137 157 138 Q186 132 177 174 L163 159 L160 180 L152 161Z", "#d69640", ink, 3);
-      dot(146, 148, 3, ink);
-      dot(165, 148, 3, ink);
-    }
-    if (c === "青") {
-      shape("M129 180 Q133 165 139 155 Q131 131 161 128 C193 125 196 166 168 166 L152 162Z", ivory, ink, 4);
-      dot(159, 145, 9, ink);
-    }
-  } else if (key.startsWith("coin")) {
-    const i = Number(key.at(-1)),
-      body = ["#ff9750", "#8cbef8", "#dc9653", "#fffcf1"][i];
-    if (i === 2)
-      for (const x of [39, 161]) {
-        dot(x, 52, 27, body, ink, 5);
-        dot(x, 52, 15, "#935a3c");
-      }
-    if (i === 3) {
-      for (const sign of [-1, 1]) {
-        g.save();
-        g.translate(100 + sign * 34, 69);
-        g.rotate(sign * 0.19);
-        oval(0, -22, 23, 42, body);
-        oval(0, -21, 10, 31, "#ffafa8", none, 0);
-        g.restore();
-      }
-    }
-    if (i < 2) {
-      shape("M23 94 Q11 12 26 12 L75 50 M125 50 L174 12 Q184 12 177 94", body);
-      shape("M34 68L34 34L63 59 M166 68L166 34L137 59", "#ffd4bb", none, 0);
-    }
-    rect(38, 141, 124, 43, 20, rim[i]);
-    shape("M135 168Q157 152 168 184L142 179Z", rim[i], ink, 4);
-    shape("M38 66 Q73 28 129 44 Q168 50 172 101 C195 144 151 164 100 164 C49 164 6 144 28 101 Q28 81 38 66Z", body);
-    if (i < 2) {
-      shape("M23 99L22 60L50 62M177 99L178 60L150 62", body, none, 0);
-    }
-    if (i === 0) shape("M27 109 Q64 95 100 134 Q136 95 173 109 Q186 160 100 161 Q14 160 27 109Z", cream, none, 0);
-    if (i === 2) oval(100, 126, 38, 25, "#ffe7c4", none, 0);
+  if (key.startsWith("coin")) {
+    // 全席がAI。小さな名前欄でも色、輪郭、目の形を手掛かりにできる。
+    const i = Number(key.at(-1));
+    const shell = rim[i],
+      light = ["#ffb19c", "#a8dcff", "#ffe492", "#9befcc"][i];
+    const lightColor = ["#ffdfb1", "#9beaff", "#ffd055", "#8ef8cd"][i];
+    const radius = [37, 58, 14, 28][i];
+    // 耳とアンテナ
+    rect(7, 80, 186, 55, 16, shell);
+    rect(43, 148, 114, 38, 16, shell);
+    rect(61, 162, 78, 12, 6, light, none, 0);
     if (i === 1) {
-      shape("M83 44l4 19 M100 41v27 M117 44l-4 19", none, "#4b83bc", 7);
-      shape("M45 115l-36 -4M43 127l-36 5M155 115l36 -4M157 127l36 5", none, ink, 3.2);
-    }
-    for (const s of [-1, 1]) {
-      eye(100 + s * 34, 103);
-      oval(100 + s * 50, 119, 10, 6, "#f4816e88", none, 0);
-    }
-    if (i === 2) {
-      shape("M55 80l18 6 M145 80l-18 6", none, ink, 5);
+      shape("M100 57V32", none, ink, 8);
+      rect(72, 10, 56, 25, 12, shell);
+      dot(89, 21, 4, ivory);
+    } else if (i === 3) {
+      for (const x of [62, 138]) {
+        shape(`M${x} 65V29`, none, ink, 7);
+        dot(x, 26, 12, shell, ink, 5);
+        dot(x - 3, 23, 3, ivory);
+      }
     } else {
-      brow(66, 82);
-      brow(134, 82);
+      shape(i === 2 ? "M100 59L128 22" : "M100 57V25", none, ink, 8);
+      const x = i === 2 ? 128 : 100;
+      dot(x, 22, 14, shell, ink, 5);
+      dot(x - 4, 18, 4, ivory);
     }
-    shape("M92 115Q100 110 108 115L100 122Z", ink, ink, 3);
-    shape("M100 121 Q96 136 85 127 M100 121 Q104 136 115 127", none, ink, 3.7);
-    dot(100, 174, 13, yellow, ink, 3.4);
-    mark(100, 174, 8);
+    rect(21, 43, 158, 121, radius, shell, ink, 6);
+    rect(25, 47, 150, 95, radius - 4, light, none, 0);
+    rect(38, 65, 124, 78, Math.min(radius, 32), ink, ink, 3);
+    for (const sign of [-1, 1]) {
+      const x = 100 + sign * 28;
+      if (i === 0) oval(x, 101, 8, 15, lightColor, none, 0);
+      if (i === 1) {
+        dot(x, 101, 14, lightColor);
+        dot(x, 101, 7, ink);
+      }
+      if (i === 2) {
+        shape(`M${x + sign * 9} 91L${x - sign * 9} 99`, none, lightColor, 6);
+        rect(x - 8, 104, 16, 11, 3, lightColor, none, 0);
+      }
+      if (i === 3) shape(`M${x - 11} 106q11 -21 22 0`, none, lightColor, 7.5);
+    }
+    shape(i === 2 ? "M93 125H107" : "M92 121Q100 130 108 121", none, lightColor, 4);
+    shape("M53 55H84", none, "#ffffffcc", 4);
+    dot(48, 152, 3.6, ivory);
+    dot(152, 152, 3.6, ivory);
   } else
     switch (key) {
       case "brew":

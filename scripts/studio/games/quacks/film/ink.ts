@@ -1,4 +1,5 @@
 import { createCanvas, loadImage, type Image } from "@napi-rs/canvas";
+import type { Pieces } from "./pieces.js";
 import { code, type Frame, type Library } from "./capture.js";
 import { type Clip, type Production, framesFor } from "./script.js";
 import { illustration, ink, seatColor } from "./art.js";
@@ -12,14 +13,17 @@ type Fonts = "Heavy" | "Body" | "Display" | "Digits";
 type Align = "center" | "left" | "right";
 const art = new Map<string, ReturnType<typeof illustration>>();
 export class Album {
-  constructor(readonly lib: Library) {}
+  constructor(
+    readonly lib: Library,
+    readonly pieces: Pieces,
+  ) {}
   async forClip(p: Production, c: Clip) {
     const assets = new Map<string, Image>();
     for (const r of framesFor(p, c)) {
       const id = code(r);
       assets.set(id, await loadImage(this.lib.files[id]));
     }
-    return new Ink(p, c, assets, this.lib.centers);
+    return new Ink(p, c, assets, this.lib.centers, this.lib.ladder, this.lib.zeros, this.pieces);
   }
 }
 
@@ -80,6 +84,9 @@ export class Ink {
     readonly c: Clip,
     private assets: Map<string, Image>,
     readonly centers: [number, number][],
+    readonly ladder: [number, number][],
+    readonly zeros: [number, number][],
+    readonly pieces: Pieces,
   ) {}
   name(i: number) {
     return this.p.m.record.cast[this.p.m.table.ids[i]].name;
@@ -166,8 +173,8 @@ export class Ink {
   }
   icon(key: string, x: number, y: number, d: number) {
     if (d <= 0) return;
-    if (!art.has(key)) art.set(key, illustration(key));
-    this.g.drawImage(art.get(key)!, x - d / 2, y - d / 2, d, d);
+    if (!this.pieces.has(key) && !art.has(key)) art.set(key, illustration(key));
+    this.g.drawImage(this.pieces.get(key) ?? art.get(key)!, x - d / 2, y - d / 2, d, d);
   }
   measure(s: string, n: number, font: Fonts = "Heavy") {
     this.g.font = n + "px " + font + ", Heavy";

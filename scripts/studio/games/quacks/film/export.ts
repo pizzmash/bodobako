@@ -11,7 +11,8 @@ import { draft, framesFor, loadProduction, type Production, type Clip } from "./
 import { timeline, stamp } from "./speech.js";
 import { mix } from "./mix.js";
 import { Album } from "./ink.js";
-import { watch } from "./watch.js";
+import { watch, savePoster } from "./watch.js";
+import { readPieces } from "./pieces.js";
 
 export const lengthOf = (clips: Clip[]) => clips.at(-1)!.start + clips.at(-1)!.frames;
 // MP4 のミリ秒単位の丸めを連結のたびに足すと長編で数フレームずれる。
@@ -25,9 +26,20 @@ const json = (path: string, value: unknown) => save(path, JSON.stringify(value, 
 const filmDir = "scripts/studio/games/quacks/film/";
 const sourceVersion = () =>
   digest([
-    ...["art", "ink", "paint", "table", "summary", "script", "speech", "export"].map((f) =>
-      readFileSync(filmDir + f + ".ts", "utf8"),
-    ),
+    ...[
+      "art",
+      "ink",
+      "pieces",
+      "paint",
+      "playfield",
+      "scoreboard",
+      "catalog",
+      "table",
+      "summary",
+      "script",
+      "speech",
+      "export",
+    ].map((f) => readFileSync(filmDir + f + ".ts", "utf8")),
     readFileSync("scripts/studio/core/film/encode.ts", "utf8"),
   ]);
 export function selectClips(clips: Clip[], list: string) {
@@ -50,13 +62,13 @@ async function picture(p: Production, clips: Clip[], root: string, folder: strin
   await loadFonts();
   const frames = clips.flatMap((c) => framesFor(p, c));
   const lib = await capture(m, frames, root + "/film");
-  const album = new Album(lib);
+  const album = new Album(lib, await readPieces(lib.sheet));
   const cache = root + "/film/segments";
   const part = folder + "/segments";
   for (const dir of [cache, part, folder + "/stills"]) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const list: string[] = [],
     index = [];
-  const version = digest([sourceVersion(), edit.cast, m.record.entries.at(-1)!.digest]);
+  const version = digest([sourceVersion(), lib.sheet, edit.cast, m.record.entries.at(-1)!.digest]);
   for (const [i, c] of clips.entries()) {
     const id = String(i + 1).padStart(3, "0");
     const d = await album.forClip(p, c);
@@ -99,6 +111,7 @@ async function picture(p: Production, clips: Clip[], root: string, folder: strin
       }
     }
     assemble(folder, lengthOf(clips));
+    if (folder === root + "/film") savePoster(root, album.pieces);
   }
 }
 

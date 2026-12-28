@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { loadImage } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +10,21 @@ import { Match, verify, type RecordFile } from "./match.js";
 import { game, q, type Cast } from "./game.js";
 import { packet } from "./packet.js";
 import { summarize, visible, writeReplay } from "./replay.js";
-import { draft, framesFor, known, loadProduction, validate, type Clip, type Shot } from "./film/script.js";
+import {
+  draft,
+  framesFor,
+  inShop,
+  known,
+  landings,
+  previousMove,
+  ratMarks,
+  loadProduction,
+  validate,
+  type Clip,
+  type Shot,
+} from "./film/script.js";
+import { capture, frameData } from "./film/capture.js";
+import { readPieces } from "./film/pieces.js";
 import { inspectStory } from "./film/audit.js";
 import { segmentSeconds, selectClips } from "./film/export.js";
 import { split } from "./film/ink.js";
@@ -187,7 +201,13 @@ test("撮影時の席、判断前の盤面、発言の引用、注文、締め�
     const stats = inspectStory(p, frames);
     assert(!stats.warnings.some((s) => s.startsWith("冒頭")));
     assert(stats.warnings.includes("判定マスの勝利点"));
-    assert(stats.warnings.includes("判定マスの予算"));
+    assert(!stats.warnings.includes("判定マスの予算"));
+    assert(
+      inspectStory(
+        p,
+        frames.filter((c) => c.lens !== "award"),
+      ).warnings.includes("判定マスの予算"),
+    );
     const incomplete = inspectStory(
       p,
       frames.filter((c) => c.round > 0),
@@ -195,7 +215,12 @@ test("撮影時の席、判断前の盤面、発言の引用、注文、締め�
     assert(incomplete.warnings.includes("冒頭の勝利条件"));
     assert(incomplete.warnings.includes("冒頭の1回の流れ"));
     assert(incomplete.warnings.includes("冒頭の白とバースト"));
-    assert.equal(frames.flatMap((c) => framesFor(p, c)).length, 0);
+    const shots = frames.flatMap((c) => framesFor(p, c));
+    assert(shots.some((s) => "board" in s));
+    assert(shots.some((s) => "seat" in s));
+    assert.equal(frames.filter((c) => c.lens === "pour").length, 9);
+    assert(frames.some((c) => c.view === "market"));
+    assert(frames.some((c) => c.view === "order"));
     const html = roundTables(p, frames);
     assert.equal(html.match(/<article>/g)?.length, 4 * 9);
     assert.equal(html.match(/評価換算/g)?.length, 4);
@@ -382,7 +407,7 @@ test("字幕の時刻、句読点、白と歩数を区別する", () => {
 });
 
 test("表紙は録画や勝敗を参照せずフルHDのJPEGで作れる", async () => {
-  const data = poster();
+  const data = poster(createCanvas(240, 240));
   assert.deepEqual([...data.subarray(0, 3)], [0xff, 0xd8, 0xff]);
   const image = await loadImage(data);
   assert.deepEqual([image.width, image.height], [1920, 1080]);
@@ -424,4 +449,109 @@ test("スマホの表紙は鍋の再生ボタンだけを見せ、本編と章�
     assert.ok(await start.isHidden());
     assert.ok(await page.locator("#toc").isHidden());
   }
+});
+
+test("鍋の着地前後、複数回の効果音、値段表と注文は同じ局面を参照する", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "quacks-story-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { m, p, frames } = productionFixture(dir);
+  const draw = frames.find((c) => c.lens === "pour")!;
+  const seat = draw.seat!;
+  const before = previousMove(m, seat, draw.at);
+  assert(q.end(m.positions[before].seats[seat]) < q.end(m.positions[draw.at].seats[seat]));
+  assert.deepEqual(framesFor(p, draw), [
+    { seat, at: before },
+    { seat, at: draw.at },
+  ]);
+  assert.throws(() => previousMove(m, seat, before), /材料/);
+  assert.deepEqual(landings({ ...draw, lead: 6, amplitude: new Array(120), trail: [before], atSound: 0.6 }), [42, 102]);
+  const first = frames.find((c) => c.view === "market")!;
+  const state = m.positions[first.at],
+    player = state.seats[first.seat!];
+  const menu = inShop(state.board, player);
+  assert.equal(menu.length, 11);
+  assert.equal(
+    menu.some((c) => ["白", "黄", "紫"].includes(q.color(c.chip))),
+    false,
+  );
+  assert.deepEqual(
+    menu.filter((c) => q.value(c.chip) === 1).map((c) => [c.chip, c.price]),
+    [
+      ["橙1", 3],
+      ["緑1", 4],
+      ["青1", 5],
+      ["赤1", 6],
+      ["黒1", 10],
+    ],
+  );
+  for (const item of menu) assert.equal(!item.reason, item.price <= q.result(player).coins);
+  assert(
+    inShop(state.board, player, ["緑1"])
+      .filter((i) => q.color(i.chip) === "緑")
+      .every((i) => i.reason === "同色"),
+  );
+  const firstOrder = frames.find((c) => c.view === "order")!;
+  assert.equal(firstOrder.at, first.at);
+  assert.deepEqual(framesFor(p, first), []);
+  assert.deepEqual(framesFor(p, firstOrder), []);
+  p.edit.shots = [{ ...first, offer: "紫", fact: "まだ買えない色" }];
+  assert.throws(() => validate(p), /並んでいない/);
+  p.edit.shots = [{ ...first, at: draw.at, seat }];
+  assert.throws(() => validate(p), /買い物の直前/);
+  p.edit.shots = [{ ...draw, view: "duet", lens: undefined, pair: [seat, seat] }];
+  assert.throws(() => validate(p), /2席/);
+  p.edit.shots = [{ ...draw, lens: "next", mark: q.end(m.positions[draw.at].seats[seat]) }];
+  assert.throws(() => validate(p), /次の判定/);
+  const jumps = ruleLinks(frames);
+  assert(jumps.some((j) => j.start === first.start && j.title.includes("値段表")));
+  assert(jumps.some((j) => j.start === firstOrder.start && j.title.includes("計算")));
+});
+
+test("しっぽは点差ではなく実際の境目を数え、得点表の撮影には公開情報だけ渡す", (t) => {
+  assert.deepEqual(ratMarks(1, 3), [1]);
+  assert.deepEqual(ratMarks(2, 8), [4, 7]);
+  assert.deepEqual(ratMarks(37, 43), [38, 40, 42]);
+  assert.deepEqual(ratMarks(49, 53), [51]);
+  assert.deepEqual(ratMarks(9, 9), []);
+  const dir = mkdtempSync(join(tmpdir(), "quacks-score-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { m, p, frames } = productionFixture(dir);
+  const tails = frames.find((c) => c.view === "tails")!;
+  const start = frames.find((c) => c.lens === "start")!;
+  assert.equal(tails.at, start.at);
+  assert.equal(tails.seat, start.seat);
+  assert.deepEqual(framesFor(p, tails), [{ at: tails.at, board: true }]);
+  const f = frameData(m, { at: tails.at, board: true });
+  assert(f.kind === "score");
+  assert.deepEqual(Object.keys(f.view.board).sort(), ["phase", "round"]);
+  assert(f.view.seats.every((player) => Object.keys(player).sort().join(" ") === "id index score"));
+  const leader = f.view.seats.reduce((a, b) => (a.score > b.score ? a : b));
+  p.edit.shots = [{ ...tails, seat: leader.index }];
+  assert.throws(() => validate(p), /得点表で追う/);
+  p.edit.shots = [{ ...start, mark: "last" }];
+  assert.throws(() => validate(p), /ネズミの起点/);
+});
+
+test("本体の鍋、得点表、全種類の材料を透過で撮影し、図解と表紙に同じ材料を使える", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "quacks-capture-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const m = fixture();
+  ready(m);
+  const requests = [
+    { at: 1, seat: 1 },
+    { at: 1, board: true },
+  ] as const;
+  const lib = await capture(m, [...requests, ...requests], dir);
+  assert.equal(Object.keys(lib.files).length, 2);
+  assert.equal(lib.centers.length, q.track.length);
+  assert.equal(lib.ladder.length, 51);
+  assert.equal(lib.zeros.length, 4);
+  const bank = await readPieces(lib.sheet);
+  const codes = new Set(q.chips.map((chip) => bank.get(chip)!.toBuffer("image/png").toString("base64")));
+  assert.equal(codes.size, q.chips.length);
+  for (const k of ["face2点", "drop1", "rat1", "seat1"]) assert(bank.has(k));
+  const data = poster(bank.get("白2")!);
+  const image = await loadImage(data);
+  assert.deepEqual([image.width, image.height], [1920, 1080]);
+  assert.deepEqual(await capture(m, [...requests], dir), lib);
 });

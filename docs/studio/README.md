@@ -92,7 +92,7 @@ cd .studio/engine/nemo
 
 ## 新しい対戦
 
-クアックサルバーは卓の起動・再開・書き出しで `STUDIO_GAME=quacks` を指定する。初見向けの動画は勝利条件と1回の流れから始め、ゲーム画面は鍋だけを使う。購入・判断・特殊効果は図解する。[4人対戦の制作と再生成](quacks.md)も参照。
+クアックサルバーは卓の起動・再開・書き出しで `STUDIO_GAME=quacks` を指定する。初見向けの動画は勝利条件と1回の流れから始め、鍋と得点表を使って一手を追う。購入や判断の図解にもゲーム本体の材料を使う。[4人対戦の制作と再生成](quacks.md)も参照。
 
 以下の `island` で始まる収録・編集・再生成の例はヘルパゴス向け。ニャーメンズは [専用の卓](../../.agents/skills/bodobako-play/references/nyamens.md) と [編集用 JSON・コマンド](../../.agents/skills/bodobako-video/references/nyamens.md) を使う。卓の起動・再開・書き出しに `STUDIO_GAME=nyamens` を指定する。記録の検算以降は `record.json` の `game` を読み分ける。
 

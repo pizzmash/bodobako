@@ -33,7 +33,9 @@ type Scene = (typeof scenes)[number];
 export const tunes = ["market", "village", "risk", "none"] as const;
 export const sounds = ["chip", "bag", "water", "burst", "die", "gem"] as const;
 export type Figure = { art: string; label?: string; join?: string };
-const views = ["spiral", "rounds", "demo", "demo4", "into", "pot", "spot", "walk", "pair"] as const;
+const tableViews = ["table", "duet", "openBoard", "tails", "rewards", "market", "order"] as const;
+const views = ["spiral", "rounds", "demo", "demo4", "into", "pot", "spot", "walk", "pair", ...tableViews] as const;
+const lenses = ["pour", "zoom", "start", "bottle", "next", "award", "dice"] as const;
 export const symbols = [
   "bag",
   "brew",
@@ -82,6 +84,12 @@ export interface Shot {
   key?: string;
   mark?: "last" | "judge" | "origin" | number;
   view?: (typeof views)[number];
+  lens?: (typeof lenses)[number]; // 鍋を残し、右に何を拡大するか
+  region?: "lamps" | "gains" | "score" | "steps" | "conversion" | "route" | "unlock";
+  pair?: [number, number];
+  rings?: number[]; // 鍋の注目位置。主役のマスと合わせて示す
+  fact?: string; // 拡大表示につける説明
+  offer?: q.Color; // 初回の買い物で説明する色
   figures?: Figure[];
   reveal?: number[]; // 発声に対する各図の登場時点
   tone?: "safe" | "danger";
@@ -115,8 +123,74 @@ export interface Production {
   edit: Edit;
 }
 export const values = (s: Shot) => [...(s.trail ?? s.sequence ?? []), s.at];
-// 動画に取り込む実画面は鍋だけ。買い物と選択肢は記録と図解から構成する。
-export function framesFor(_p: Production, s: Shot): Frame[] {
+
+// 発話前の余白を含めた着地フレーム。連続ドローも絵と効果音で同じ時刻を参照する。
+export function landings(c: Clip) {
+  const count = values(c).length;
+  return Array.from(
+    { length: count },
+    (_, i) => c.lead + Math.round(((i + (c.atSound ?? 0.56)) * c.amplitude.length) / count),
+  );
+}
+
+// 直前に鍋へ置かれた1枚をたどる。別の席がその間に操作していても、戻した白を飛ばさない。
+export function previousMove(m: Match, seat: number, at: number) {
+  const state = m.positions[at];
+  const current = state.seats[seat];
+  const last = current.pot.at(-1);
+  if (!last) throw Error("材料がまだありません");
+  for (let i = at - 1; i >= 0; i--) {
+    const old = m.positions[i];
+    if (old.board.round !== state.board.round) break;
+    const p = old.seats[seat];
+    const token = p.pot.at(-1);
+    if (token?.pos === last.pos && token.chip === last.chip) continue;
+    if (
+      p.pot.length + 1 !== current.pot.length ||
+      !isDeepStrictEqual(p.pot, current.pot.slice(0, -1)) ||
+      q.end(p) >= last.pos ||
+      p.origin !== current.origin ||
+      !["brew", "signal", "resolve"].includes(old.board.phase)
+    )
+      break;
+    return i;
+  }
+  throw Error("着地直前の鍋を確認してください " + at);
+}
+
+// 点差そのものではなく、先頭へ進む途中で越える境目を返す。50点を越えても数え直す。
+export function ratMarks(score: number, leader: number) {
+  const marks: number[] = [];
+  for (let n = score; n < leader; n++) {
+    if (q.tails(n, n + 1)) marks.push(n);
+  }
+  if (marks.length !== q.tails(score, leader)) throw Error("しっぽの本数を確認してください");
+  return marks;
+}
+export function inShop(b: q.Board, p: q.Seat, selected: q.Chip[] = []) {
+  return q.chips
+    .filter((k) => q.inStock(b, k))
+    .map((chip) => ({
+      chip,
+      price: q.price(b.settings.books, chip),
+      reason: q.purchaseBlock(b, p, selected, chip),
+    }))
+    .sort((a, b) => a.price - b.price);
+}
+
+// 得点表や鍋を説明中も見せる。購入・選択は本体の材料とデータだけで組み立てる。
+export function framesFor(p: Production, s: Shot): Frame[] {
+  if (s.view === "duet") return s.pair!.map((seat) => ({ at: s.at, seat }));
+  if (s.view === "openBoard" || s.view === "tails" || s.view === "rewards") return [{ at: s.at, board: true }];
+  if (s.view === "table") {
+    const seat = s.seat!;
+    if (s.lens === "pour")
+      return values(s).flatMap((at) => [
+        { at: previousMove(p.m, seat, at), seat },
+        { at, seat },
+      ]);
+    return [{ at: s.at, seat }];
+  }
   if (s.view !== "pot" && s.view !== "spot" && s.view !== "spiral") return [];
   return [{ at: s.at, seat: s.seat! }];
 }
@@ -209,8 +283,69 @@ export function validate({ m, stats, edit }: Production) {
       (s.scene !== "pot" || s.seat === undefined)
     )
       fail("鍋の本人と表示方法を確認してください");
-    if (framesFor({ m, stats, edit }, s).length && (s.figures || s.risk || s.trail))
-      fail("実際の鍋と、図解や連続した手は別のカットにしてください");
+    if (s.fact !== undefined && (!s.fact.trim() || s.fact.split("|").length > 2 || s.fact.length > 44))
+      fail("補足の長さを確認してください");
+    if (s.lens && (s.view !== "table" || !lenses.includes(s.lens))) fail("鍋の見せ方を確認してください");
+    if (s.view === "table") {
+      if (s.seat === undefined) fail("注目する席を指定してください");
+      if (s.lens === "pour") {
+        if (s.risk || s.figures || s.sequence || (s.atSound ?? 0.56) < 0.16)
+          fail("着地と次の判断は分けて表示してください");
+        for (const at of values(s)) previousMove(m, s.seat!, at);
+      }
+      if (
+        s.lens === "next" &&
+        (s.mark !== q.result(player).pos + 1 || !q.track[s.mark] || (s.show === "sign" && !q.track[s.mark].ruby))
+      )
+        fail("次の判定マスを確認してください");
+      if (s.lens === "award" && s.mark !== undefined && s.mark !== "judge") fail("今回の判定マスを指定してください");
+      if (s.lens === "award" && s.show === "sign" && !q.result(player).ruby) fail("ルビー印がありません");
+      if (
+        s.lens === "start" &&
+        (s.mark !== "origin" || player.tails <= 0 || player.origin !== Math.min(52, player.drop + player.tails))
+      )
+        fail("ネズミの起点を確認してください");
+      if (s.lens === "dice" && s.scene !== "die") fail("実際の出目を指定してください");
+      if (s.figures && !s.risk && s.figures.length > 3) fail("鍋の横に出す絵は3点までです");
+      if (s.trail && s.lens !== "pour") fail("連続した着地の見せ方を確認してください");
+      if (s.rings?.some((n) => !Number.isInteger(n) || !q.track[n])) fail("強調するマスを確認してください");
+    }
+    if (s.rings && s.view !== "table") fail("鍋の強調位置を確認してください");
+    if (s.pair && s.view !== "duet") fail("2席の比較に指定してください");
+    if (s.offer && s.view !== "market") fail("値段表に表示する色を指定してください");
+    if (
+      s.view === "duet" &&
+      (!s.pair || s.pair.length !== 2 || s.pair[0] === s.pair[1] || s.pair.some((i) => !v.seats[i]))
+    )
+      fail("比べる2席を指定してください");
+    if (
+      s.region &&
+      (s.view !== "openBoard" ||
+        !["lamps", "gains", "score", "steps", "conversion", "route", "unlock"].includes(s.region))
+    )
+      fail("得点表の表示範囲を確認してください");
+    if (s.region === "unlock" && (![2, 3, 6].includes(s.round) || !s.fact)) fail("ランプの下の材料を確認してください");
+    if (s.region === "gains" && (s.seat === undefined || !player.score)) fail("加点された人を指定してください");
+    if (s.view === "tails" || s.region === "route") {
+      const leader = Math.max(...v.seats.map((p) => p.score));
+      if (s.seat === undefined || s.round < 2 || leader <= player.score) fail("得点表で追う人を指定してください");
+      if (!ratMarks(player.score, leader).length) fail("先頭までのしっぽがありません");
+    }
+    if (s.view === "rewards" && !s.step && s.scene !== "compare") fail("A〜Fの順を確認してください");
+    if (s.view === "market" || s.view === "order") {
+      if (s.seat === undefined || s.round === 9 || game.getPlayerView(v, player.id).prompt?.kind !== "buy")
+        fail("買い物の直前を指定してください");
+      if (s.view === "order" && s.scene !== "shop") fail("実際の購入品を指定してください");
+      if (
+        s.offer &&
+        (s.view !== "market" ||
+          !s.fact ||
+          !inShop(v.board, player).some((c) => q.color(c.chip) === s.offer && q.value(c.chip) === 1))
+      )
+        fail("並んでいない色は紹介できません");
+    }
+    if ((s.view === "pot" || s.view === "spot" || s.view === "spiral") && (s.figures || s.risk || s.trail))
+      fail("鍋と補足を並べるには table を指定してください");
     if ((s.music && !tunes.includes(s.music)) || (s.effect && !sounds.includes(s.effect)))
       fail("音源を確認してください");
     if (typeof s.mark === "number" && (!Number.isInteger(s.mark) || !q.track[s.mark])) fail("存在しないマスです");
@@ -276,7 +411,108 @@ export function loadProduction(m: Match, dir: string) {
   return p;
 }
 
-// 別の収録では章と時点を再生成し、本人の言葉や解説は必ず編集者が選ぶ。
+// 別の卓の手番号は流用しない。盤面と価格を先に当て、本人の判断と説明は編集者が選ぶ。
+function roundExamples(m: Match, { round, brew, closing }: Stats[number], withRat: boolean) {
+  const examples: Shot[] = [];
+  const seats = m.positions[brew].seats,
+    leader = Math.max(...seats.map((p) => p.score));
+  if (withRat && round > 1) {
+    const runner = seats.find(
+      (p) => p.score > 0 && p.tails > 0 && p.tails === q.tails(p.score, leader) && p.origin === p.drop + p.tails,
+    );
+    if (runner) {
+      const who = { seat: runner.index, at: brew, round };
+      examples.push(
+        {
+          ...who,
+          scene: "score",
+          view: "openBoard",
+          region: "route",
+          title: "得点表で先頭までを見よう",
+          text: "追い上げを助けてくれるのが、ネズミです。",
+        },
+        {
+          ...who,
+          scene: "score",
+          view: "tails",
+          title: "しっぽを数えよう",
+          text: `自分の${runner.score}点から、先頭の${leader}点までの間に、しっぽが${runner.tails}本あります。`,
+        },
+        {
+          ...who,
+          scene: "pot",
+          view: "table",
+          lens: "start",
+          mark: "origin",
+          title: "今回だけ、ネズミから出発",
+          text: `雫から${runner.tails}歩先にネズミを置いて、今回だけここから始めます。`,
+        },
+      );
+    }
+  }
+  for (let at = brew + 1; at < closing; at++) {
+    const prev = m.positions[at - 1],
+      now = m.positions[at];
+    if (!["brew", "signal", "resolve"].includes(prev.board.phase)) continue;
+    const player = now.seats.find(
+      (p, i) => p.pot.length === 1 && !prev.seats[i].pot.length && p.origin === prev.seats[i].origin,
+    );
+    if (!player) continue;
+    const token = player.pot[0],
+      chip = q.chipName(token.chip);
+    examples.push({
+      at,
+      round,
+      seat: player.index,
+      scene: "pot",
+      view: "table",
+      lens: "pour",
+      title: chip + "の置き方",
+      text: `${chip}で、出発点から${token.pos - player.origin}歩進みました。`,
+    });
+    break;
+  }
+  if (round === 1) {
+    const order = moves(m).find((e) => e.move?.round === round && e.move.type === "buy" && e.move.items.length);
+    if (order?.move?.type === "buy") {
+      const at = order.seen,
+        seat = m.table.ids.indexOf(order.id),
+        who = { at, round, seat };
+      const state = m.positions[at],
+        budget = q.result(state.seats[seat]).coins;
+      const cost = q.cost(state.board, order.move.items);
+      examples.push(
+        {
+          ...who,
+          scene: "pot",
+          view: "table",
+          lens: "award",
+          mark: "judge",
+          show: "judge",
+          title: "買い物の予算",
+          text: `判定マスの大きい数字を見ましょう。予算は${budget}です。`,
+        },
+        {
+          ...who,
+          scene: "lesson",
+          view: "market",
+          title: "今の予算で買える材料",
+          text: "材料の中の数字は歩数です。右側に値段を書きました。",
+        },
+        {
+          ...who,
+          scene: "shop",
+          view: "order",
+          key: order.move.items.join(" "),
+          title: "初めての買い物",
+          text: `今回の買い物は合計${cost}です。余った予算は次の回に持ち越せません。`,
+        },
+      );
+    }
+  }
+  return examples;
+}
+
 export function draft(m: Match, dir: string) {
   if (existsSync(dir + "/edit.json")) throw Error("既存の台本は上書きしません");
   const cast = Object.fromEntries(
@@ -296,11 +532,12 @@ export function draft(m: Match, dir: string) {
     },
     {
       scene: "lesson",
-      at: 0,
+      at: 1,
       round: 0,
+      view: "openBoard",
+      region: "lamps",
       title: "勝利点を集めよう",
       text: "薬作りは全部で9回。合計の勝利点がいちばん多い人が優勝です。",
-      figures: [{ art: "star", label: "勝利点" }],
     },
     {
       scene: "lesson",
@@ -384,16 +621,14 @@ export function draft(m: Match, dir: string) {
       ],
       tone: "danger",
     },
-    ...m.table.ids.map(
-      (id, seat): Shot => ({
-        scene: "cast",
-        seat,
-        at: 0,
-        round: 0,
-        title: cast[id].style,
-        text: m.record.cast[id].name + "の作戦を紹介します。",
-      }),
-    ),
+    ...m.table.ids.map((id, seat): Shot => ({
+      scene: "cast",
+      seat,
+      at: 0,
+      round: 0,
+      title: cast[id].style,
+      text: m.record.cast[id].name + "の作戦を紹介します。",
+    })),
     {
       scene: "bag",
       at: 1,
@@ -402,7 +637,8 @@ export function draft(m: Match, dir: string) {
       text: "最初に配られる材料です。白が7枚、色つきが2枚です。",
     },
   ];
-  for (const { round, start, card, closing } of summarize(m)) {
+  for (const stats of summarize(m)) {
+    const { round, start, card, closing } = stats;
     const title = q.fortuneNames[card];
     shots.push(
       {
@@ -413,6 +649,7 @@ export function draft(m: Match, dir: string) {
         at: start,
         text: `第${round}回。今回の幸運カードは、${title}です。`,
       },
+      ...roundExamples(m, stats, !shots.some((s) => s.view === "tails")),
       { round, scene: "ledger", title: "勝利点の変化", at: closing, text: `第${round}回の成績です。` },
       { round, scene: "bags", title: "袋の中身", at: closing, text: "袋の中身を見てみましょう。" },
     );

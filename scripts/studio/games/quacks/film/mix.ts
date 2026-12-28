@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { rate, samplesPerFrame as spf } from "../../../core/film/format.js";
 import { waveform } from "../../../core/film/voice.js";
-import type { Clip } from "./script.js";
+import { landings, type Clip } from "./script.js";
 
 const effects = {
   chip: [0.06, 0.62, 0.15],
@@ -108,11 +108,16 @@ export function mix(root: string, clips: Clip[], output: string) {
     let peak = 0;
     for (const v of pcm) peak = Math.max(peak, Math.abs(v));
     if (!peak) throw Error("効果音を確認してください " + c.effect);
-    for (let i = 0; i < pcm.length; i++) {
-      const when = c.atSound === undefined ? rate * 0.09 : lead + c.atSound * raw.length;
-      const index = i + 2 * (offset + Math.round(when));
-      if (index >= master.length) break;
-      master[index] += pcm[i] * (level / peak) * unit(Math.min(i / 370, (pcm.length - i) / 6000));
+    const times =
+      c.lens === "pour"
+        ? landings(c).map((j) => j * spf)
+        : [c.atSound === undefined ? rate * 0.09 : lead + c.atSound * raw.length];
+    for (const when of times) {
+      for (let i = 0; i < pcm.length; i++) {
+        const index = i + 2 * (offset + Math.round(when));
+        if (index >= master.length) break;
+        master[index] += pcm[i] * (level / peak) * unit(Math.min(i / 370, (pcm.length - i) / 6000));
+      }
     }
   }
   // 48 kHz・4 ms のリミッタで生じる191サンプルの先読み遅延を補う。

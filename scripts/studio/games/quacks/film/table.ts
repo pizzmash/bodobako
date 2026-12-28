@@ -42,7 +42,7 @@ function focus(d: Ink) {
         d.rule(ax, ay, xx, yy, gold, 8);
       }
       d.dot(xx, yy, 14, "#fffbdd", ink, 3);
-      d.icon("drop", cx - 13, cy, 56);
+      d.icon("drop" + seat, cx - 13, cy, 56);
     });
     return;
   }

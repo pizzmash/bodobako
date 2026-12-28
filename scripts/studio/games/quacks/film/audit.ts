@@ -210,11 +210,41 @@ export function inspectStory(p: Production, clips: Clip[]) {
   if (!flow) warnings.push("冒頭の1回の流れ");
   if (!intro.some((c) => c.text.includes("白")) || !intro.some((c) => c.text.includes("バースト")))
     warnings.push("冒頭の白とバースト");
-  if (!clips.some((c) => c.round === 1 && c.view === "spot" && c.mark === "judge" && c.show === "points"))
+  if (
+    !clips.some(
+      (c) => c.round === 1 && (c.view === "spot" || c.lens === "award") && c.mark === "judge" && c.show === "points",
+    )
+  )
     warnings.push("判定マスの勝利点");
-  if (!clips.some((c) => c.round === 1 && c.view === "spot" && c.mark === "judge" && (!c.show || c.show === "judge")))
+  if (
+    !clips.some(
+      (c) =>
+        c.round === 1 &&
+        (c.view === "spot" || c.lens === "award") &&
+        c.mark === "judge" &&
+        (!c.show || c.show === "judge"),
+    )
+  )
     warnings.push("判定マスの予算");
+  const firstRound = clips.filter((c) => c.round === 1);
+  if (!firstRound.some((c) => c.lens === "pour")) warnings.push("初回の鍋と着地");
+  if (!firstRound.some((c) => c.view === "rewards")) warnings.push("報酬の旗");
+  const menu = firstRound.findIndex((c) => c.view === "market" && !c.offer);
+  const order = firstRound.findIndex((c) => c.view === "order");
+  if (menu < 0 || order <= menu) warnings.push("初回の値段表と注文");
+  const effects = new Set(firstRound.slice(0, order).flatMap((c) => (c.view === "market" && c.offer ? [c.offer] : [])));
+  for (const key of q.market) if (q.unlock(key) === 1 && !effects.has(key)) warnings.push("初回の値段と効果 " + key);
+  if (
+    !clips.some(
+      (c, i) =>
+        c.view === "tails" &&
+        clips.slice(i + 1).some((next) => next.round === c.round && next.seat === c.seat && next.lens === "start"),
+    )
+  )
+    warnings.push("しっぽを数えた人の鍋");
   for (const { round, card, players } of stats) {
+    if (!clips.some((c) => c.round === round && ["table", "duet", "spiral", "pot", "spot"].includes(c.view ?? "")))
+      warnings.push(`第${round}回の鍋`);
     for (const scene of ["ledger", "bags", "fortune"]) {
       if (!clips.some((c) => c.round === round && c.scene === scene)) warnings.push(`第${round}回 ${scene}`);
     }

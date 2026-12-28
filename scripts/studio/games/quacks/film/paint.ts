@@ -1,3 +1,6 @@
+import { playfield, duet } from "./playfield.js";
+import { scoreBoard } from "./scoreboard.js";
+import { catalog } from "./catalog.js";
 import { pot, shop } from "./table.js";
 import { ledger, bags, total, compare, race, review } from "./summary.js";
 import { q } from "../game.js";
@@ -16,6 +19,10 @@ function title(d: Ink) {
   d.txt("4人のAIと学ぶ", 640, 294, 66, jade, 920, "Heavy");
   d.txt("クアックサルバー", 640, 453, 127, ink, 1070, "Display");
   d.txt("基本面　・　薬剤セット1", 640, 615, 48, sub, 930);
+  if (d.c.view === "table") {
+    d.fit(d.image({ at: d.c.at, seat: d.c.seat! }), 1213, 139, 663, 631);
+    return;
+  }
   d.live.push((j) => {
     d.icon("brew", 1500, 449 + Math.sin(j / 22) * 6, 583);
     const s = Math.sin(j / 12);
@@ -201,6 +208,10 @@ export function paint(d: Ink) {
   if (c.scene === "title") title(d);
   else if (c.scene === "cast") cast(d);
   else if (c.scene === "credits") end(d);
+  else if (c.view === "table") playfield(d);
+  else if (c.view === "duet") duet(d);
+  else if (c.view === "openBoard" || c.view === "rewards" || c.view === "tails") scoreBoard(d);
+  else if (c.view === "market" || c.view === "order") catalog(d);
   else if (c.view === "demo" || c.view === "demo4") demo(d);
   else if (c.view === "into") into(d);
   else if (c.view === "rounds") rounds(d);
