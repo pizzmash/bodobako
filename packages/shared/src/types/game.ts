@@ -29,6 +29,14 @@ export interface GameDefinition<TState = unknown, TMove = unknown, TView = TStat
   description: string;
   minPlayers: number;
   maxPlayers: number | null;
+  roomOptions?: {
+    /** 対戦中、再接続を待つ席のIDをルームに通知する。 */
+    showReconnectingSeats?: boolean;
+    /** 途中終了で順位を作らず、退出した席だけを結果に残す。 */
+    unrankedOnForfeit?: boolean;
+    /** 希望者が0人でも再戦に全員を参加させない。 */
+    requireRematchRequests?: boolean;
+  };
 
   createInitialState(playerIds: string[], hostId?: string, runtime?: GameRuntime): TState;
   /** 旧版の保存データを読み込むときに変換する。変更不要なら同じ参照を返す。 */
@@ -38,6 +46,8 @@ export interface GameDefinition<TState = unknown, TMove = unknown, TView = TStat
   /** rawデータをTMove型にパース。構造が不正な場合はnullを返す。 */
   parseMove(raw: unknown): TMove | null;
   validateMove(state: TState, move: TMove, playerId: string): boolean;
+  /** 不成立の理由を送信者だけに示す。秘匿された選択の有無は返さない。 */
+  getMoveError?(state: TState, move: TMove, playerId: string): string | null;
   applyMove(state: TState, move: TMove, playerId: string, runtime?: GameRuntime): TState;
   getStatus(state: TState): GameStatus;
   /** プレイヤーIDの順位リスト（1位から順）を返す。nullの場合は引き分け。 */

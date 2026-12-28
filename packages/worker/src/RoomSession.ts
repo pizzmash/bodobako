@@ -355,6 +355,9 @@ export class RoomSession implements DurableObject {
     const fireAt = Date.now() + graceMs;
     this.room.pendingRemovals[playerId] = fireAt;
     await this.saveRoom(true);
+    if (this.showReconnectingSeats()) {
+      this.broadcast({ type: "room:updated", room: this.toRoomInfo() });
+    }
   }
 
   async webSocketError(ws: WebSocket, error: unknown): Promise<void> {
@@ -520,7 +523,9 @@ export class RoomSession implements DurableObject {
       room.status = "finished";
       room.resultPlayers = previous;
       room.gameResult = {
-        ranking: [...previous.filter((p) => p.id !== leaving.id).map((p) => p.id), leaving.id],
+        ranking: getGameDefinition(room.gameId)?.roomOptions?.unrankedOnForfeit
+          ? null
+          : [...previous.filter((p) => p.id !== leaving.id).map((p) => p.id), leaving.id],
         reason: "退出",
         forfeitedBy: { id: leaving.id, name: leaving.name },
       };
@@ -554,7 +559,7 @@ export class RoomSession implements DurableObject {
 
     // 確認画面を開いてから誰かが退出しても、不成立の再戦で席や結果を消さない。
     const requests = this.room.rematchRequests;
-    const participants = this.room.status === "finished" && requests.length
+    const participants = this.room.status === "finished" && (requests.length || def.roomOptions?.requireRematchRequests)
       ? this.room.players.filter((p) => requests.includes(p.id))
       : this.room.players;
     if (participants.length < def.minPlayers || !participants.some((p) => p.id === playerId)) {
@@ -613,7 +618,8 @@ export class RoomSession implements DurableObject {
     }
 
     if (!def.validateMove(this.room.gameState, parsedMove, playerId)) {
-      ws.send(JSON.stringify({ type: "error", message: "無効な手です" } satisfies WsServerMessage));
+      const message = def.getMoveError?.(this.room.gameState, parsedMove, playerId) ?? "無効な手です";
+      ws.send(JSON.stringify({ type: "error", message } satisfies WsServerMessage));
       return;
     }
 
@@ -712,6 +718,10 @@ export class RoomSession implements DurableObject {
     ws.send(JSON.stringify(msg));
   }
 
+  private showReconnectingSeats() {
+    return this.room?.status === "playing" && getGameDefinition(this.room.gameId)?.roomOptions?.showReconnectingSeats;
+  }
+
   private toRoomInfo(): RoomInfo {
     if (!this.room) throw new Error("Room not initialized");
     return {
@@ -720,6 +730,7 @@ export class RoomSession implements DurableObject {
       players: this.room.players,
       hostId: this.room.hostId,
       status: this.room.status,
+      ...(this.showReconnectingSeats() && { reconnectingPlayerIds: Object.keys(this.room.pendingRemovals) }),
       gameState: null,
     };
   }

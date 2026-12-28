@@ -23,6 +23,7 @@ interface GameSidebarContentProps {
   currentTurnPlayerId: string | null;
   /** ゲーム固有のプレイヤーカラーマップ（playerId → CSS color） */
   playerColorMap?: Record<string, string>;
+  seatOrder?: string[];
   /** ログエントリの追加レンダリング（ゲーム固有のSVG等） */
   renderLogItemExtra?: (item: GameLogItem) => ReactNode;
 }
@@ -33,6 +34,7 @@ export function GameSidebarContent({
   PlayerSlot,
   currentTurnPlayerId,
   playerColorMap,
+  seatOrder,
   renderLogItemExtra,
 }: GameSidebarContentProps) {
   const { room, playerId, resultPlayers } = useRoom();
@@ -200,7 +202,8 @@ export function GameSidebarContent({
       <div>
         <h2 className="mb-3 text-base font-bold">プレイヤー</h2>
         {(() => {
-          const displayPlayers = (room.status === "finished" && resultPlayers) ? resultPlayers : room.players;
+          const players = (room.status === "finished" && resultPlayers) ? resultPlayers : room.players;
+          const displayPlayers = seatOrder ? [...players].sort((a, b) => seatOrder.indexOf(a.id) - seatOrder.indexOf(b.id)) : players;
           const livePlayers = room.players;
           return displayPlayers.map((player, index) => {
             const isMe = player.id === playerId;

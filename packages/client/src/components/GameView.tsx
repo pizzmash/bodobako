@@ -1,7 +1,7 @@
 import { getGameDefinition, type GameDefinition, type GameResult, type GameStateEntry } from "@bodobako/shared";
 import { Component, Suspense, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useRoom } from "../context/RoomContext";
-import { getGameUI, getPlayerColors } from "../games/registry";
+import { getGameUI, getPlayerColors, getSeatOrder } from "../games/registry";
 import { useGameLog } from "../hooks/useGameLog";
 import { useGameTabs } from "../hooks/useCompactGame";
 import { useTurnSound } from "../hooks/useTurnSound";
@@ -72,7 +72,8 @@ export function GameView({ preview = false }: { preview?: boolean }) {
 
   // 手番通知音（条件リターンより前に呼ぶ）
   const currentTurnPlayerId = resolveCurrentPlayerId(gameState, gameResult);
-  useTurnSound(currentTurnPlayerId, preview ? null : playerId, gameStartCount);
+  const gameUI = room ? getGameUI(room.gameId) : undefined;
+  useTurnSound(currentTurnPlayerId, preview ? null : playerId, gameStartCount, gameUI?.mutedByDefault);
 
   // CSS変数管理
   useEffect(() => {
@@ -96,7 +97,7 @@ export function GameView({ preview = false }: { preview?: boolean }) {
 
   const playerColorMap = useMemo(() => gameState ? getPlayerColors(gameState) : undefined, [gameState]);
   if (!room) return null;
-  const { Board, PlayerSlot, renderLogItemExtra } = getGameUI(room.gameId) ?? {};
+  const { Board, PlayerSlot, renderLogItemExtra } = gameUI ?? {};
   const board = Board ? (
     <Board key={gameStartCount} photoURLs={profiles.photoURLs} active={!tabs || mobileTab === "game"}
       preview={preview} expanded={expanded} onExpand={setExpanded} />
@@ -109,6 +110,7 @@ export function GameView({ preview = false }: { preview?: boolean }) {
       PlayerSlot={PlayerSlot}
       currentTurnPlayerId={currentTurnPlayerId}
       playerColorMap={playerColorMap}
+      seatOrder={gameState ? getSeatOrder(gameState) : undefined}
       renderLogItemExtra={renderLogItemExtra}
     />
   );

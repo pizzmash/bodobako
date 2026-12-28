@@ -10,6 +10,7 @@ import { hellapagosDefinition } from "./hellapagos/definition.js";
 import { hyperRobotDefinition } from "./hyper-robot/definition.js";
 import { nanaDefinition } from "./nana/index.js";
 import { nyaMensDefinition } from "./nyamens/index.js";
+import { quacksDefinition } from "./quacks/definition.js";
 import { sonicRestaurantGame } from "./sonic-restaurant/index.js";
 import { timeBombDefinition } from "./time-bomb/definition.js";
 
@@ -28,6 +29,7 @@ const games = {
   bluffit: bluffitDefinition,
   hellapagos: hellapagosDefinition,
   "time-bomb": timeBombDefinition,
+  quacks: quacksDefinition,
 } satisfies Record<string, GameDefinition>;
 
 export type GameDefinitionMap = typeof games;

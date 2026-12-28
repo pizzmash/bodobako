@@ -91,3 +91,4 @@ export type {
   HellapagosNeed, HellapagosPhase, HellapagosSeat, HellapagosState, HellapagosView, HellapagosWeather,
 } from "./games/hellapagos/types.js";
 export * as hellapagos from "./games/hellapagos/common.js";
+export * as quacks from "./games/quacks/public.js";

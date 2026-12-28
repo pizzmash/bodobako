@@ -22,6 +22,7 @@ export const Z = {
 
   cyLandscape: -1, // コヨーテ背景装飾
   cyStickyStatus: 1, // コヨーテのスクロール領域内の現在の宣言
+  qsZoomControls: 1, // クアックサルバーの鍋の拡大操作を、移動する図より手前に置く
 
   // モバイルタブバー用
   gameMobileTab: 25,

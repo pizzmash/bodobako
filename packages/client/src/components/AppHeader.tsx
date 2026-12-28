@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useRoom } from "../context/RoomContext";
+import { getGameUI } from "../games/registry";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useSoundSettings } from "../hooks/useSoundSettings";
 import { MAX_PLAYER_NAME_LENGTH } from "../lib/constants";
@@ -26,7 +27,7 @@ export function AppHeader({ onMenuClick, directEntry }: AppHeaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
-  const { muted, toggleMute } = useSoundSettings();
+  const { muted, toggleMute } = useSoundSettings(room ? getGameUI(room.gameId)?.mutedByDefault : false);
   const mobile = useIsMobile();
   const gameDef = room ? getGameDefinition(room.gameId) : null;
   const inGame = room?.status === "playing" || room?.status === "finished";

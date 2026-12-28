@@ -24,6 +24,8 @@
 ## 状態の復元
 
 - 全員共通の RoomInfo の gameState は互換用の null。開始・更新・復帰の本体は同じプレイヤー別変換を使う。結果の参加者一覧は退出者の名前も表示できるよう終了時に保持する。
+- [クアックサルバー](games/quacks.md)のようにゲーム定義で `roomOptions.showReconnectingSeats` を有効にした対戦では、最後の接続が切れたときも `room:updated` を送り、`reconnectingPlayerIds` に復帰待ちの席のIDを載せる。ルールの判断番号や対戦の更新番号は変えない。手が不成立なら `getMoveError` で指定された理由を送信者だけに返す。
+- `roomOptions.unrankedOnForfeit` が有効なら、途中終了の結果は `ranking: null` と退出者を返す。`roomOptions.requireRematchRequests` が有効なら、希望者が0人のときも、再戦にはホストを含む最低参加人数の希望が必要。
 - 入室後の通信再開では socket が `session:reconnect` を明示的に送り、対応する ack の RoomSnapshot を RoomContext に渡す。ページ再読み込みとロビーからの `room:join` も同じ復元処理を使う。接続直後の固定 ID の ack は個別リクエストへの応答と区別する。本人の席は作成時の HTTP 応答または本人用のスナップショットで確定する。
 - [ニャーメンズ](games/nyamens.md)の補充の自動確認や[ハイパーロボット](games/hyper-robot.md)の移動では、送信前に RoomContext の `isSessionCurrent()` で現在の接続に対応する局面かを確認する。通信再開後は本人用の状態が復元されるまで待つ。同じ局面に復帰したときも、通常のルーム更新と区別できる。
 - 通信断後の自動復帰には `resume=1` を付ける。その席やルームがなくなった場合は Worker から理由付きの `room:left` を返し、再接続を終了する。初めての入室や、ロビーからの参加ではこの指定を使わない。
