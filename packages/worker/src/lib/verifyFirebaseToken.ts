@@ -3,6 +3,8 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 const FIREBASE_JWKS_URL =
   "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
+export const ROOM_AUTH_ERROR = "ログイン情報を確認できませんでした。ページを再読み込みして、もう一度お試しください。";
+
 export interface VerifiedFirebaseToken {
   uid: string;
   email?: string;

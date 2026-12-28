@@ -87,34 +87,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsAuthLoading(false);
       return;
     }
+    let revision = 0;
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
+      const current = ++revision;
       setFirebaseUser(user);
       if (user) {
-        const token = await user.getIdToken();
-        setIdToken(token);
-        // プロフィールを UserRegistry から取得
+        // 初回の復元後にサインインした場合も、トークンの取得中から入室を待たせる。
         setIsProfileLoading(true);
+        let token: string | null = null;
         try {
-          const res = await fetch(`${API_BASE}/users/me`, {
+          token = await user.getIdToken();
+          if (current !== revision) return;
+          setIdToken(token);
+          let res = await fetch(`${API_BASE}/users/me`, {
             headers: { Authorization: `Bearer ${token}` },
           });
-          if (res.ok) {
-            const existing = await res.json() as UserProfile;
-            applyProfile(existing);
-          } else if (res.status === 404) {
+          if (current !== revision) return;
+          if (res.status === 404) {
             // 未登録 → Google 表示名・photoURL をデフォルトとして登録
             const defaultName = user.displayName?.slice(0, 20) ?? "ゲスト";
-            const putRes = await fetch(`${API_BASE}/users/me`, {
+            res = await fetch(`${API_BASE}/users/me`, {
               method: "PUT",
               headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
               body: JSON.stringify({ displayName: defaultName, photoURL: user.photoURL ?? "" }),
             });
-            if (putRes.ok) applyProfile(await putRes.json() as UserProfile);
+          }
+          if (res.ok) {
+            const profile = await res.json() as UserProfile;
+            if (current === revision) applyProfile(profile);
           }
         } catch {
-          // ネットワークエラー等は無視（匿名でも続行できる）
-        } finally {
-          setIsProfileLoading(false);
+          // プロフィールだけの取得失敗では、取得済みの本人のトークンを維持する。
+          if (!token && current === revision) setIdToken(null);
         }
       } else {
         setIdToken(null);
@@ -125,10 +129,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setFavoriteGames([]);
         localStorage.removeItem("favoriteGames");
       }
-      setIsAuthLoading(false);
+      // 更新中に別の認証通知が来た場合は、最新の処理だけが入室待ちを解除する。
+      if (current === revision) {
+        setIsProfileLoading(false);
+        setIsAuthLoading(false);
+      }
     });
 
-    return () => unsubscribe();
+    return () => {
+      revision++;
+      unsubscribe();
+    };
   }, []);
 
   const signInWithGoogle = useCallback(async () => {

@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { RoomSession } from "./RoomSession.js";
 import * as r2UserStorage from "./lib/r2UserStorage.js";
-import { verifyFirebaseToken } from "./lib/verifyFirebaseToken.js";
+import { ROOM_AUTH_ERROR, verifyFirebaseToken } from "./lib/verifyFirebaseToken.js";
 
 export { RoomSession };
 
@@ -33,7 +33,7 @@ app.get("/health", (c) => c.json({ ok: true }));
 
 // ---------------------------------------------------------------------------
 // ルーム作成
-// POST /rooms  body: { playerName, gameId, sessionToken }
+// POST /rooms  body: { playerName, gameId, sessionToken, idToken? }
 // ---------------------------------------------------------------------------
 app.post("/rooms", async (c) => {
   let body: unknown;
@@ -66,11 +66,13 @@ app.post("/rooms", async (c) => {
 
   const trimmedPlayerName = playerName.trim();
   const trimmedGameId = gameId.trim();
-  // idToken が提供された場合は Firebase で検証して userId を取得
+  // ログイン情報を確認できないまま、ゲストとしてホストの席を作らない。
   let userId: string | undefined;
-  if (typeof idToken === "string" && idToken) {
+  if (idToken !== undefined) {
+    if (typeof idToken !== "string" || !idToken) return c.json({ error: ROOM_AUTH_ERROR }, 401);
     const verified = await verifyFirebaseToken(idToken, c.env.FIREBASE_PROJECT_ID);
-    if (verified) userId = verified.uid;
+    if (!verified) return c.json({ error: ROOM_AUTH_ERROR }, 401);
+    userId = verified.uid;
   }
 
   // 重複しないコードを生成（RoomSession の /exists で確認）

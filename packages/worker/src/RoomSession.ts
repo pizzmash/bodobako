@@ -9,7 +9,7 @@ import type {
     WsServerMessage,
 } from "@bodobako/shared";
 import { getGameDefinition, resolveStoredGameId } from "@bodobako/shared";
-import { verifyFirebaseToken } from "./lib/verifyFirebaseToken.js";
+import { ROOM_AUTH_ERROR, verifyFirebaseToken } from "./lib/verifyFirebaseToken.js";
 
 const DEFAULT_DISCONNECT_GRACE_MS = 30_000;
 
@@ -432,6 +432,10 @@ export class RoomSession implements DurableObject {
     if (existingId) {
       // ロビーでコードを入力し直した同じ席も、再読込と同じ視界に戻す。
       this.sendAck(ws, msg.reqId, this.snapshot(existingId), true);
+      return;
+    }
+    if (msg.idToken !== undefined && !userId) {
+      this.sendAck(ws, msg.reqId, { error: ROOM_AUTH_ERROR }, false);
       return;
     }
     if (this.room.status !== "waiting") {

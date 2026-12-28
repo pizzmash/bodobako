@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useBlocker, useNavigate, useParams } from "react-router-dom";
 import { useRoom } from "../context/RoomContext";
 import { Z } from "../styles/tokens";
+import { ParticipantProfilesContext, useParticipantProfiles } from "./AppHeader/hooks/useParticipantProfiles";
 import { GameView } from "./GameView";
 import { Room } from "./Room";
 import { Action } from "./ui/Action";
@@ -22,6 +23,7 @@ export function RoomPage() {
   const {
     playerName,
     room,
+    resultPlayers,
     isCreatingRoom,
     connectToRoom,
     proceedLeave,
@@ -30,6 +32,7 @@ export function RoomPage() {
     forfeitNotification,
     clearForfeitNotification,
   } = useRoom();
+  const profiles = useParticipantProfiles(resultPlayers ?? room?.players ?? null);
   // マウント時点で room が既にセットされていれば接続済みとみなす
   // （joinRoom 等で room がセットされた後に RoomPage がマウントされるケースに対応）
   const connectAttempted = useRef(room !== null);
@@ -83,19 +86,12 @@ export function RoomPage() {
     </div>
   ) : null;
 
-  // ゲーム中 or 終了
-  if (room && (room.status === "playing" || room.status === "finished")) {
+  if (room) {
     return (
-      <>
-        {toast}
-        <GameView />
-      </>
+      <ParticipantProfilesContext.Provider value={profiles}>
+        {room.status === "waiting" ? <Room /> : <>{toast}<GameView /></>}
+      </ParticipantProfilesContext.Provider>
     );
-  }
-
-  // 待機室 → Room モーダルのみ（Lobby は Layout 側で常時表示中）
-  if (room?.status === "waiting") {
-    return <Room />;
   }
 
   if (errorMsg) {
