@@ -106,8 +106,8 @@ function Introduction({ directCode }: { directCode?: string }) {
           key={joining ? "table" : "pieces"}
           width={joining ? 1120 : 1536}
           height={joining ? 560 : 1024}
-          src={joining ? "/lobby/table.webp" : "/lobby/pieces.webp"}
-          srcSet={joining ? undefined : "/lobby/pieces-small.webp 768w, /lobby/pieces.webp 1536w"}
+          src={joining ? "/lobby/table-alpha.webp" : "/lobby/pieces-alpha.webp"}
+          srcSet={joining ? undefined : "/lobby/pieces-small-alpha.webp 768w, /lobby/pieces-alpha.webp 1536w"}
           sizes="(min-width: 735px) min(44vw, 520px), min(87.5vw, 410px)"
           fetchPriority="high"
           alt=""

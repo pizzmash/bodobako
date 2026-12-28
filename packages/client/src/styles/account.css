@@ -14,7 +14,7 @@
   .bb-drawer .bb-modal-head {
     position: sticky;
     top: 0;
-    background-color: white;
+    background-color: var(--panel);
     margin-bottom: 0;
     padding-block: 12px;
     margin-inline-end: -4px;
@@ -51,7 +51,7 @@
     padding: 4px;
     border-radius: 16px;
     border: 1px solid var(--line);
-    background: white;
+    background: var(--panel);
     box-shadow: 0 8px 32px #0002;
   }
   .bb-photo-menu button {
@@ -116,7 +116,7 @@
   .bb-picker .bb-modal-head {
     position: sticky;
     top: 0;
-    background-color: white;
+    background-color: var(--panel);
     padding-block: 12px;
     margin-bottom: 8px;
   }
@@ -132,13 +132,13 @@
   .bb-friend .bb-action[data-kind="icon"] {
     --label: var(--error);
     --fill: transparent;
-    --over: #fff0f0;
+    --over: light-dark(#fff0f0, #4c292b);
   }
   @media (hover: hover) and (pointer: fine) {
     .bb-tabs button:hover { color: var(--ink); }
     .bb-photo-menu button:hover { background-color: var(--surface); }
     .bb-pattern[aria-pressed="false"]:hover .bb-pattern-sample,
-    .bb-swatch input:not(:checked):hover + span { border-color: #727279; }
+    .bb-swatch input:not(:checked):hover + span { border-color: light-dark(#727279, #a3acb9); }
   }
   @media (prefers-reduced-motion: no-preference) {
     .bb-drawer[open] { animation: bb-drawer-in 320ms cubic-bezier(.22, .68, .21, 1); }

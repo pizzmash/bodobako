@@ -18,8 +18,8 @@ export default function HellapagosPlayerSlot({ playerId }: PlayerSlotProps) {
     if (b.phase === "rescue") pendingLabel = "指名への返答待ち";
   }
   return (
-    <div className="mt-1 text-xs text-slate-600 leading-relaxed">
-      <strong className="text-teal-800">
+    <div className="mt-1 text-xs leading-relaxed">
+      <strong className="bb-seat-success">
         {i + 1}番席{" "}
         {b.leader === i && (
           <>
@@ -29,12 +29,12 @@ export default function HellapagosPlayerSlot({ playerId }: PlayerSlotProps) {
       </strong>
       <div>{seatStatus(v, i)}</div>
       {v.equipment[i].map((kind, n) => (
-        <div key={n} title={hellapagosCards[kind].effect} className="text-teal-800">
+        <div key={n} title={hellapagosCards[kind].effect} className="bb-seat-success">
           {hellapagosCards[kind].name} · {hellapagosCards[kind].hint}
         </div>
       ))}
       {hellapagos.pending(b).includes(i) ? (
-        <b className="text-amber-800">{pendingLabel}</b>
+        <b className="bb-seat-warning">{pendingLabel}</b>
       ) : (
         b.ballot?.submitted.includes(i) && <b>投票済み</b>
       )}

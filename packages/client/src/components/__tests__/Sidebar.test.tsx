@@ -39,6 +39,9 @@ it("プロフィールの表示名と色・背景を別々に保存し、背景�
 
   expect(screen.getByRole<HTMLInputElement>("radio", { name: "カラー ティール" }).checked).toBe(true);
   expect(screen.getByRole("button", { name: "ドット" }).getAttribute("aria-pressed")).toBe("true");
+  const preview = screen.getByText("みずたま").closest<HTMLElement>(".bb-seat")!;
+  expect(preview.style.backgroundImage).toContain("radial-gradient");
+  expect(preview.style.getPropertyValue("--bb-seat-color")).toBe("#14b8a6");
   fireEvent.click(screen.getByRole("radio", { name: "カラー オレンジ" }));
   const more = screen.getByRole("button", { name: "その他のパターン" });
   fireEvent.click(more);
@@ -49,6 +52,9 @@ it("プロフィールの表示名と色・背景を別々に保存し、背景�
 
   fireEvent.click(more);
   fireEvent.click(within(picker()).getByRole("button", { name: "No.0589" }));
+  expect(preview.style.backgroundImage).toBe("");
+  expect(preview.style.getPropertyValue("--bb-seat-color")).toBe("#f97316");
+  expect(preview.querySelector<HTMLElement>(".bb-seat-pattern")?.style.backgroundImage).toContain("svg-pattern0589.svg");
   fireEvent.click(screen.getByRole("button", { name: "プレイヤーカードを保存する" }));
   await waitFor(() => expect(user.updateCardStyle).toHaveBeenCalledWith({
     accentColor: "#f97316", bgPattern: "svg-pattern0589",

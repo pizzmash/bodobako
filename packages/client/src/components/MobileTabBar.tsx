@@ -21,7 +21,7 @@ export function MobileTabBar({ position, activeTab, onTabChange }: MobileTabBarP
   return (
     <div
       className={clsx(
-        "bb bb-game-tabs fixed bottom-0 right-0 flex bg-white border-[var(--line)]",
+        "bb bb-game-tabs fixed bottom-0 right-0 flex bg-[var(--bb-canvas)] border-[var(--line)]",
         side ? "flex-col border-l" : "left-0 border-t",
       )}
       style={{

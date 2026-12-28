@@ -258,7 +258,7 @@ export function GameSidebarContent({
       {activePlayer && (
         <div
           ref={popoverRef}
-          className="fixed rounded-2xl border border-[var(--line)] bg-white p-4 shadow-lg"
+          className="fixed rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 shadow-lg"
           style={{
             right: "calc(var(--sidebar-right-offset, 0px) + 8px)",
             top: `min(${popoverTop}px, calc(100dvh - 200px))`,

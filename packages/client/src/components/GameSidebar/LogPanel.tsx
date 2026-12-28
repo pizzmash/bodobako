@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { GameLogItem } from "../../hooks/useGameLog";
-import { PLAYER_COLORS } from "../../lib/color";
+import { PLAYER_COLORS, playerLabelColor } from "../../lib/color";
 
 function getPlayerColor(
   playerId: string,
@@ -53,7 +53,7 @@ export function LogPanel({
             {entry.tag && (
               <span
                 className="font-extrabold mr-1.5"
-                style={{ color: entry.tagColor ?? "#64748b" }}
+                style={{ color: playerLabelColor(entry.tagColor ?? "#64748b") }}
               >
                 [{entry.tag}]
               </span>

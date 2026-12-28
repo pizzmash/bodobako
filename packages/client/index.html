@@ -3,6 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // 最初の描画から保存した配色を使う。未指定なら端末の設定に従う。
+      try {
+        const theme = localStorage.getItem("bodobako:theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {
+        // ストレージが使えない環境では自動のままにする。
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/mark.svg" />
     <link rel="stylesheet" href="/src/index.css" />
     <title>ボド箱</title>
@@ -13,7 +22,7 @@
         <main class="bb bb-hero bb-width bb-grid">
           <h1>ボド箱</h1>
           <div class="bb-hero-art">
-            <img src="/lobby/pieces-small.webp" width="768" height="512" alt="" />
+            <img src="/lobby/pieces-small-alpha.webp" width="768" height="512" alt="" />
           </div>
           <div class="bb-hero-controls">
             <p>遊ぶには、JavaScriptを有効にしてページを再読み込みしてください。</p>

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="36 0 94 36">
-  <g fill="none" stroke="#193967" stroke-linejoin="round" stroke-linecap="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="36 0 94 36" color="#193967">
+  <g id="wordmark" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
     <path stroke-width="5.6" d="M42 14H67M55 6V27Q55 30 52 30H50M46 21L42 28M63 21L67 28M78 6V30M79 15Q87 17 94 21"/>
     <path stroke-width="4.8" d="M62 6h.01M68 5h.01M88 6h.01M94 5h.01"/>
     <path stroke-width="3.55" d="M106 4L102 10M105 6H113M110 7L111 10M119 4L116 10M118 6H127M123 7L124 10M102 17H113M108 13V31M108 18L101 27M109 19L113 23"/>

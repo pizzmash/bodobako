@@ -34,7 +34,7 @@ export function BlokusPlayerSlot({ playerId: slotPlayerId }: PlayerSlotProps) {
               className="inline-block w-2 h-2 rounded-sm shrink-0"
               style={{ background: accentColor }}
             />
-            <span className="text-[0.68rem] text-slate-500">{remaining}マス</span>
+            <span className="text-[0.68rem] bb-seat-note">{remaining}マス</span>
           </span>
         );
       })}

@@ -19,6 +19,6 @@ export function SonicRestaurantPlayerSlot({ playerId: slotPlayerId }: PlayerSlot
   }
 
   return (
-    <span className="text-xs text-slate-500 mt-0.5">残り {handCount}枚</span>
+    <span className="text-xs bb-seat-note mt-0.5">残り {handCount}枚</span>
   );
 }

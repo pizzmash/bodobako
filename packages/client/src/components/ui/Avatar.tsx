@@ -38,7 +38,7 @@ export function Avatar({ photoURL, displayName, size = 32, variant = "game" }: A
     <span
       style={avatarStyle}
       className={`flex h-[var(--avatar-size)] w-[var(--avatar-size)] shrink-0 items-center justify-center overflow-hidden rounded-full ${
-        variant === "account" ? "bg-[#e8e8ed] text-[#454549]" : "border border-indigo-300/35 bg-white/90 text-indigo-500"
+        variant === "account" ? "bb-avatar" : "border border-indigo-300/35 bg-white/90 text-indigo-500"
       }`}
     >
       {photoURL && photoURL !== failedURL ? (

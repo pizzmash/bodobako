@@ -18,6 +18,11 @@
   .nana-field-card { transition: transform 0.15s ease, box-shadow 0.15s ease; }
   .nana-field-card.clickable:hover { transform: translateY(-8px); box-shadow: 0 12px 24px rgba(244,157,37,0.35) !important; }
   .nana-minmax-btn { transition: background 0.15s, border-color 0.15s, transform 0.1s; }
+  .bb-seat-detail .nana-minmax-btn {
+    background-color: var(--seat-field);
+    border-color: light-dark(#e5e7eb, var(--seat-border));
+    color: light-dark(#1e293b, var(--ink));
+  }
   .nana-minmax-btn:hover:not(:disabled) { background: rgba(244,157,37,0.15) !important; border-color: #f49d25 !important; transform: translateY(-1px); }
   .nana-minmax-btn:active:not(:disabled) { transform: translateY(0); }
   .nana-minmax-btn:disabled { opacity: 0.4; cursor: not-allowed; }
