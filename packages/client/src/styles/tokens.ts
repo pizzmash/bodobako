@@ -33,7 +33,6 @@ export const Z = {
   srPlayerInfo: 10,
   srHandArea: 50,
   srScrollBtn: 60,
-  srCountdownOverlay: 9997,
   srCountdown: 9998,
 
   // ブロックスゲーム内ボードセル z-index（ボードの stacking context 内）

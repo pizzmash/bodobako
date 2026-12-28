@@ -9,10 +9,8 @@ export const C = {
   primary: "#d74242",
   accentYellow: "#ffcc00",
   white: "#ffffff",
-  gray50: "#f9fafb",
   gray100: "#f3f4f6",
   gray200: "#e5e7eb",
-  gray500: "#6b7280",
   gray700: "#374151",
   gray900: "#111827",
 } as const;
@@ -118,28 +116,6 @@ export const styles: Record<string, CSSProperties> = {
     fontWeight: 800,
     fontStyle: "italic",
     color: C.gray700,
-  },
-
-  menuItemActive: {
-    backgroundColor: `${C.primary}0D`, // 5% opacity
-    border: `1px solid ${C.primary}33`, // 20% opacity
-  },
-
-  menuItemInactive: {
-    backgroundColor: C.gray50,
-    border: "1px solid transparent",
-    opacity: 0.5,
-  },
-
-  badgeActive: {
-    backgroundColor: C.primary,
-    color: C.white,
-    animation: "sr-pulse 1.5s ease-in-out infinite",
-  },
-
-  badgeInactive: {
-    backgroundColor: C.gray200,
-    color: C.gray500,
   },
 
   // 中央テーブル（動的な色定数を使用）
