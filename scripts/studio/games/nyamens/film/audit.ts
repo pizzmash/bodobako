@@ -10,7 +10,29 @@ import type { Replay } from "../replay.js";
 import { Director } from "./director.js";
 import { artwork } from "./art.js";
 import { visualVersion } from "./render.js";
-import { type Shot, type Clip, contact, readings, stepLength, subtitles, timeline, trial, trialVote } from "./script.js";
+import { type Shot, type Clip, contact, readings, stepLength, subtitles, timeline, variant, trialVote, rollFrame } from "./script.js";
+
+// 補充中に引いた順と、当番が実際に処理する順は異なる。どちらも turn で照合する。
+export function eventsInFilm(r: Replay, edit: Shot[]) {
+  const start=edit.findIndex(c=>c.scene==="title");
+  const draws=r.rounds.flatMap((row,i)=>{
+    const key=r.positions[i+1].drawnCard;
+    if(typeof key!=="string"||row.steps[0]?.move.type!=="draw-card")return [];
+    const index=edit.findIndex((c,j)=>j>start&&c.turn===i+1&&(c.scene==="draw"||c.scene==="queue"));
+    return [{turn:i+1,key,index}];
+  });
+  const actions=r.rounds.flatMap((row,i)=>{
+    const step=row.steps[0], wolf=step?.move.type==="confirm-submission"&&r.positions[i].okamiActive;
+    const key=wolf?"okami":step?.move.type==="tuning-swap"?"tuning":step?.move.type==="shirokuma-target"?"shirokuma":null;
+    if(!key)return [];
+    let first=i;
+    while(first>0 && ["select","talk","confirm"].includes(r.rounds[first-1].stage))first--;
+    const index=edit.findIndex((c,j)=>j>start&&c.scene==="event"&&c.event===key&&
+      (c.position??c.turn)>=first&&(c.position??c.turn)<=i);
+    return [{turn:i+1,key,index}];
+  });
+  return {draws,actions};
+}
 
 // 重複する予告や「もしも」のカットを含めず、本編だけで実際の判定を追えるか調べる。
 export function coverage(r: Replay, edit: Shot[]) {
@@ -36,20 +58,27 @@ export function coverage(r: Replay, edit: Shot[]) {
     [{index,opened:c.opened}]:[]);
   const roles=edit.findIndex(c=>c.scene==="roles");
   const result=edit.findIndex(c=>c.scene==="result");
+  const spectator=edit.findIndex(c=>c.scene==="lineup"&&!c.concealed);
+  const events=eventsInFilm(r,edit);
+  const lessons=edit.flatMap(c=>c.lesson?[c.lesson]:[]);
   const missing=actions.filter(v=>v.index<0).map(v=>v.turn);
   const disclosed=edit.findIndex(c=>c.show==="owners" || c.source==="review" || r.rounds[c.turn-1]?.stage==="salon");
   const vote=r.rounds.find(row=>row.stage==="vote");
   const votes=vote?.steps.length??0;
   const shown=Math.max(0,...openings.filter(a=>a.index<roles).map(a=>a.opened));
   const hypotheticals=edit.flatMap((c,index)=>{
-    const state=c.alternate?trial(r.positions[c.turn-1],c.alternate):c.assume?trialVote(r,c.turn,c.assume):null;
+    const state=c.alternate?variant(r.positions[c.turn-1],c):c.assume?trialVote(r,c.turn,c.assume):null;
     return state?[{index,turn:c.turn,phase:state.phase,track:state.track,result:state.result,votes:state.votes}]:[];
   });
   const omitted=r.ids.filter(id=>!edit.some(c=>c.speaker===id && c.source==="publicSpeech"));
+  const unshownHands=r.ids.filter(id=>!edit.some(c=>c.scene==="intent" && (c.focus??c.speaker)===id));
+  const missingEvents=[...events.draws,...events.actions].filter(e=>e.index<0).map(e=>e.turn);
+  const outOfOrder=edit.flatMap((c,i)=>i<spectator&&!c.concealed&&["intent","suspects","submit","choice"].includes(c.scene)?[i]:[]);
   const summary={actions:actions.length,rolls:actions.filter(a=>a.scene==="roll").length,
     placements:actions.filter(a=>a.scene==="place").length,exchanges:actions.filter(a=>a.scene==="swap").length,
-    missing,votes,shown,roles,result,omitted,earlyDisclosure:disclosed>=0 && disclosed<roles};
-  return {summary,actions,openings,hypotheticals};
+    missing,votes,shown,roles,result,omitted,earlyDisclosure:disclosed>=0 && disclosed<roles,
+    spectator,unshownHands,missingEvents,outOfOrder};
+  return {summary,actions,openings,hypotheticals,events,lessons};
 }
 
 export async function audit(r: Replay, name: string, mode?:string) {
@@ -80,6 +109,8 @@ export async function audit(r: Replay, name: string, mode?:string) {
     const {missing,votes,shown,roles,result,omitted,earlyDisclosure}=cover.summary;
     assert(!missing.length && votes===shown && roles>=0 && roles<result && !omitted.length && !earlyDisclosure,
       "本編の省略箇所と役職の開示順を確認してください");
+    const {spectator,outOfOrder}=cover.summary;
+    if(spectator>=0) assert(!outOfOrder.length,"観戦用の表示を説明してから内訳を見せてください");
     console.log("ゲームの判定",cover.summary);
   }
   const director=new Director(r,await artwork(root));
@@ -97,7 +128,9 @@ export async function audit(r: Replay, name: string, mode?:string) {
       const step=stepLength(c);
       for(let j=0;j<=(c.end??c.turn)-c.turn;j++)marks.add(j*step+contact(step));
     }
-    if(["roll","swap","open","ballot","roles"].includes(c.scene)){
+    if(c.scene==="roll")marks.add(rollFrame);
+    if(c.cue!==undefined)marks.add(Math.min(c.frames-1,c.cues[c.cue].begin+15));
+    if(["roll","swap","open","ballot","roles","mix","draw"].includes(c.scene)){
       marks.add(0);
       for(const a of c.sounds)marks.add(a.frame);
     }

@@ -2,13 +2,15 @@ import { type Piece, isPiece } from "../../../core/film/cast.js";
 import { type Paint, gold, clamp, ease, pop } from "../../../core/film/paint.js";
 import { type State, duty, lane } from "../game.js";
 import type { Replay } from "../replay.js";
-import { type Art, bright, card, center, col, copper, coral, deep, graphic, ink, jade, lerp, mascot, name, plate, screw, smooth, stroke, tag } from "./art.js";
+import { type Art, arrow, bright, card, center, col, copper, coral, deep, graphic, ink, jade, lerp, mascot, name, plate, screw, smooth, stroke, tag } from "./art.js";
 import { contact, flipFrame, stepLength, swapFrame, type Clip } from "./script.js";
 
 export interface Frame {
   d: Paint; r: Replay; c: Clip; art: Art; f: number; time: number; s: State; before: State;
   level: number; ids: Piece[];
 }
+
+export const cueStart=({c}:Frame)=>c.cue===undefined?0:c.cues[c.cue].begin;
 
 export function progress(s: State) { return s.track.up.length+s.track.down.length+s.burnedCards.length; }
 
@@ -29,7 +31,7 @@ export function header({d,c,s,before}: Frame, label: string, hud = true, active 
     const left=w+(hasDuty?255:10), end=hud?973:1410;
     const size=Math.min(293,end-left);
     d.rect(left,31,size,65,deep,22,"#acd8e1",2);
-    d.text("同時発言",left+size/2,62,40,"#bcf1f4","center","Heavy",size-17);
+    d.text("みんなの提案",left+size/2,62,40,"#bcf1f4","center","Heavy",size-17);
   }
   if (!hud) return;
   const values=[s.track.up.at(-1),s.track.recycleBox,s.track.down.at(-1)];
@@ -91,14 +93,15 @@ export function repair(fr: Frame) {
   const show=placing ? r.positions[flying?t-1:t] : swap && f<swapFrame ? before : s;
   const key=move?.type==="place-card" ? move.destination : move?.type==="tuning-swap" ? move.trackChoice : "";
   const prev=placing ? source : opening||swap ? before : s;
-  const focus = (c.focus ?? duty(prev)) as Piece;
-  const head=opening?"一斉公開":swap?"チューニング":placing?"修理":"修理台";
+  const focus = (c.focus ?? (isPiece(c.speaker)?c.speaker:duty(prev))) as Piece;
+  const isDuty = focus===duty(prev);
+  const head=c.scene==="board"&&c.target?"提案":opening?"一斉公開":swap?"チューニング":placing?"修理":"修理台";
   header({...fr,s:prev},head,false,false);
   d.text(c.title??(swap?"手札と交換":opening?(move?.type==="shirokuma-target"?"無作為に１枚":"誰の札かは秘密"):placing?"当番が１枚ずつ配置":"公開された札"),
     1127,68,60,bright,"center","Heavy",1320);
-  rack(d,show,placing||swap?key:"",flash,swap && f<swapFrame ? key:undefined);
-  mascot(d,focus,263,518,347,{time,face:.68,mood:c.mood,level,tilt:flying?-.037:0},true);
-  tag(d,focus,263,590,70,true);
+  rack(d,show,placing||swap?key:c.target&&f>=cueStart(fr)?c.target:"",flash,swap && f<swapFrame ? key:undefined);
+  mascot(d,focus,263,518,347,{time,face:.68,mood:c.mood,level,tilt:flying?-.037:0},isDuty);
+  tag(d,focus,263,590,70,isDuty);
   if (swap && move?.type==="tuning-swap") {
     const p=smooth((f-3)/(swapFrame-3)),old=before.track[move.trackChoice].at(-1)!;
     const x=slot(move.trackChoice),dx=1118;
@@ -122,6 +125,21 @@ export function repair(fr: Frame) {
       }
       const fade=opening?Math.max(0,1-f/8):0;
       card(d,v,lerp(x2,midpoint,fade),cy,width,fade*(i-2)*.11,opening?-Math.cos(p*Math.PI):1,c.feature===v?gold:undefined);
+    }
+    if(c.scene==="board"&&!cards.length){
+      const up=show.track.up.at(-1),down=show.track.down.at(-1);
+      const text=[up===undefined?"どの数字もＯＫ":up===30?"置けない":(up+1)+" 以上",
+        show.track.recycleBox===null?"空き１枚":"使用中",down===undefined?"どの数字もＯＫ":down===1?"置けない":(down-1)+" 以下"];
+      for(const [j,k] of ["up","recycle","down"].entries()){
+        const hue=[jade,gold,copper][j],x=slot(k);
+        arrow(d,x,569,x,505,hue,15);
+        d.text(text[j],x,648,61,hue,"center","Heavy",335);
+      }
+    }
+    if(c.scene==="board"&&c.target&&c.feature&&f>=cueStart(fr)){
+      const dest=slot(c.target), x=center(cards.indexOf(c.feature),cards.length,width+34,midpoint);
+      const a=cy-width*.72, k=ease((f-cueStart(fr))/11), y=443;
+      arrow(d,x,a,lerp(x,dest,k),lerp(a,y,k),gold,17);
     }
     if (flying && move?.type==="place-card") {
       const x=center(cards.indexOf(move.card),cards.length,width+34,midpoint);

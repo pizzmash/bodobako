@@ -227,3 +227,15 @@ export function graphic(d: Paint, art: Art, key: string, x: number, y: number, w
   const h=w*img.height/img.width;
   d.g.drawImage(img,x-w/2,y-h/2,w,h);
 }
+
+export function arrow(d:Paint,x:number,y:number,x2:number,y2:number,color:string,size=13){
+  d.group(()=>{
+    const a=Math.atan2(y2-y,x2-x), len=Math.hypot(y2-y,x2-x);
+    if(len<size*2.5)return;
+    d.g.translate(x,y);d.g.rotate(a);
+    stroke(d,[0,0,len-size*1.6,0],deep,size*1.62);
+    d.shape([len+4,0,len-size*2.93,-size*1.92,len-size*2.93,size*1.92],deep);
+    stroke(d,[0,0,len-size*1.65,0],color,size);
+    d.shape([len,0,len-size*2.68,-size*1.53,len-size*2.68,size*1.53],color);
+  });
+}

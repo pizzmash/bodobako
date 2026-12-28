@@ -5,6 +5,9 @@ import { duty, eventName, game } from "../game.js";
 import type { Replay } from "../replay.js";
 import { type Art, backdrop, bright, card, center, col, copper, coral, deep, graphic, jade, mascot, name, plate,
   tag } from "./art.js";
+import { lesson } from "./lessons.js";
+import { drawCard, eventChoice, intent, lineup, statements, submission, suspects } from "./spotlight.js";
+import { changes, choice, route } from "./paths.js";
 import { die } from "./die.js";
 import { flipFrame, remaining, rollFrame, scope, trial, trialVote, type Clip } from "./script.js";
 import { closeUp, counter, group, header, progress, repair, type Frame } from "./table.js";
@@ -291,7 +294,7 @@ export class Director {
     const s=r.positions[c.position], before=r.positions[c.turn-1]??s;
     const fr: Frame={d,r,c,f,s,before,art,time,ids:r.ids as Piece[],
       level:c.speaker==="NARRATOR" ? 0 : c.amplitude[f-c.lead]??0};
-    const noHud=["title","goal","order","roles","ballot","result","credits"].includes(c.scene) || c.show==="blind";
+    const noHud=["title","goal","order","roles","ballot","result","credits","lesson","lineup"].includes(c.scene) || c.show==="blind";
     const action=["open","place","board","swap"].includes(c.scene);
     let status=c.scene==="roll"&&f<rollFrame ? before : s;
     if(c.scene==="place"){
@@ -299,6 +302,7 @@ export class Director {
       const i=Math.min(Math.floor(f/step),(c.end??c.turn)-c.turn);
       status=r.positions[c.turn+i-Number(f-i*step<Math.round(step*.64))];
     }else if(c.scene==="open"&&f<flipFrame || c.scene==="swap"&&f<24)status=before;
+    if(c.scene==="draw"&&f<17)status=before;
     backdrop(d,art,time,!!c.night,noHud?-1:progress(status));
     if (action) status=repair(fr);
     else if (["title","seats"].includes(c.scene)) group(fr);
@@ -306,6 +310,17 @@ export class Director {
     else if (["goal","order","roll","event","queue"].includes(c.scene)) info(fr);
     else if (["risk","case","reserve"].includes(c.scene)) evidence(fr);
     else if (["ballot","roles","result"].includes(c.scene)) result(fr);
+    else if (c.scene==="lesson") lesson(fr);
+    else if (c.scene==="lineup") lineup(fr);
+    else if (c.scene==="intent") intent(fr);
+    else if (c.scene==="submit"||c.scene==="mix") submission(fr);
+    else if (c.scene==="suspects") suspects(fr);
+    else if (c.scene==="eventChoice") eventChoice(fr);
+    else if (c.scene==="draw") drawCard(fr);
+    else if (c.scene==="duo") statements(fr);
+    else if (c.scene==="choice") choice(fr);
+    else if (c.scene==="route") route(fr);
+    else if (c.scene==="impact") changes(fr);
     else if (c.scene==="credits") {
       d.text("ニャーメンズ",960,129,90,gold,"center","Display");
       for (const [i,id] of fr.ids.entries()){

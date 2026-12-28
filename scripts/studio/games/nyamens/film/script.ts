@@ -8,15 +8,17 @@ import { game, valid, type Move, type State } from "../game.js";
 import type { Reply } from "../match.js";
 import type { Replay } from "../replay.js";
 import { name } from "./art.js";
+import { checkView, substitute, type ViewShot } from "./view.js";
 
 export const scenes = ["title", "goal", "order", "seats", "pair", "close", "hand", "roll", "open",
-  "board", "place", "queue", "event", "swap", "reserve", "risk", "case", "ballot", "roles", "result", "credits"] as const;
+  "board", "place", "queue", "event", "swap", "reserve", "risk", "case", "ballot", "roles", "result", "credits",
+  "lesson", "lineup", "intent", "submit", "mix", "draw", "route", "impact", "suspects", "duo","choice","eventChoice"] as const;
 export type Scene = typeof scenes[number];
 export const effects = ["dice","lock","card","wood","thud","vote","bell","toast"] as const;
 export type Effect = typeof effects[number];
 export const songs = ["workshop","huddle","tide","duel","tension","reckoning","sunset","none"] as const;
 export type Song = typeof songs[number];
-export interface Shot {
+export interface Shot extends ViewShot {
   scene: Scene;
   turn: number;              // 操作後の局面。0 が配札。引用はその回答直前を使う。
   text: string;              // | は声を切らずに字幕を送る場所。改行で明示改行。
@@ -116,14 +118,20 @@ export function resolveShot(r: Replay, s: Shot) {
   }
   if (s.scene === "roll") assert(row.steps[0]?.move.type === "roll-dice" && position === s.turn);
   if (s.scene === "open") assert(position===s.turn && ["confirm-submission","shirokuma-target"].includes(row.steps[0]?.move.type) && state.revealedCards);
-  if (["open","board","swap"].includes(s.scene) && s.speaker)
+  if (s.scene==="board"&&s.target) {
+    assert(s.feature&&state.revealedCards?.includes(s.feature)&&s.title,"提案する公開札と見出しを指定してください");
+    assert(!s.source||s.source==="publicSpeech"&&(!s.focus||s.focus===s.speaker));
+  }else if (["open","board","swap"].includes(s.scene) && s.speaker)
     assert(s.speaker === state.playerOrder[state.repairDutyIndex], "修理台に出す話者は当番です");
   if (s.scene === "swap") assert(row.steps[0]?.move.type === "tuning-swap" && position === s.turn);
   if (s.scene === "place") {
     assert(position === s.turn && !s.source && (s.end ?? s.turn) >= s.turn);
     for (let i=s.turn;i<=(s.end ?? s.turn);i++) assert(r.rounds[i-1]?.steps[0]?.move.type === "place-card");
   }
-  if (s.alternate) {
+  if(s.scene==="choice"){
+    const result=variant(before,s);
+    assert(result.phase!=="repair","別案の配置が終わっていません");
+  }else if (s.alternate) {
     assert(s.scene === "case" && s.alternate.length);
     assert((s.end??s.turn)>=s.turn);
     for (let i=s.turn;i<=(s.end??s.turn);i++) assert(r.rounds[i-1]?.steps[0]?.move.type==="place-card");
@@ -146,6 +154,7 @@ export function resolveShot(r: Replay, s: Shot) {
   if (s.show === "owners") assert(position===s.turn && state.revealedCards && s.scene === "case" &&
     row.steps[0]?.move.type==="confirm-submission");
   if (s.cards) assert(s.cards.every(n => Number.isInteger(n) && n>0 && n<=30));
+  checkView(r,s,state);
   return { position, reply, stage: row?.stage ?? "start" };
 }
 
@@ -179,6 +188,12 @@ export function trial(state: State, list: NonNullable<Shot["alternate"]>) {
     state = game.applyMove(state, move, id);
   }
   return state;
+}
+
+export function variant(before: State, cut: Pick<Shot,"scene"|"feature"|"focus"|"alternate"|"replacement">) {
+  assert(cut.alternate);
+  const state=cut.scene==="choice" ? substitute(before,cut.feature!,cut.replacement!,cut.focus) : before;
+  return trial(state,cut.alternate);
 }
 
 export function speechText(t: string) {
@@ -215,6 +230,8 @@ export function timings(s: Shot) {
   if (s.scene === "roll") { add("dice", 6); lead = rollFrame+2; min = rollFrame+25; }
   if (s.scene === "open") { add("card", flipFrame); lead = flipFrame+4; min = flipFrame+34; }
   if (s.scene === "swap") { add("lock", swapFrame); lead=swapFrame+3; min=swapFrame+30; }
+  if (s.scene === "draw") { add("card", 17); lead=21; min=55; }
+  if (s.scene === "mix") { add("card", 12); min=59; }
   if (s.scene === "place") {
     const steps = (s.end??s.turn)-s.turn+1, n=stepLength(s);
     assert(n>=18);
@@ -287,7 +304,7 @@ export async function timeline(r: Replay, edit: Shot[], engine: SpeechEngine, ca
 
 export function scope(c: Clip) {
   if (c.speaker==="NARRATOR") return "解説";
-  if (c.source==="privateComment") return "個別コメント";
+  if (c.source==="privateComment") return "本人の本音";
   if (c.source==="review") return "開示前の取材";
   if (c.stage==="salon") return "感想戦";
   return "→ "+(c.to.map(name).join("・") || "全員");
