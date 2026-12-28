@@ -1,0 +1,93 @@
+import { strict as assert } from "node:assert";
+import { readFileSync, writeFileSync } from "node:fs";
+import { isPiece, type Piece } from "../../../core/film/cast.js";
+import { loadFonts } from "../../../core/film/fonts.js";
+import { gold, Paint, W, H } from "../../../core/film/paint.js";
+import type { Replay } from "../replay.js";
+import { bright, card, cog, deep, jade, mascot, paw, screw, stroke } from "./art.js";
+
+interface Cover {
+  turn: number;
+  observer: Piece;
+  headline: string;
+  accent: string;
+}
+
+export async function thumbnail(r:Replay, root:string) {
+  const cover:Cover=JSON.parse(readFileSync(root+"/cover.json","utf8"));
+  const action=r.rounds[cover.turn-1].steps[0];
+  assert(action.move.type==="place-card" && isPiece(action.playerId),"表紙には実際の配置を指定してください");
+  const actor=action.playerId, target=action.move.destination;
+  const observer=cover.observer;
+  assert(isPiece(observer) && actor!==observer && cover.headline && cover.accent);
+  const box=target==="recycle";
+  await loadFonts();
+  const d=new Paint(),g=d.g;
+  d.canvas.width=W*2;d.canvas.height=H*2;
+  g.scale(2,2);
+  g.lineJoin="round";g.lineCap="round";
+  const bg=g.createRadialGradient(981,792,120,960,698,1175);
+  bg.addColorStop(0,"#359884"); bg.addColorStop(.56,"#106170");bg.addColorStop(1,"#072039");
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  d.group(()=>{
+    g.translate(960,822);
+    for(let i=0;i<29;i++){
+      g.rotate(Math.PI*2/29);
+      d.shape([0,0,-80,-1480,86,-1480],"#ffc55514");
+    }
+  });
+  for(const side of [-1,1]){
+    cog(d,960+side*853,245,324,.33,"#d1ffc629",13);
+    cog(d,960+side*609,31,123,.5,"#fecd722d",11);
+    for (let i=0;i<4;i++)d.star(960+side*[715,254,438,876][i],[834,506,713,291][i],
+      [40,25,33,45][i],i%2?bright:gold);
+  }
+  // 本編と同じニャー面と数字札。役職・勝者や裏向きの手札は載せない。
+  const pieces=[observer,actor];
+  for (const [i,id] of pieces.entries()){
+    const side=i===0?-1:1;
+    mascot(d,id,960+side*566,1143,676,{mood:i===0?"surprised":"worried",face:-side*.62,tilt:side*.068,
+      signal:i===1,level:i===0?.66:0,shadow:false},i===1);
+  }
+  d.group(()=>{
+    g.translate(960,865);
+    d.rect(-267,-52,534,192,deep,31,deep,13);
+    d.rect(-249,-38,498,149,"#5d382c",30,"#f8b85e",16);
+    d.rect(-218,-12,436,81,deep,22,"#321a1c",7);
+  });
+  for(const side of [-1,1]){
+    const x=960+side*193;
+    stroke(d,[x,596,x-side*28,764],deep,22);stroke(d,[x,596,x-side*28,764],gold,11);
+    d.star(x,738,42,bright);
+  }
+  card(d,action.move.card,960,709,304,.15,1,gold);
+  d.rect(687,932,546,183,"#d58743",18,deep,18);
+  d.rect(695,939,530,158,"#edad58",14,"#ffe5aa",8);
+  screw(d,737,1008,20,1.2);screw(d,1183,1008,20,-.67);
+  d.text(box?"リサイクル箱":target==="up"?"↑ アップ":"↓ ダウン",960,1001,66,deep,"center","Display",381);
+  d.group(()=>{
+    g.translate(960,86);g.rotate(-.015);g.scale(.88,.85);
+    d.ribbon(-574,-69,1148,139,deep,35);
+    d.ribbon(-556,-56,1112,109,gold,34);
+    paw(d,-474,-2,39,deep);
+    d.text("ニャーメンズ", -170,-7,78,deep,"center","Display",466);
+    d.ribbon(106,-56,450,109,"#0d2e41",34);
+    d.text("ＡＩ５人対戦",327,-8,56,jade,"center","Display",351);
+  });
+  d.group(()=>{
+    g.translate(960,308);g.rotate(-.024);
+    const base=224;
+    g.font=base+"px Display, Heavy";
+    const a=g.measureText(cover.headline).width,b=g.measureText(cover.accent).width;
+    const k=Math.min(1.03,1630/(a+b));
+    for(const [i,txt] of [cover.headline,cover.accent].entries()){
+      const x=k*(i?a:-b)/2+(i?16:-16);
+      d.text(txt,x,21,base*k,deep,"center","Display",1850,48,deep);
+      d.text(txt,x,0,base*k,i?gold:bright,"center","Display",1850,39,deep);
+    }
+  });
+  let data=d.canvas.toBuffer("image/jpeg",94);
+  if(data.length>2*1024*1024)data=d.canvas.toBuffer("image/jpeg",87);
+  writeFileSync(root+"/thumbnail.jpg",data,{mode:0o600});
+  console.log(root+"/thumbnail.jpg",data.length,"bytes");
+}

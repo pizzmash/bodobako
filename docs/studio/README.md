@@ -5,7 +5,14 @@
 - [`$bodobako-play`](../../.agents/skills/bodobako-play/SKILL.md) は新しい対戦の収録を担当する。対戦だけなら記録の検算で終了する。
 - [`$bodobako-video`](../../.agents/skills/bodobako-video/SKILL.md) は保存した試合の編集、試写、投稿素材を担当する。同じ試合を直すときは収録名を指定する。
 
+| ゲーム | 対戦を収録する | 編集・試写・梱包 |
+| --- | --- | --- |
+| ニャーメンズ（５席） | [卓の開始と公開範囲](../../.agents/skills/bodobako-play/references/nyamens.md) | [数字札・イベント・推理と開票](../../.agents/skills/bodobako-video/references/nyamens.md) |
+| ヘルパゴス（色駒版は５席） | [独立席と卓の開始](../../.agents/skills/bodobako-play/references/hellapagos.md) | [物資・交渉と投票](../../.agents/skills/bodobako-video/references/hellapagos.md) |
+
 新規の依頼例
+
+> $bodobako-play でニャーメンズを５人で収録し、$bodobako-video でプレイと解説の動画にして。５人は自分の陣営の勝利を目指す。役職は開票まで伏せて。
 
 > $bodobako-play でヘルパゴスを５人で新しく収録し、$bodobako-video でYouTube用の動画にして。全員が自分の勝ちを目指す。最初に冒頭と取引の場面を試写して。
 
@@ -82,6 +89,8 @@ cd .studio/engine/nemo
 
 ## 新しい対戦
 
+以下の `island` で始まる収録・編集・再生成の例はヘルパゴス向け。ニャーメンズは [専用の卓](../../.agents/skills/bodobako-play/references/nyamens.md) と [編集用 JSON・コマンド](../../.agents/skills/bodobako-video/references/nyamens.md) を使う。卓の起動・再開・書き出しに `STUDIO_GAME=nyamens` を指定する。記録の検算以降は `record.json` の `game` を読み分ける。
+
 Codex では、プロジェクトを開き `$bodobako-play` にゲーム・参加人数・人格・モデル・推論設定・会話・保存対象を指定する。例は「ヘルパゴス、5人、GPT-6.3-Astra medium、指定の5人格、会話あり、対戦記録とリプレイを保存」。既存の収録を使う場合は新しい卓を作らない。
 
 1. 全席と進行役が同時に維持できることを確認する。進行役の専用の対話端末で `stty -echo; exec node --import tsx scripts/studio/room.ts new island03 0` を起動。Linux の使い捨て TTY を想定している。通常のシェルで使う場合は別端末を開き、終了後に必要に応じて `stty echo` で戻す。
@@ -98,7 +107,7 @@ Codex では、プロジェクトを開き `$bodobako-play` にゲーム・参�
 
 参加 ID を `RED`、`BLUE`、`YELLOW`、`GREEN`、`PURPLE` とし、公開名を赤・青・黄・緑・紫にする。５席すべてに同じ profile を指定できる。演技を求めない場合は「自分の勝率だけを最大化する。自分が脱出したとき、ほかの勝者の人数は問わない。ロールプレイをせず卓上のプレイヤーとして判断する」など。前回と同じ条件は `record.json` の cast から復元できる。
 
-映像の配色、声と描画方式は５つの ID で決まる。色駒は [piece.ts](../../scripts/studio/games/hellapagos/film/piece.ts) から描画し、`.studio/art` は不要。`node --import tsx scripts/studio/games/hellapagos/film/contest/sample.ts` はテスト記録で短い色駒の試写を行う。本戦の再生時に実行する必要はない。
+映像の配色、声と描画方式は５つの ID で決まる。色駒は [piece.ts](../../scripts/studio/core/film/piece.ts) から描画し、`.studio/art` は不要。`node --import tsx scripts/studio/games/hellapagos/film/contest/sample.ts` はテスト記録で短い色駒の試写を行う。本戦の再生時に実行する必要はない。
 
 ## 記録から場面を探す
 
@@ -134,7 +143,7 @@ python3 -m zipfile -e "$archive" "$temp" &&
 
 | 場所 | 内容 |
 | --- | --- |
-| `.studio/art/` | 前作の5人の透過 PNG と生成指示。色駒の場合は原画不要。[piece.ts](../../scripts/studio/games/hellapagos/film/piece.ts) で表情まで描画し、収録フォルダーの `faces/` にガイド用の絵を出力 |
+| `.studio/art/` | 前作の5人の透過 PNG と生成指示。色駒の場合は原画不要。[piece.ts](../../scripts/studio/core/film/piece.ts) で表情まで描画し、収録フォルダーの `faces/` にガイド用の絵を出力 |
 | `.studio/sound/` | Sound で作ったステレオ WAV。通常島内の island、相談の huddle、駆け引きの duel、懸念の tide、緊張の tension、終盤の reckoning、回想の sunset。効果音は splash・wood・card・vote・bell・thud・wind・surf・report・toast。再編集用 ZIP は使用した音源を収録 |
 | `.studio/fonts/` | 指定4書体と OFL。文字をゲームの画像素材に焼き込まず毎フレーム描く |
 | `.studio/voice/` | テキスト、合成条件、エンジン識別名をキーにした読み上げ WAV と読みの記録。発話内容を含むため非公開 |
@@ -229,18 +238,18 @@ npm run studio:thumbnail -- island01
 
 ## 制作コードの分け方
 
-- [core](../../scripts/studio/core/) にはゲームを知らなくても動く処理を置く。卓の接続、暗号化保存、再開、音声合成とキャッシュ、フォント、章、映像の結合、瞬間的な画面の逆戻りの検査、ZIP 作成を共有する。TypeScript でここから `games/` 以下を直接 import すると ESLint が検出する。
-- [games/hellapagos](../../scripts/studio/games/hellapagos/) はルールとの接続、進行、各席に開示する情報、リプレイ、演出、読み方・配役、梱包するファイルを決める。ゲーム固有のテストも同じ場所に置く。
-- 入口は既存の npm コマンドと卓・席の端末。現在はヘルパゴスに接続している。保存形式と音声のキーは共通化前と同じ。描画コードが変わるため以前の映像断片には初回に `render` が必要。
+- [core](../../scripts/studio/core/) にはゲームを知らなくても動く処理を置く。卓の接続、暗号化保存、再開、音声合成とキャッシュ、フォント、章、映像の結合、瞬間的な画面の逆戻りの検査、ZIP 作成を共有する。５席の色駒・配色・音声設定、字幕帯や音量・同期の検査も [core/film](../../scripts/studio/core/film/) に置く。TypeScript でここから `games/` 以下を直接 import すると ESLint が検出する。
+- [games/hellapagos](../../scripts/studio/games/hellapagos/) と [games/nyamens](../../scripts/studio/games/nyamens/) はルールとの接続、進行、各席に開示する情報、リプレイ、演出、読み方・配役、梱包するファイルを決める。ゲーム固有のテストも同じ場所に置く。
+- 入口は既存の npm コマンドと卓・席の端末。卓の既定値はヘルパゴス。ニャーメンズでは録画用の５色の席を使う。保存形式と音声のキーは共通化前と同じ。描画コードが変わるため以前の映像断片には初回に `render` が必要。
 
 ## ゲームを追加するとき
 
-対戦と動画制作は役割ごとに管理する。全ゲームで使う判断基準は各 `SKILL.md` に、個別のルールや操作例は各スキルの `references/<ゲームID>.md` に置く。現在の収録はヘルパゴス、色駒版の描画はその５席に対応する。
+対戦と動画制作は役割ごとに管理する。全ゲームで使う判断基準は各 `SKILL.md` に、個別のルールや操作例は各スキルの `references/<ゲームID>.md` に置く。ヘルパゴスとニャーメンズの５席用の色駒を共用している。
 
-| 役割 | 共通手順 | ゲーム別資料の例 |
-| --- | --- | --- |
-| 対戦 | [独立した席の進行と秘密の管理](../../.agents/skills/bodobako-play/SKILL.md) | [人数・卓の起動・席への指示・検算](../../.agents/skills/bodobako-play/references/hellapagos.md) |
-| 動画 | [構成・字幕・試写・納品](../../.agents/skills/bodobako-video/SKILL.md) | [説明順・画面表示・前回の編集例・書き出し](../../.agents/skills/bodobako-video/references/hellapagos.md) |
+| 役割 | 共通手順 | ヘルパゴス | ニャーメンズ |
+| --- | --- | --- | --- |
+| 対戦 | [独立した席の進行と秘密の管理](../../.agents/skills/bodobako-play/SKILL.md) | [人数・卓の起動・席への指示・検算](../../.agents/skills/bodobako-play/references/hellapagos.md) | [５席の相談・手の確定・非公開の取材](../../.agents/skills/bodobako-play/references/nyamens.md) |
+| 動画 | [構成・字幕・試写・納品](../../.agents/skills/bodobako-video/SKILL.md) | [説明順・画面表示・前回の編集例・書き出し](../../.agents/skills/bodobako-video/references/hellapagos.md) | [修理台・同時発言・別の置き方の検算](../../.agents/skills/bodobako-video/references/nyamens.md) |
 
 1. [ゲーム一覧](../games/index.md) と shared でゲームIDを確認する。収録記録の `game` と資料のファイル名に同じIDを使う。
 2. 対応する役割の資料を追加し、各 `SKILL.md` から直接リンクする。試合固有の演出例には対象の収録を明記する。別ゲームの資料を前提にしない。

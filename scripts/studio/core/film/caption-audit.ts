@@ -16,15 +16,19 @@ const opening=Math.ceil(.34*fps);
 
 export const bandHeight = height;
 export function bandReference(cue: Cue, p: Uint8ClampedArray): Reference {
-  assert.equal(p.length, W*height*4);
-  const pixels=new Uint8Array(size);
-  for(let y=0;y<height;y+=block)for(let x=0;x<W;x+=block){
+  return {cue,pixels:grayBlocks(p,height)};
+}
+
+export function grayBlocks(p: Uint8ClampedArray, rows=H) {
+  assert.equal(p.length, W*rows*4);
+  const pixels=new Uint8Array(W/block * (rows/block));
+  for(let y=0;y<rows;y+=block)for(let x=0;x<W;x+=block){
     let sum=0;
     for(let r=y;r<y+block;r++)for(let j=4*(r*W+x);j<4*(r*W+x+block);j+=4)
       sum+=.2126*p[j]+.7152*p[j+1]+.0722*p[j+2];
     pixels[(y*W/block+x)/block]=Math.round(sum/(block*block));
   }
-  return {cue,pixels};
+  return pixels;
 }
 
 // 発声中は文字の位置・形を正規化相関で比較する。無声時は一瞬の名札だけでも検出する。
@@ -41,7 +45,8 @@ export function compareBand(frame:Uint8Array,reference?:Uint8Array){
   return denominator>0?(xy-x*y/n)/denominator:0;
 }
 
-export async function inspectBand(clips: Span[], refs: Reference[][], movie: string) {
+export async function inspectBand(clips: Span[], refs: Reference[][], movie: string,
+  visit?: (index: number, local: number, pixels: Uint8Array) => void) {
   assert.equal(refs.length,clips.length);
   const scan = new MotionScan(clips);
   const video=spawn("ffmpeg",["-v","error","-xerror","-threads","4","-i",movie,"-an","-vf",
@@ -62,6 +67,7 @@ export async function inspectBand(clips: Span[], refs: Reference[][], movie: str
         const c=clips[index];
         assert(c,"映像の末尾に余分なフレームがあります");
         const local=frame-c.start;
+        visit?.(index,local,pixels);
         const ref=refs[index].find(({cue})=>local>=cue.begin && local<cue.end);
         // ワイプ開始部は inspectWipes で別に全フレームを照合する。
         if(c.transition && local<opening){
