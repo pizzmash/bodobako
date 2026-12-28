@@ -60,7 +60,7 @@ export async function thumbnail(r:Replay, root:string) {
   const pieces=[observer,actor];
   for (const [i,id] of pieces.entries()){
     const side=i===0?-1:1;
-    mascot(d,id,960+side*(cover.events?676:566),cover.events?1086:1143,cover.events?550:676,{mood:i===0?"surprised":"worried",face:-side*.62,tilt:side*.068,
+    mascot(d,id,960+side*(cover.events?676:dark?643:566),cover.events?1086:1143,cover.events?550:dark?615:676,{mood:i===0?"surprised":"worried",face:-side*.62,tilt:side*.068,
       signal:i===1,level:i===0?.66:0,shadow:false},i===1&&!cover.events);
   }
   if(icons) {
@@ -75,11 +75,11 @@ export async function thumbnail(r:Replay, root:string) {
     });
   }else if(!target){
     for(const k of [-2,2,-1,1]){
-      card(d,null,960+k*119,810+Math.abs(k)*32,290,k*.262,-1,bright);
+      card(d,null,960+k*98,855+Math.abs(k)*28,264,k*.26,-1,bright);
     }
     card(d,number!,960,737,360,-.043,1,gold);
     for(const sign of [-1,1]){
-      d.text("？",960+sign*298,592,146,gold,"center","Display",151,23,deep);
+      d.text("？",960+sign*267,564,135,gold,"center","Display",151,23,deep);
       d.star(960+sign*380,697,38,bright);
     }
   }else{

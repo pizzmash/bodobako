@@ -197,7 +197,8 @@ export function suspects(fr:Frame){
 
 export function statements(fr:Frame){
   const {d,f,ids,time,c}=fr;
-  header(fr,"みんなの提案",false,false);
+  const waiting=f<cueStart(fr);
+  header(fr,c.cue!==undefined?waiting?"各自が送信中":"全員に届いた":"みんなの提案",false,false);
   headline(fr,"５人がそれぞれ書いたメッセージ");
   const messages=[...c.remarks!].sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
   for(const [i,{id,quote}] of messages.entries()){
@@ -214,7 +215,9 @@ export function statements(fr:Frame){
       d.g.globalAlpha=.83+.17*ease(f/8);
       plate(d,x-376,271,752,180,deep,tone);
       d.shape([x-36,449,x,485,x+36,449],tone);
-      parts.forEach((t,j)=>d.text(t,x,357+(j-(parts.length-1)/2)*65,52,bright,"center","Heavy",703));
+      if(waiting){
+        d.text("相手の文はまだ見えない",x,358,50,pale);
+      }else parts.forEach((t,j)=>d.text(t,x,357+(j-(parts.length-1)/2)*65,52,bright,"center","Heavy",703));
     });
     mascot(d,id,x,681,178,{time,face:0,level:speaking?fr.level:0,mood:speaking?c.mood:undefined});
     tag(d,id,x,732,54);

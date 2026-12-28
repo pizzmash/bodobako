@@ -73,7 +73,7 @@ export function coverage(r: Replay, edit: Shot[]) {
   const omitted=r.ids.filter(id=>!edit.some(c=>c.speaker===id && c.source==="publicSpeech"));
   const unshownHands=r.ids.filter(id=>!edit.some(c=>c.scene==="intent" && (c.focus??c.speaker)===id));
   const missingEvents=[...events.draws,...events.actions].filter(e=>e.index<0).map(e=>e.turn);
-  const outOfOrder=edit.flatMap((c,i)=>i<spectator&&!c.concealed&&["intent","suspects","submit","choice"].includes(c.scene)?[i]:[]);
+  const outOfOrder=edit.flatMap((c,i)=>i<spectator&&!c.concealed&&["intent","suspects","submit","choice","history","fork"].includes(c.scene)?[i]:[]);
   const summary={actions:actions.length,rolls:actions.filter(a=>a.scene==="roll").length,
     placements:actions.filter(a=>a.scene==="place").length,exchanges:actions.filter(a=>a.scene==="swap").length,
     missing,votes,shown,roles,result,omitted,earlyDisclosure:disclosed>=0 && disclosed<roles,

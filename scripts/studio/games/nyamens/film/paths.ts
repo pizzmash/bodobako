@@ -92,11 +92,28 @@ export function choice(fr:Frame){
     const x=center(i,2,808), tone=i?jade:gold;
     const v=i?c.replacement!:c.feature!;
     const fail=s.phase==="vote";
-    const effect=fail?"修理失敗":s.result?"修理成功":s.track.recycleBox===null?"箱は空いたまま":"箱は使用中";
+    const effect=fail?"修理失敗":s.result?"修理成功":
+      alt.phase==="vote"||r.positions[c.end!].phase==="vote"?"すべて配置":
+      s.track.recycleBox===null?"箱は空いたまま":"箱は使用中";
     const p=i?ease((f-cueStart(fr))/12):1;
     d.group(()=>{
       d.g.globalAlpha=p;
       plate(d,x-381,235,762,415,deep,tone);
+      if(c.cards && c.target && c.target!=="recycle") {
+        const test=c.cards[0], dest=c.target;
+        const target=dest==="up"?"アップ":"ダウン";
+        const available=routes(s.track,test)[dest];
+        const hue=available?jade:coral;
+        d.text(i?"もしも "+v+" を出したら":"実戦で "+v+" を提出",x,295,50,tone);
+        card(d,test,x-204,436,119,0,1,hue);
+        arrow(d,x-111,436,x+92,436,hue,15);
+        d.text(target,x+209,350,36,bright);
+        const top=s.track[dest].at(-1);
+        if(top)card(d,top,x+209,452,106,0,1,tone);
+        else d.text("空",x+209,452,49,bright);
+        d.text(available?"○ 置ける":"× 置けない",x,591,58,hue,"center","Display",637);
+        return;
+      }
       d.text(i?"仮の提出":"実際の提出",x-226,308,45,tone);
       card(d,v,x-226,466,143,0,1,tone);
       for(const [j,n] of [s.track.up.at(-1),s.track.recycleBox,s.track.down.at(-1)].entries()){

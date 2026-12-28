@@ -17,6 +17,8 @@ export interface ViewShot {
   concealed?: boolean;
   // 相談１巡分を同じ画面で扱う。各自の発言の連続した原文だけを使う。
   remarks?: {id:Piece; quote:string}[];
+  // 投票する前の公開発言。票や本人の胸の内とは区別する。
+  accusations?: {id:Piece; suspect:Piece; quote:string}[];
   // 補足や強調は声がそこへ来てから出す。０は最初の字幕。
   cue?: number;
   // 同じ人が、同じ枚数で別の１枚を混ぜた場合。配置手順は alternate で指定。
@@ -31,6 +33,26 @@ export function held(s:State,n:number){
 }
 export function offered(s:State,n:number){
   return s.playerOrder.find(id=>s.selectedCards[id]?.includes(n)) as Piece|undefined;
+}
+
+// イベント、交換、回収を「山札から引いた数字」の証拠に混ぜない。
+export function drawnNumbers(r:Replay, position:number, id:Piece) {
+  return r.rounds.slice(0,position).flatMap((row,i)=>{
+    const step=row.steps[0], n=r.positions[i+1].drawnCard;
+    return step?.move.type==="draw-card" && step.playerId===id && typeof n==="number" &&
+      r.positions[i].drawPile.length>r.positions[i+1].drawPile.length ? [n] : [];
+  });
+}
+
+// 同じ公開札１枚を左右それぞれに置く。後の補充・抽選を使わない。
+export function branches(s:State) {
+  assert(s.phase==="repair" && s.revealedCards?.length===1,"公開された１枚を置く直前に限ります");
+  const card=s.revealedCards[0];
+  return (["up","down"] as const).map(destination=>{
+    const move=valid(s,duty(s),{type:"place-card",card,destination});
+    assert(move,"左右の両方に置ける必要があります");
+    return game.applyMove(s,move,duty(s));
+  });
 }
 
 // 順番は配置の可否に影響しないため並べ替えを固定する。補充やサイコロには進めない。
@@ -67,10 +89,36 @@ export function impact(from:State, to:State){
 export function checkView(r:Replay, s:Shot, state:State) {
   if(s.scene==="lesson"){
     assert(s.lesson && lessons.includes(s.lesson) && !s.source,"ルールの図解と実戦を区別してください");
+    if(s.lesson==="events" && s.show==="rule")
+      assert(s.text.split("|").length>=(s.cue??0)+3,"オオカミ、シロクマ、チューニングの字幕を分けてください");
   }else assert(s.lesson===undefined);
   if(s.target)assert(s.target in lane);
   if(s.cue!==undefined)assert(Number.isInteger(s.cue)&&s.cue>=0&&s.cue<s.text.split("|").length,"字幕の番号を確認してください");
   if(s.scene==="lineup")assert(state.phase!=="finished" && !s.source);
+  if(s.scene==="spread") {
+    assert((s.target==="up"||s.target==="down") && state.revealedCards && state.revealedCards.length>=2);
+    assert(!s.feature||state.revealedCards.includes(s.feature));
+  }
+  if(s.scene==="history"){
+    const id=s.focus??s.speaker;
+    assert(id && isPiece(id) && (!s.speaker || id===s.speaker) && !s.concealed);
+    const cards=drawnNumbers(r,s.position??(s.source?s.turn-1:s.turn),id);
+    assert(cards.length>0 && (!s.feature || r.positions[0].hands[id].includes(s.feature) || cards.includes(s.feature)));
+  }
+  if(s.scene==="fork"){
+    assert(s.focus && !s.source && s.cards?.length===2 && s.cards[0]!==s.cards[1]);
+    assert(s.cards.every(n=>held(state,n)===s.focus));
+    branches(state);
+  }
+  if(s.scene==="accusations"){
+    assert(r.rounds[s.turn-1].stage==="debate" && !s.source && s.accusations?.length===r.ids.length);
+    assert(new Set(s.accusations.map(a=>a.id)).size===r.ids.length);
+    for(const {id,suspect,quote} of s.accusations){
+      const answer=r.rounds[s.turn-1].replies.find(a=>a.id===id);
+      assert(id!==suspect && isPiece(suspect) && quote.length<=18 && quote.includes(r.names[suspect]) &&
+        answer?.publicSpeech?.includes(quote),"疑った相手を名指しした公開発言を指定してください");
+    }
+  }
   if(s.scene==="intent"){
     const id=s.focus??s.speaker;
     assert(id && isPiece(id) && (!s.speaker || s.speaker===id),"注目した席と話者を確認してください");
@@ -102,9 +150,16 @@ export function checkView(r:Replay, s:Shot, state:State) {
   }
   if(s.scene==="choice"){
     assert(!s.source&&s.feature&&s.replacement&&s.alternate&&s.end&&s.end>=s.turn&&s.focus);
-    assert(r.rounds[s.turn-1].steps[0]?.move.type==="confirm-submission"&&state.revealedCards?.includes(s.feature));
+    assert(r.rounds[s.turn-1].steps[0]?.move.type==="confirm-submission" && state.revealedCards &&
+      state.revealedCards.includes(s.feature));
     for(let j=s.turn;j<s.end;j++)assert(r.rounds[j]?.phase==="repair","同じ公開札の配置までを指定してください");
     assert(r.positions[s.end].phase!=="repair");
+    if(s.cards) {
+      assert(s.cards.length===1 && (s.target==="up"||s.target==="down"),"比較する札１枚と列を指定してください");
+      const n=s.cards[0];
+      assert(![...state.track.up,...state.track.down,state.track.recycleBox,...state.burnedCards,
+        ...state.revealedCards,s.replacement].includes(n),"どちらの案でも未使用の数字だけを比較します");
+    }
   }else assert(s.replacement===undefined);
   if(s.scene==="impact"){
     const start=s.since??s.turn-1;

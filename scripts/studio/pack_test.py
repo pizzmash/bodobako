@@ -148,6 +148,13 @@ class PackTest(unittest.TestCase):
                 self.assertIn("faces/" + k + ".png", start)
                 self.assertIn(".studio/mock/faces/" + k + ".png", private.namelist())
 
+    def test_nyamens_compare_without_a_placement(self):
+        from games.nyamens.pack import COLORS, library
+        record = {"cast": {key: {"name": key} for key in COLORS}}
+        clip = dict(start=0, turn=1, position=1, scene="choice", speaker="NARRATOR", text="７なら？", alternate=[])
+        html = library(record, [clip], list(COLORS))
+        self.assertIn(json.dumps("仮定の検算"), html)
+
     def test_nyamens_private_materials_and_audit_version(self):
         from games.nyamens.pack import ART, AUDITED, COLORS, DOCS, PRIVATE, PUBLIC
         malicious = "</script><img src=x>"

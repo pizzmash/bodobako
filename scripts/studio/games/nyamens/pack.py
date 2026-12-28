@@ -44,11 +44,12 @@ def library(record, timeline, order):
                 label = "感想戦" if row["stage"] == "salon" else "公開発言"
                 if c.get("to"):
                     label += " → " + "・".join(people[p]["name"] for p in c["to"])
-                if c.get("together"):
-                    label += "　同時発言"
+                if c.get("together") or c["scene"] == "duo":
+                    label += "　同じ巡に別々に書いた文"
             else:
                 raise ValueError("未対応の発言元です")
-        if c.get("alternate") or c.get("assume"):
+        # 公開直後に置けず失敗する別案は、配置手の一覧が空になる。
+        if c.get("alternate") is not None or c.get("assume") or c["scene"] == "fork":
             label = "仮定の検算"
         steps = (c.get("end", turn) - turn) if c["scene"] == "place" else 0
         clips.append(dict(i=i, at=c["start"]/30, id=speaker, turn=turn, position=c["position"], steps=steps,

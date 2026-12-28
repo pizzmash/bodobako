@@ -12,7 +12,8 @@ import { checkView, substitute, type ViewShot } from "./view.js";
 
 export const scenes = ["title", "goal", "order", "seats", "pair", "close", "hand", "roll", "open",
   "board", "place", "queue", "event", "swap", "reserve", "risk", "case", "ballot", "roles", "result", "credits",
-  "lesson", "lineup", "intent", "submit", "mix", "draw", "route", "impact", "suspects", "duo","choice","eventChoice"] as const;
+  "lesson", "lineup", "intent", "submit", "mix", "draw", "route", "impact", "suspects", "duo","choice","eventChoice",
+  "spread", "history", "fork", "accusations"] as const;
 export type Scene = typeof scenes[number];
 export const effects = ["dice","lock","card","wood","thud","vote","bell","toast"] as const;
 export type Effect = typeof effects[number];

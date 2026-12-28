@@ -15,7 +15,7 @@ import { type Clip, type Shot, timeline, readings, subtitles } from "./script.js
 export function visualVersion(folder: string, r: Replay) {
   const files=[
     ...["format","fonts","encode","cast","paint","piece"].map(f=>"scripts/studio/core/film/"+f+".ts"),
-    ...["game","film/art","film/die","film/table","film/view","film/lessons","film/spotlight","film/paths","film/director","film/script"].map(f=>"scripts/studio/games/nyamens/"+f+".ts"),
+    ...["game","film/art","film/die","film/table","film/view","film/lessons","film/spotlight","film/paths","film/evidence","film/director","film/script"].map(f=>"scripts/studio/games/nyamens/"+f+".ts"),
     ...["definition","logic","types"].map(f=>"packages/shared/src/games/nyamens/"+f+".ts"),
     ...["nyamens","assassin","okami","shirokuma","tuning"].map(f=>folder+"/art/"+f+".svg"),
   ];

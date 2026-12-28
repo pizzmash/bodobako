@@ -138,14 +138,20 @@ export function lesson(fr:Frame){
     headline(fr,"山札の中に、イベントが５枚");
     for(const [i,k] of (["okami","shirokuma","tuning"] as const).entries()){
       const x=center(i,3,536),p=ease((f-i*6)/10);
+      const explain=c.show==="rule";
+      const cue=explain?c.cues[i+(c.cue??0)]:undefined;
+      const lit=cue && cue.begin<=f && f<cue.end;
       d.group(()=>{
-        d.g.globalAlpha=p;d.g.translate(x,38*(1-p));
+        d.g.globalAlpha=p;d.g.translate(x,38*(1-p)-(lit?13:0));
+        if(lit)d.rect(-242,240,484,421,gold,32);
         plate(d,-227,255,454,391,"#fff4d8",deep);
         graphic(d,art,k,0,403,235);
         d.text(eventName[k],0,565,51,deep,"center","Display",421);
+        if(explain && cue && f>=cue.begin)d.text(["全員１枚","１人から抽選","手札と交換"][i],0,724,57,
+          lit?gold:bright,"center","Display",494);
       });
     }
-    note(fr,"次の当番はサイコロを振らず、イベントを１枚");
+    if(c.show!=="rule")note(fr,"次の当番はサイコロを振らず、イベントを１枚");
   } else if(key==="wolf"||key==="messages"){
     const wolf=key==="wolf";
     headline(fr,wolf?"誰もパスできない":"相談は５人のメッセージで");

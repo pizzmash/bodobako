@@ -6,8 +6,10 @@ import type { Replay } from "../replay.js";
 import { type Art, backdrop, bright, card, center, col, copper, coral, deep, graphic, jade, mascot, name, plate,
   tag } from "./art.js";
 import { lesson } from "./lessons.js";
+import { accusations, fork, history, spread } from "./evidence.js";
 import { drawCard, eventChoice, intent, lineup, statements, submission, suspects } from "./spotlight.js";
 import { changes, choice, route } from "./paths.js";
+import { routes } from "./view.js";
 import { die } from "./die.js";
 import { flipFrame, remaining, rollFrame, scope, trial, trialVote, type Clip } from "./script.js";
 import { closeUp, counter, group, header, progress, repair, type Frame } from "./table.js";
@@ -101,20 +103,30 @@ function evidence(fr: Frame) {
   const {d,c,r,s,f,before,ids,time}=fr;
   if (c.scene==="reserve") {
     const list=remaining(s);
-    const gap=Math.min(225,1680/list.length);
+    const gap=Math.min(222,1404/list.length);
     header(fr,"残りの手札",true,false);
-    d.text(c.title??("まだ出ていない "+list.length+" 枚"),960,193,63,bright,"center","Display",1700);
+    d.text(c.title??("まだ出ていない "+list.length+" 枚"),960,172,62,bright,"center","Display",1700);
+    // 例えば手札が全員合わせて５枚のときにも、札と５人が１対１に対応して見えないようにする。
+    plate(d,103,233,1714,314,deep,"#719297");
+    d.text("全員分",260,337,49,bright);
+    d.text("置き先",260,481,46,gold);
     for (const [i,n] of list.entries()) {
-      const lit=c.feature===n;
-      const y=385-(lit?13:0);
-      card(d,n,center(i,list.length,gap),y,gap*.79,0,1,lit?gold:undefined);
+      const x=center(i,list.length,gap,1075), lit=c.feature===n;
+      card(d,n,x,347-(lit?7:0),Math.min(135,gap*.78),0,1,lit?gold:undefined);
+      const {up,down,recycle}=routes(s.track,n);
+      const label=up?down?"左右":"左":down?"右":recycle?"箱":"×";
+      const hue=up?jade:down?copper:recycle?gold:coral;
+      d.rect(x-gap*.406,453,gap*.812,62,hue,15);
+      d.text(label,x,481,46,deep,"center","Heavy",gap*.77);
     }
+    plate(d,103,565,1714,204,deep,"#719297");
+    d.text("手札枚数",260,665,46,bright);
     for(const [i,id] of ids.entries()){
-      const x=center(i,5,305);
+      const x=center(i,5,275,1075);
       const count=s.hands[id].length;
-      mascot(d,id,x,686,149,{time,face:(2-i)*.23});
-      tag(d,id,x-56,737,51);
-      d.text(count+"枚",x+68,738,40,count?bright:"#8badbb");
+      mascot(d,id,x-55,727,121,{time,face:(2-i)*.23});
+      tag(d,id,x+64,631,47);
+      d.text(count+"枚",x+64,699,44,count?bright:"#8badbb");
     }
     return;
   }
@@ -294,7 +306,8 @@ export class Director {
     const s=r.positions[c.position], before=r.positions[c.turn-1]??s;
     const fr: Frame={d,r,c,f,s,before,art,time,ids:r.ids as Piece[],
       level:c.speaker==="NARRATOR" ? 0 : c.amplitude[f-c.lead]??0};
-    const noHud=["title","goal","order","roles","ballot","result","credits","lesson","lineup"].includes(c.scene) || c.show==="blind";
+    const noHud=["title","goal","order","roles","ballot","result","credits","lesson","lineup",
+      "history","choice","accusations"].includes(c.scene) || c.show==="blind" || !!c.alternate;
     const action=["open","place","board","swap"].includes(c.scene);
     let status=c.scene==="roll"&&f<rollFrame ? before : s;
     if(c.scene==="place"){
@@ -319,6 +332,10 @@ export class Director {
     else if (c.scene==="draw") drawCard(fr);
     else if (c.scene==="duo") statements(fr);
     else if (c.scene==="choice") choice(fr);
+    else if (c.scene==="spread") spread(fr);
+    else if (c.scene==="history") history(fr);
+    else if (c.scene==="fork") fork(fr);
+    else if (c.scene==="accusations") accusations(fr);
     else if (c.scene==="route") route(fr);
     else if (c.scene==="impact") changes(fr);
     else if (c.scene==="credits") {
