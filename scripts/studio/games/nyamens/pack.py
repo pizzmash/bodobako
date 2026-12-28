@@ -91,6 +91,8 @@ def main(name):
     files = [root / f for f in (*PUBLIC, *PRIVATE, *AUDITED)]
     files.extend(root / "replay" / (key + ".html") for key in order)
     files.extend(root / "art" / (key + ".svg") for key in ART)
+    if read(root / "cover.json").get("layout") == "lineup":
+        files.extend(root / "art" / f"cover-{key}.png" for key in ("background", "players"))
     files.extend(Path(".studio/fonts") / leaf for leaf in FONTS)
     files.extend(Path(leaf) for leaf in DOCS)
     for opt in ("qc/final-review.md", "qc/frames.json", "qc/cues.tsv", "sound/prompts.json", "sample.json"):

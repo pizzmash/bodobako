@@ -164,8 +164,10 @@ class PackTest(unittest.TestCase):
         record = {"game": "nyamens", "cast": cast, "rounds": [{"stage": "talk", "replies": [reply]}]}
         (self.root / "record.json").write_text(json.dumps(record))
         (self.root / "replay/replay.json").write_text(json.dumps({"ids": list(cast)}))
+        (self.root / "cover.json").write_text('{"layout":"lineup","headline":"裏切り者は","accent":"誰だ？"}')
         existing = [*(self.root / leaf for leaf in (*AUDITED, *PRIVATE)),
                     *(self.root / "art" / (key + ".svg") for key in ART),
+                    *(self.root / "art" / (key + ".png") for key in ("cover-background", "cover-players", "unrelated")),
                     *(self.root / "replay" / (key + ".html") for key in cast),
                     *(Path(f) for f in DOCS), Path("docs/games/hellapagos.md"),
                     Path(".agents/skills/bodobako-play/references/hellapagos.md")]
@@ -194,6 +196,9 @@ class PackTest(unittest.TestCase):
             self.assertEqual(set(public.namelist()), {Path(f).name for f in PUBLIC} | {"SHA256SUMS.txt"})
         with zipfile.ZipFile(self.output/"production-private.zip") as private:
             names = private.namelist()
+            self.assertIn(".studio/mock/art/cover-background.png", names)
+            self.assertIn(".studio/mock/art/cover-players.png", names)
+            self.assertNotIn(".studio/mock/art/unrelated.png", names)
             self.assertIn(".studio/mock/sound/lock.wav", names)
             self.assertIn(audio+".kana", names)
             self.assertTrue(set(DOCS).issubset(names))

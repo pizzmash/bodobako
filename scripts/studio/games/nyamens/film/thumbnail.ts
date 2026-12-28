@@ -1,12 +1,20 @@
 import { strict as assert } from "node:assert";
 import { readFileSync, writeFileSync } from "node:fs";
+import { loadImage } from "@napi-rs/canvas";
 import { isPiece, type Piece } from "../../../core/film/cast.js";
 import { loadFonts } from "../../../core/film/fonts.js";
 import { gold, Paint, W, H } from "../../../core/film/paint.js";
 import type { Replay } from "../replay.js";
 import { artwork, graphic, bright, card, cog, deep, jade, mascot, paw, screw, stroke } from "./art.js";
 
+interface Lineup {
+  layout: "lineup";
+  headline: string;
+  accent: string;
+}
+
 interface Cover {
+  layout?: undefined;
   turn: number;
   observer: Piece;
   headline: string;
@@ -16,8 +24,62 @@ interface Cover {
   events?: boolean;
 }
 
+function canvas(){
+  const d=new Paint();
+  d.canvas.width=W*2;d.canvas.height=H*2;
+  d.g.scale(2,2);
+  d.g.lineJoin="round";d.g.lineCap="round";
+  return d;
+}
+
+function save(d:Paint,root:string,quality:number){
+  let data=d.canvas.toBuffer("image/jpeg",quality);
+  if(data.length>2*1024*1024)data=d.canvas.toBuffer("image/jpeg",87);
+  writeFileSync(root+"/thumbnail.jpg",data,{mode:0o600});
+  console.log(root+"/thumbnail.jpg",data.length,"bytes");
+}
+
+// 役職の分からない５人の絵を固定し、背景と駒の間に角ゴシックの見出しを組む。
+async function lineup(root:string,cover:Lineup){
+  assert(cover.headline && cover.accent);
+  const [background,players]=await Promise.all(["background","players"].map(key=>
+    loadImage(readFileSync(root+"/art/cover-"+key+".png"))));
+  assert(players.width===2*W && players.height===2*H,"５人の透過画像は3840×2160で用意してください");
+  const d=canvas(), text=canvas(), g=text.g;
+  g.font="229px Heavy";
+  g.textAlign="left";g.textBaseline="alphabetic";
+  // 全角の約物や仮名の左右の余白を除き、字面の間隔を揃える。
+  const letters=[cover.headline,cover.accent].flatMap((part,i)=>[...part].map(ch=>{
+    const m=g.measureText(ch);
+    return {ch,color:i?"#ffdc29":"#fff8e2",width:m.actualBoundingBoxRight+m.actualBoundingBoxLeft,left:m.actualBoundingBoxLeft};
+  }));
+  const gap=21, natural=letters.reduce((n,t)=>n+t.width,0)+(letters.length-1)*gap;
+  const width=Math.min(1738,natural*1.25);
+  g.translate((W-width)/2,552);
+  g.scale(width/natural,1);
+  // 影と縁を全字分先に描き、隣の縁で字を隠さない。
+  for(const [y,weight,ink] of [[12,40,"#050918"],[0,32,"#050d1c"],[0,.6,null]] as const){
+    let offset=0;
+    for(const t of letters){
+      g.lineWidth=weight;g.fillStyle=g.strokeStyle=ink??t.color;
+      g.strokeText(t.ch,offset+t.left,y);
+      g.fillText(t.ch,offset+t.left,y);
+      offset+=t.width+gap;
+    }
+  }
+  d.g.drawImage(background,0,0,W,H);
+  d.group(()=>{
+    d.g.shadowColor="#ff174e";d.g.shadowBlur=60;
+    d.g.drawImage(text.canvas,0,0,W,H);
+  });
+  d.g.drawImage(players,0,0,W,H);
+  save(d,root,96);
+}
+
 export async function thumbnail(r:Replay, root:string) {
-  const cover:Cover=JSON.parse(readFileSync(root+"/cover.json","utf8"));
+  const cover:Cover|Lineup=JSON.parse(readFileSync(root+"/cover.json","utf8"));
+  await loadFonts();
+  if(cover.layout==="lineup")return lineup(root,cover);
   const action=r.rounds[cover.turn-1].steps[0];
   assert(isPiece(action.playerId));
   const actor=action.playerId, target=action.move.type==="place-card"?action.move.destination:null;
@@ -33,11 +95,7 @@ export async function thumbnail(r:Replay, root:string) {
   assert(isPiece(observer) && actor!==observer && cover.headline && cover.accent);
   const box=target==="recycle";
   const icons=cover.events?await artwork(root):undefined;
-  await loadFonts();
-  const d=new Paint(),g=d.g;
-  d.canvas.width=W*2;d.canvas.height=H*2;
-  g.scale(2,2);
-  g.lineJoin="round";g.lineCap="round";
+  const d=canvas(),g=d.g;
   const bg=g.createRadialGradient(981,792,120,960,698,1175);
   const dark=!target&&!cover.events;
   bg.addColorStop(0,dark?"#f7834e":"#359884");bg.addColorStop(.56,dark?"#8e324b":"#106170");
@@ -121,8 +179,5 @@ export async function thumbnail(r:Replay, root:string) {
       d.text(txt,x,0,base*k,i?gold:bright,"center","Display",1850,39,deep);
     }
   });
-  let data=d.canvas.toBuffer("image/jpeg",94);
-  if(data.length>2*1024*1024)data=d.canvas.toBuffer("image/jpeg",87);
-  writeFileSync(root+"/thumbnail.jpg",data,{mode:0o600});
-  console.log(root+"/thumbnail.jpg",data.length,"bytes");
+  save(d,root,94);
 }
