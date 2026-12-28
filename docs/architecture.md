@@ -18,6 +18,9 @@
 
 ゲスト対戦では Firebase は不要。設定時は [AuthContext](../packages/client/src/context/AuthContext.tsx) で Google ログインと ID トークンを管理し、Worker が jose で検証する。プロフィール、フレンド、招待は [R2 の保存処理](../packages/worker/src/lib/r2UserStorage.ts) が担当する。ローカルのゲスト E2E は実際の Google ログインを検証しない。
 
+- 新しい席を作る `POST /rooms` と `room:join` は認証とプロフィールの復元を待つ。ゲストは ID トークンを省略する。トークンが届いた場合は検証した UID を席の `userId` に使い、検証失敗時には席を作らない。既存の席はセッションで復帰でき、その際に席のアカウントは変更しない。
+- [RoomPage](../packages/client/src/components/RoomPage.tsx) は入室から退出まで、[公開プロフィール](../packages/client/src/components/AppHeader/hooks/useParticipantProfiles.ts)を UID ごとに取得して共有する。参加応答と `room:updated` が続いても同じ取得を使い、通信エラーとサーバーエラー時は一度再試行する。表示対象から外れた人の取得は取り消す。
+
 ## 状態の復元
 
 - 全員共通の RoomInfo の gameState は互換用の null。開始・更新・復帰の本体は同じプレイヤー別変換を使う。結果の参加者一覧は退出者の名前も表示できるよう終了時に保持する。

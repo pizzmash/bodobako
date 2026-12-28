@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockUseRoom = vi.fn();
@@ -14,6 +15,7 @@ vi.mock("../../context/AuthContext", () => ({
 
 import { RematchConfirmModal } from "../RematchConfirmModal";
 import { Room } from "../Room";
+import { RoomPage } from "../RoomPage";
 import { Avatar } from "../ui/Avatar";
 
 function baseRoomState(withProfiles = false) {
@@ -50,7 +52,10 @@ describe("待機室・招待・再戦", () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it("未ログインの待機室はデフォルトアイコンを使い、ホストにも招待ボタンを表示しない", () => {
     mockUseRoom.mockReturnValue(baseRoomState());
@@ -152,6 +157,86 @@ describe("待機室・招待・再戦", () => {
     expect(host.textContent).toContain("あなた");
     expect(host.textContent).toContain("ホスト");
     expect(guest.textContent).not.toContain("ホスト");
+  });
+
+  it("後から参加したゲストには、他の人の取得を待たずにホストの写真・色・背景を表示する", async () => {
+    const { room } = baseRoomState(true);
+    room.players.push({ id: "p3", name: "空", userId: undefined });
+    mockUseRoom.mockReturnValue({ room, playerId: "p3" });
+    mockUseAuth.mockReturnValue({ idToken: null });
+    let resolveHost!: (result: Response) => void;
+    const loadingHost = new Promise<Response>(resolve => { resolveHost = resolve; });
+    const api = vi.fn((url: string) => url.endsWith("/users/uid-1/profile")
+      ? loadingHost
+      : new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", api);
+    const { rerender } = render(<Room />);
+
+    // room:join の応答直後、同じ参加者一覧が room:updated でも届く。
+    mockUseRoom.mockReturnValue({ room: structuredClone(room), playerId: "p3" });
+    rerender(<Room />);
+    await act(async () => resolveHost(Response.json({
+      uid: "uid-1", displayName: "Alice", photoURL: "/host.webp",
+      cardStyle: { accentColor: "#10b981", bgPattern: "dots" },
+    })));
+
+    const [host, other, guest] = screen.getAllByRole("listitem");
+    expect(within(host).getByRole("img", { name: "Alice" }).getAttribute("src")).toBe("/host.webp");
+    const style = (host.firstElementChild as HTMLElement).style;
+    expect(style.getPropertyValue("--bb-seat-color")).toBe("#10b981");
+    expect(style.backgroundImage).toContain("radial-gradient");
+    expectDefaultAvatars([other, guest]);
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+
+  it("参加者側ではゲーム開始後もホストの写真とバナーを引き継ぎ、参加者情報にも表示する", async () => {
+    const { room } = baseRoomState(true);
+    room.players[1].userId = undefined;
+    const state = { room, playerId: "p2", playerName: "Bob", gameState: null, gameResult: null };
+    mockUseRoom.mockReturnValue(state);
+    mockUseAuth.mockReturnValue({ idToken: null });
+    const api = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        uid: "uid-1", displayName: "Alice", photoURL: "/host.webp",
+        cardStyle: { accentColor: "#10b981", bgPattern: "dots" },
+      }))
+      .mockResolvedValue(new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", api);
+    const router = createMemoryRouter([{ path: "/room/:code", element: <RoomPage /> }], {
+      initialEntries: ["/room/ABCD"],
+    });
+    render(<RouterProvider router={router} />);
+    await screen.findByRole("img", { name: "Alice" });
+
+    mockUseRoom.mockReturnValue({ ...state, room: { ...structuredClone(room), status: "playing" } });
+    await act(() => router.navigate("/room/ABCD", { replace: true }));
+    const button = await screen.findByRole("button", { name: "Alice の情報を表示" });
+    expect(within(button).getByRole("img").getAttribute("src")).toBe("/host.webp");
+    const card = button.closest<HTMLElement>(".bb-seat")!;
+    expect(card.style.getPropertyValue("--bb-seat-color")).toBe("#10b981");
+    expect(card.style.backgroundImage).toContain("radial-gradient");
+    fireEvent.click(button);
+    const info = screen.getByRole("dialog", { name: "参加者情報" });
+    expect(within(info).getByRole("img", { name: "Alice" }).getAttribute("src")).toBe("/host.webp");
+    expect(api).toHaveBeenCalledOnce();
+  });
+
+  it("一時的に失敗した人だけ再取得し、未登録の人には共通アイコンを残す", async () => {
+    vi.useFakeTimers();
+    mockUseRoom.mockReturnValue({ ...baseRoomState(true), playerId: "p2" });
+    mockUseAuth.mockReturnValue({ idToken: null });
+    const api = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ photoURL: "/host.webp" }));
+    vi.stubGlobal("fetch", api);
+    render(<Room />);
+    await act(async () => { await vi.runAllTimersAsync(); });
+    const [host, guest] = screen.getAllByRole("listitem");
+    expect(within(host).getByRole("img", { name: "Alice" }).getAttribute("src")).toBe("/host.webp");
+    expectDefaultAvatars([guest]);
+    expect(api).toHaveBeenCalledTimes(3);
+    expect(api.mock.calls[2][0]).toContain("/users/uid-1/profile");
   });
 
   it("再戦希望順に本人の登録画像を表示し、未登録・ゲスト・読込失敗時は共通の人物アイコンを使う", async () => {

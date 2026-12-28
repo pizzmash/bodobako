@@ -88,11 +88,14 @@ export function useRoom() {
 
 const isConnected = () => wsClient.connected;
 
+type PendingEntry =
+  | { type: "create"; playerName: string; gameId: string }
+  | { type: "join"; playerName: string; roomCode: string };
+
 export function RoomProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
-  const { idToken, appDisplayName } = useAuth();
-  const idTokenRef = useRef<string | null>(null);
-  useEffect(() => { idTokenRef.current = idToken; }, [idToken]);
+  const { firebaseUser, idToken, appDisplayName, isAuthLoading, isProfileLoading } = useAuth();
+  const [pendingEntry, setPendingEntry] = useState<PendingEntry | null>(null);
 
   const [room, setRoom] = useState<RoomInfo | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
@@ -282,15 +285,23 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   }, [clearRoomSession, navigate, restoreSnapshot]);
 
   const createRoom = useCallback((playerName: string, gameId: string) => {
-    const sessionToken = getSessionToken();
     setIsCreatingRoom(true);
     setCreatingGameId(gameId);
+    setPendingEntry({ type: "create", playerName, gameId });
+  }, []);
+
+  const joinRoom = useCallback((roomCode: string, playerName: string) => {
+    setPendingEntry({ type: "join", roomCode, playerName });
+  }, []);
+
+  const sendCreate = useCallback((playerName: string, gameId: string, idToken?: string) => {
+    const sessionToken = getSessionToken();
     wsClient
       .createRoom({
         playerName,
         gameId,
         sessionToken,
-        idToken: idTokenRef.current ?? undefined,
+        idToken,
       })
       .then(({ code, playerId: pid }) => {
         setPlayerId(pid);
@@ -312,9 +323,9 @@ export function RoomProvider({ children }: { children: ReactNode }) {
               : "ルーム作成に失敗しました";
         setErrorMsg(msg);
       });
-  }, [saveRoomSession, navigate]);
+  }, [saveRoomSession]);
 
-  const joinRoom = useCallback((roomCode: string, playerName: string) => {
+  const sendJoin = useCallback((roomCode: string, playerName: string, idToken?: string) => {
     const sessionToken = getSessionToken();
     const reqId = crypto.randomUUID();
 
@@ -329,7 +340,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
           roomCode,
           playerName,
           sessionToken,
-          idToken: idTokenRef.current ?? undefined,
+          idToken,
         })
         .then((data) => {
           const alreadyOnPage = window.location.pathname === `/room/${roomCode}`;
@@ -369,8 +380,28 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     }
   }, [restoreSnapshot, navigate]);
 
+  // 保存名があっても、認証の復元中にゲストとして席を作らない。
+  // 既存の席への復帰には不要なので、新規の作成・参加だけを待たせる。
+  useEffect(() => {
+    if (!pendingEntry || isAuthLoading || isProfileLoading) return;
+    setPendingEntry(null);
+    if (firebaseUser && !idToken) {
+      setIsCreatingRoom(false);
+      setCreatingGameId(null);
+      setErrorMsg("ログイン情報を取得できませんでした。ページを再読み込みして、もう一度お試しください。");
+      return;
+    }
+    const name = appDisplayName || pendingEntry.playerName;
+    if (pendingEntry.type === "create") {
+      sendCreate(name, pendingEntry.gameId, idToken ?? undefined);
+    } else {
+      sendJoin(pendingEntry.roomCode, name, idToken ?? undefined);
+    }
+  }, [pendingEntry, isAuthLoading, isProfileLoading, firebaseUser, appDisplayName, idToken, sendCreate, sendJoin]);
+
   /** ナビゲートなしでルーム状態をクリア（useBlocker の proceed 前に呼ぶ用） */
   const proceedLeave = useCallback(() => {
+    setPendingEntry(null);
     wsClient.send({ type: "room:leave" });
     wsClient.disconnect();
     syncRef.current = null;
