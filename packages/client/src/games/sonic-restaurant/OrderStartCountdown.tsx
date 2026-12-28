@@ -1,135 +1,66 @@
-/**
- * 音速飯店 - ゲーム開始カウントダウン
- */
-
 import { useEffect, useState } from "react";
 import { Z } from "../../styles/tokens";
 
-interface OrderStartCountdownProps {
-  /** カウントダウン完了時のコールバック */
-  onComplete: () => void;
+function NoodleBowl() {
+  return (
+    <svg className="sr-noodle-bowl" viewBox="0 0 160 136" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <g className="sr-steam" stroke="#fff6d9" strokeWidth="5">
+        <path d="M50 40C40 30 57 27 48 17M72 36C59 23 82 20 69 5M93 39C83 29 99 25 92 16" />
+      </g>
+
+      <g stroke="#601e19" strokeWidth="4">
+        {/* 箸と海苔 */}
+        <path fill="#ffca65" d="M85 75L130 10Q134 6 138 14L90 79ZM94 78L150 27Q155 25 156 33L99 83Z" />
+        <path fill="#28534b" d="M28 78L18 44L47 37L56 73ZM45 74L42 41L69 40L70 76Z" />
+
+        {/* 麺と具材 */}
+        <ellipse cx="80" cy="73" rx="67" ry="17" fill="#fff3d3" />
+        <path fill="#ffb63e" d="M22 75Q44 61 66 64Q88 37 109 61Q127 60 138 75Z" />
+        <path stroke="#fff0a1" strokeWidth="4" d="M59 72Q78 45 103 69M75 72Q88 60 99 72" />
+        <ellipse cx="52" cy="63" rx="21" ry="16" transform="rotate(-25 52 63)" fill="#fff8de" />
+        <circle cx="53" cy="64" r="9" fill="#ff9926" stroke="none" />
+        <path fill="#6faf56" d="M99 73Q84 62 95 55Q104 49 110 61Q123 50 128 61Q133 72 119 76Z" />
+
+        {/* 丼の高台、胴、雷紋の帯 */}
+        <path fill="#ffcf88" d="M57 115H103V127Q80 133 57 127Z" />
+        <path fill="#fff4d4" d="M15 74Q80 85 145 74C134 135 26 135 15 74Z" />
+        <path fill="#f8ce89" stroke="none" d="M130 84Q125 110 73 117Q127 118 141 84Z" />
+        <path fill="#c52f25" d="M13 70Q80 79 147 70L143 88Q80 100 17 88Z" />
+        <path stroke="#ffe29a" strokeWidth="3" d="M25 81L38 82L37 86L46 87L47 79L56 80L55 86L64 87L65 81H74V88H86V81H95L96 87L105 86L104 80L113 79L114 87L123 86L122 82L135 81" />
+      </g>
+    </svg>
+  );
 }
 
-export function OrderStartCountdown({ onComplete }: OrderStartCountdownProps) {
-  // 0: "3", 1: "2", 2: "1", 3: "注文〜！", 4: 完了
-  const [step, setStep] = useState(0);
-  const [isAnimating, setIsAnimating] = useState(false);
-  const [orderPhase, setOrderPhase] = useState<"enter" | "settle" | "exit">("enter");
-
+export function OrderStartCountdown({ onComplete }: { onComplete: () => void }) {
+  const [remaining, setRemaining] = useState(3);
+  const opening = remaining === 0;
+  // 演出を短縮する端末でも全員同じタイミングで開始する。
   useEffect(() => {
-    // ステップ進行のタイミング
-    const delays = [
-      800,  // 3 → 2
-      800,  // 2 → 1
-      800,  // 1 → 注文〜！
-      1200, // 注文〜！ → 完了
-    ];
-
-    if (step < 4) {
-      // フェードイン開始
-      setIsAnimating(true);
-
-      // 「注文〜！」の場合は特別なアニメーション
-      let orderSettleTimer: ReturnType<typeof setTimeout> | null = null;
-      if (step === 3) {
-        setOrderPhase("enter");
-        // 入場アニメーション → 安定
-        orderSettleTimer = setTimeout(() => setOrderPhase("settle"), 400);
-      }
-
-      const innerTimer = { current: null as ReturnType<typeof setTimeout> | null };
-
-      const mainTimer = setTimeout(() => {
-        if (step === 3) {
-          // 「注文〜！」のあとは完了
-          setOrderPhase("exit");
-          setIsAnimating(false);
-          innerTimer.current = setTimeout(() => {
-            setStep(4);
-            onComplete();
-          }, 600);
-        } else {
-          // フェードアウト → 次のステップ
-          setIsAnimating(false);
-          innerTimer.current = setTimeout(() => setStep(step + 1), 300);
-        }
-      }, delays[step]);
-
-      return () => {
-        clearTimeout(mainTimer);
-        if (orderSettleTimer !== null) clearTimeout(orderSettleTimer);
-        if (innerTimer.current !== null) clearTimeout(innerTimer.current);
-      };
-    }
-  }, [step, onComplete]);
-
-  if (step >= 4) return null;
-
-  // 表示テキスト
-  const texts = ["3", "2", "1", "注文〜！"];
-  const currentText = texts[step];
-  const isOrderText = step === 3; // 「注文〜！」かどうか
-
-  // 「注文〜！」のアニメーションスタイル
-  const getOrderStyle = () => {
-    if (orderPhase === "enter") {
-      return {
-        transform: "scale(0.3) rotate(-10deg)",
-        opacity: 0,
-      };
-    } else if (orderPhase === "settle") {
-      return {
-        transform: "scale(1) rotate(0deg)",
-        opacity: 1,
-      };
-    } else {
-      return {
-        transform: "scale(1.1) rotate(3deg)",
-        opacity: 0,
-      };
-    }
-  };
+    const timer = window.setTimeout(() => {
+      if (opening) onComplete();
+      else setRemaining(remaining - 1);
+    }, opening ? 1800 : 1100);
+    return () => window.clearTimeout(timer);
+  }, [remaining, opening, onComplete]);
 
   return (
-    <>
-      {/* 背景オーバーレイ */}
-      <div
-        className="fixed inset-0 bg-black/40"
-        style={{ zIndex: Z.srCountdownOverlay }}
-      />
-
-      {/* カウントダウン表示 */}
-      <div
-        className="fixed inset-0 flex items-center justify-center pointer-events-none"
-        style={{ zIndex: Z.srCountdown }}
-      >
-        {isOrderText ? (
-          /* 「注文〜！」は吹き出しで表示 */
-          <div
-            className="sr-jaggy-burst"
-            style={{
-              ...getOrderStyle(),
-              transition: orderPhase === "settle"
-                ? "all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)" // バウンス効果
-                : "all 0.3s ease-out",
-            }}
-          >
-            <h1 className="sr-impact-text">{currentText}</h1>
-          </div>
-        ) : (
-          /* 3, 2, 1 は文字のみ */
-          <h1
-            className="sr-countdown-number"
-            style={{
-              transform: isAnimating ? "scale(1)" : "scale(0.8)",
-              opacity: isAnimating ? 1 : 0,
-              transition: "all 0.3s ease-out",
-            }}
-          >
-            {currentText}
-          </h1>
-        )}
+    <div className="sr-countdown" data-opening={opening} style={{ zIndex: Z.srCountdown }} role="status" aria-atomic="true">
+      <div className="sr-countdown-sign">
+        <div className="sr-countdown-panel">
+          {opening && (
+            <svg className="sr-sign-trim" viewBox="0 0 100 34" aria-hidden="true" fill="none" stroke="#ffce71" strokeWidth=".4">
+              <path d="M10 2H90V8H98V26H90V32H10V26H2V8H10ZM2 6V2H8V6H5V4M98 6V2H92V6H95V4M2 28V32H8V28H5V30M98 28V32H92V28H95V30" />
+            </svg>
+          )}
+          <NoodleBowl />
+          {opening ? (
+            <strong className="sr-impact-text">注文開始</strong>
+          ) : (
+            <strong key={remaining} className="sr-countdown-number">{remaining}</strong>
+          )}
+        </div>
       </div>
-    </>
+    </div>
   );
 }

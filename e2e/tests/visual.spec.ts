@@ -92,6 +92,39 @@ for (const scene of ["bluffit/duel", "coyote/full", "hyper-robot/solving"]) {
 test.describe("スマホの盤面と手札", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
+  test("sonic-restaurant 注文開始の看板は横持ちでも盤面内に収まる", async ({ page }) => {
+    const start = new Date("2026-01-01T00:00:00Z");
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(start.getTime() + 1000);
+    await page.goto("/__dev/games/sonic-restaurant/initial?board=1");
+    const countdown = page.locator(".sr-countdown");
+    // 盤面の遅延読み込みが終わるまで React のタイマーも進める。
+    await expect.poll(async () => {
+      await page.clock.runFor(300);
+      return countdown.count();
+    }).toBe(1);
+    for (const number of ["3", "2", "1"]) {
+      await expect(countdown).toHaveText(number);
+      await page.clock.fastForward(1100);
+    }
+    await expect(countdown).toHaveText("注文開始");
+    await stabilizeFonts(page);
+    await expect(page).toHaveScreenshot("sonic-restaurant-start-390.png", {
+      animations: "disabled", maxDiffPixelRatio: 0.002,
+    });
+    await page.setViewportSize({ width: 568, height: 320 });
+    const board = page.locator("[data-game-board]");
+    await expect(page.getByRole("button", { name: "ゲーム", exact: true })).toBeVisible();
+    const bounds = (await board.boundingBox())!;
+    const sign = (await countdown.locator(".sr-countdown-sign").boundingBox())!;
+    expect(sign.y).toBeGreaterThanOrEqual(bounds.y);
+    expect(sign.y + sign.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+    expect(sign.x).toBeGreaterThanOrEqual(bounds.x);
+    expect(sign.x + sign.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+    await page.clock.fastForward(1800);
+    await expect(countdown).toHaveCount(0);
+  });
+
   test("共通プレイヤー欄の色分けと手番の強調", async ({ page }) => {
     await page.goto("/__dev/games/aiuebattle/battle?board=1");
     await page.getByRole("button", { name: "プレイヤー", exact: true }).tap();
@@ -122,7 +155,8 @@ test.describe("スマホの盤面と手札", () => {
         await board.getByRole("button", { name: "4", exact: true }).tap();
       } else {
         await expect(board.getByRole("status")).toContainText("チャー ＋ シュー");
-        await expect(board.getByRole("button", { name: /^メン / })).toBeEnabled();
+        await expect(board.getByRole("button", { name: "メン", exact: true })).toBeEnabled();
+        await expect(board.getByRole("button", { name: "エビ", exact: true })).toBeEnabled();
       }
       await expect(page).toHaveScreenshot(`${scene.replace("/", "-")}-390.png`, {
         animations: "disabled", maxDiffPixelRatio: 0.002,

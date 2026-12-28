@@ -11,6 +11,7 @@ async function waitForHands(a: Page, b: Page) {
   for (const page of [a, b]) {
     await expect(page.getByText("自分の手札")).toBeVisible({ timeout: 15_000 });
     await expect(hand(page)).toHaveCount(30);
+    await expect(hand(page).first()).toBeEnabled({ timeout: 10_000 });
   }
 }
 
@@ -53,14 +54,25 @@ test.describe("音速飯点", () => {
     await expect(hand(pageB)).toHaveCount(30);
   });
 
-  test("お品書きサイドバーにメニュー一覧が表示される", async ({ pair }) => {
-    const { pageA, pageB } = pair;
-    await waitForHands(pageA, pageB);
-    await expect(pageA.getByText("お品書き")).toBeVisible();
+  test("PCでは盤面がヘッダー直下に続き、お品書きは材料だけを案内する", async ({ page }) => {
+    await page.goto("/__dev/games/sonic-restaurant/order?board=1");
+    const menu = page.getByRole("list", { name: "お品書き" });
+    await expect(menu.getByRole("listitem")).toHaveCount(MENUS.length);
     for (const name of ["ラーメン", "チャーハン", "シューマイ"]) {
-      await expect(pageA.getByText(name, { exact: true })).toBeVisible();
+      await expect(menu.getByText(name, { exact: true })).toBeVisible();
     }
-    await expect(pageA.getByText("製作可能").first()).toBeVisible();
+    await expect(menu).not.toContainText(/製作可能|製作不可/);
+    const header = page.getByRole("banner");
+    const table = page.locator(".sr-center");
+    const checkTop = async () => {
+      const bar = (await header.boundingBox())!;
+      const game = (await table.boundingBox())!;
+      expect(game.y).toBeCloseTo(bar.y + bar.height);
+    };
+    await checkTop();
+    await page.addStyleTag({ content: "header { min-height: 88px; }" });
+    await expect(header).toHaveCSS("height", "88px");
+    await expect(checkTop).toPass({ timeout: 2000 });
   });
 
   test("非ターン制で相手が出した具材を取り消せる", async ({ pair }) => {
@@ -104,9 +116,13 @@ test.describe("音速飯点", () => {
     await expect(second.getByText("完成: シューマイ！", { exact: true })).toBeVisible();
   });
 
-  test("カウントダウン中に注文テキストが表示される", async ({ pair }) => {
+  test("注文開始の看板が消えるまで手札を出せない", async ({ pair }) => {
     const { pageA } = pair;
     await expect(pageA.locator(".sr-countdown-number")).toBeVisible({ timeout: 10_000 });
-    await expect(pageA.locator(".sr-impact-text")).toBeVisible({ timeout: 10_000 });
+    const sign = pageA.getByText("注文開始", { exact: true });
+    await expect(sign).toBeInViewport({ ratio: .99, timeout: 10_000 });
+    await expect(hand(pageA).first()).toBeDisabled();
+    await expect(sign).toHaveCount(0);
+    await expect(hand(pageA).first()).toBeEnabled();
   });
 });

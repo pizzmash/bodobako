@@ -2,13 +2,8 @@
  * 音速飯点 - メインボードコンポーネント
  */
 
-import type {
-    Card,
-    MenuTreeNode,
-    SonicRestaurantMove,
-} from "@bodobako/shared";
-import { buildMenuTree, getGameDefinition } from "@bodobako/shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getGameDefinition, type Card, type SonicRestaurantMove } from "@bodobako/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRoom } from "../../context/RoomContext";
 import { useCompactGame } from "../../hooks/useCompactGame";
 import { APP_HEADER_HEIGHT } from "../../lib/constants";
@@ -25,30 +20,7 @@ import "./styles.css";
 export function SonicRestaurantBoard() {
   const { gameState, playerId, sendMove, room, gameResult, startGame, leaveRoom, resultPlayers, rematchRequests, requestRematch } = useRoom();
   const compact = useCompactGame(LAYOUT.sidebarWidth + LAYOUT.tableSize);
-  const rawState = gameState?.gameId === "sonic-restaurant" ? gameState.state : null;
-
-  // WebSocket で届いた現在のパスからメニュー木を復元
-  const state = useMemo(() => {
-    if (!rawState) return null;
-
-    // buildMenuTree()でルートを取得し、currentPathをたどって現在ノードを復元
-    const menuTree = buildMenuTree();
-    let currentNode: MenuTreeNode = menuTree;
-
-    for (const card of rawState.currentPath) {
-      const children = currentNode.children;
-      const nextNode = children instanceof Map
-        ? children.get(card)
-        : (children as Record<string, MenuTreeNode>)[card];
-      if (!nextNode) break;
-      currentNode = nextNode;
-    }
-
-    return {
-      ...rawState,
-      currentNode,
-    };
-  }, [rawState]);
+  const state = gameState?.gameId === "sonic-restaurant" ? gameState.state : null;
 
   // 最後に出されたカードを追跡（アニメーション用）
   const [lastPlayedCard, setLastPlayedCard] = useState<Card | null>(null);
@@ -133,7 +105,7 @@ export function SonicRestaurantBoard() {
           <main
             className="fixed left-0 flex transition-opacity duration-300"
             style={{
-              top: APP_HEADER_HEIGHT,
+              top: `var(--app-header-height, ${APP_HEADER_HEIGHT}px)`,
               right: "var(--sidebar-right-offset, 0px)",
               bottom: `${LAYOUT.handHeight}px`,
               pointerEvents: isCountdown ? "none" : "auto",
@@ -141,7 +113,7 @@ export function SonicRestaurantBoard() {
             }}
           >
             {/* 左サイドバー: お品書き */}
-            <MenuSidebar state={state} />
+            <MenuSidebar />
 
             {/* 中央エリア: 回転テーブル */}
             <div className="relative flex-1 flex flex-col">
