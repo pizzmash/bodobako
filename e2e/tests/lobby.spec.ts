@@ -4,6 +4,17 @@ import { expect, test } from "@playwright/test";
 // ロビー基本操作テスト
 // -------------------------------------------------------------------------
 
+test("ヘッダーのロゴからロビーの先頭に戻れる", async ({ page }) => {
+  await page.goto("/#games");
+  const brand = page.getByRole("link", { name: "ボド箱", exact: true });
+  await expect(brand.getByRole("img", { name: "ボド箱" })).toBeVisible();
+  await expect.poll(() => brand.locator("img").evaluateAll(
+    images => images.every(image => image instanceof HTMLImageElement && image.naturalWidth > 0),
+  )).toBe(true);
+  await brand.click();
+  await expect(page).toHaveURL(/#lobby$/);
+});
+
 test.describe("ロビー - 初回の名前入力", () => {
   test("名前未入力ではゲームを始めるボタンが無効", async ({ page }) => {
     await page.goto("/");

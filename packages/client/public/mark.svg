@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="#1d1d1f">
-  <path d="M14 1.5a4.6 4.6 0 0 1 4 0L28.7 7 16 13.9 3.3 7zM2 9l12.8 7v14L4 24a4 4 0 0 1-2-3.5zm28 0-12.8 7v14L28 24a4 4 0 0 0 2-3.5z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <path fill="#ffb32e" d="M14 1.5a4.6 4.6 0 0 1 4 0L28.7 7 16 13.9 3.3 7z"/>
+  <path fill="#ed5950" d="M2 9l12.8 7v14L4 24a4 4 0 0 1-2-3.5z"/>
+  <path fill="#1670d7" d="M30 9l-12.8 7v14L28 24a4 4 0 0 0 2-3.5z"/>
   <g fill="white">
     <ellipse cx="16" cy="7.3" rx="3.3" ry="1.9"/>
     <g transform="matrix(1 .55 0 1 2 9)">
