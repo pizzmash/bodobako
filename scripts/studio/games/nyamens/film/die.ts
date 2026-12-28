@@ -21,14 +21,16 @@ export function die(d: Paint, value: number, frame: number, x: number, y: number
   }
   const half=size/2, pos=x-280*(1-t)**2;
   d.group(()=>{
-    g.translate(pos,y+half+24);
-    g.beginPath();g.ellipse(0,0,half*1.12,half*.23,0,0,Math.PI*2);
-    g.globalAlpha=.66-bounce/230;g.fillStyle=deep;g.fill();
+    const rest=clamp((t-.65)/.35);
+    g.translate(pos,y+half+18-10*rest);
+    g.beginPath();g.ellipse(0,0,half*(1.16-.15*rest),half*(.23-.13*rest),0,0,Math.PI*2);
+    g.globalAlpha=.56-bounce/250;g.fillStyle=deep;g.fill();
   });
   d.group(()=>{
     g.translate(pos,y-bounce);
-    const remaining=(1-t)**1.42;
-    const rot=(p:Point)=>rotate(p,Math.PI*3*remaining+.16,Math.PI*3.8*remaining-.27,Math.PI*1.3*remaining-.06);
+    // 出目の面をローカルの +Z に取り、最後の跳ね返りと一緒に３軸すべてを正面に戻す。
+    const remaining=(1-t)**1.64;
+    const rot=(p:Point)=>rotate(p,Math.PI*3*remaining,Math.PI*3.8*remaining,Math.PI*1.3*remaining);
     const sides: Point[]=[[1,0,0],[0,1,0],[0,0,1]];
     const order=[1,2,3].filter(i=>i!==value&&7-i!==value);
     const values=[...order,value];
@@ -38,8 +40,8 @@ export function die(d: Paint, value: number, frame: number, x: number, y: number
       d.group(()=>{
         g.transform(a[0]*half,a[1]*half,b[0]*half,b[1]*half,sign*normal[0]*half,sign*normal[1]*half);
         const n=sign===1?values[i]:7-values[i];
-        d.rect(-1,-1,2,2,normal[2]*sign>.75?"#fff4cf":normal[1]*sign<0?"#f2cc8a":"#dfa767",.07,"#6b4728",.034);
-        d.rect(-.955,-.95,1.91,1.91,"transparent",.12,"#ffffeb88",.028);
+        d.rect(-1,-1,2,2,normal[2]*sign>.75?"#fff4cf":normal[1]*sign<0?"#f2cc8a":"#dfa767",.16,"#6b4728",.034);
+        d.rect(-.947,-.947,1.894,1.894,"transparent",.135,"#ffffffc7",.034);
         for(const dot of dots[n]){
           const dx=(dot%3-1)*.57,dy=(Math.floor(dot/3)-1)*.57;
           d.circle(dx,dy+.035,n===1?.36:.184,"#c18a58");
