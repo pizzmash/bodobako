@@ -5,7 +5,8 @@ import { duty, game, lane, needed, valid, type State } from "../game.js";
 import type { Replay } from "../replay.js";
 import type { Shot } from "./script.js";
 
-const lessons = ["numbers","up","down","blocked","save","stuck","keep","freed","compare","pool","dice","box","extra","events","wolf","messages","vote"] as const;
+const lessons = ["numbers","up","down","blocked","save","stuck","keep","freed","compare","pool",
+  "flow","dice","share","repair","special","box","extra","events","wolf","messages","vote"] as const;
 export type Destination = keyof typeof lane;
 export interface ViewShot {
   lesson?: typeof lessons[number];
@@ -103,8 +104,15 @@ export function impact(from:State, to:State){
 export function checkView(r:Replay, s:Shot, state:State) {
   if(s.scene==="lesson"){
     assert(s.lesson && lessons.includes(s.lesson) && !s.source,"ルールの図解と実戦を区別してください");
+    if(s.lesson==="flow" || s.lesson==="share" || s.lesson==="repair" || s.lesson==="special"){
+      assert(s.turn===0,"出目３の例と実戦を分けてください");
+      const parts=s.lesson==="share" || s.lesson==="repair"?3:2;
+      assert(s.text.split("|").length===parts,"図の切り替えに合わせて字幕を"+parts+"つに分けてください");
+    }
     if(s.lesson==="events" && s.show==="rule")
       assert(s.text.split("|").length>=(s.cue??0)+3,"オオカミ、シロクマ、チューニングの字幕を分けてください");
+    if(s.lesson==="up" && s.show==="rule")
+      assert(s.cue===2 && s.text.split("|").length===3,"箱の位置、アップの条件、置き方の例を順に説明してください");
     if(s.lesson==="box" && s.show==="rule"){
       assert(s.text.split("|").length>=(s.cue??0)+2,"１と６の説明は別の字幕にします");
       assert(state===r.positions[s.turn]);

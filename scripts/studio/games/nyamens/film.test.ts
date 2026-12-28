@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Piece } from "../../core/film/cast.js";
 import { mockMatch } from "./fixture.js";
 import { buildReplay } from "./replay.js";
-import { coverage } from "./film/audit.js";
+import { checkTurnIntro, coverage } from "./film/audit.js";
 import { makeCues, remaining, resolveShot, speechText, timings, trial, trialVote, type Shot } from "./film/script.js";
 
 const r=buildReplay(mockMatch(1).record);
@@ -11,6 +11,32 @@ const first=r.ids[0] as Piece;
 const find=(type:string)=>r.rounds.findIndex(row=>row.steps[0]?.move.type===type)+1;
 const vote=find("vote");
 const cut=(scene:Shot["scene"],turn:number,extra:Partial<Shot>={}):Shot=>({scene,turn,text:"",...extra});
+
+test("通常の手番を先に説明し、出目３の図解を実戦の出目として数えない",()=>{
+  const lessons=[
+    cut("lesson",0,{lesson:"flow",text:"交代|振る"}),
+    cut("lesson",0,{lesson:"dice",show:"rule",text:"２から５|みんなで合計"}),
+    cut("lesson",0,{lesson:"share",text:"紫が２枚|黄が１枚|ほかはパス"}),
+    cut("lesson",0,{lesson:"repair",text:"混ぜて公開|当番が置く|補充して交代"}),
+    cut("lesson",0,{lesson:"special",text:"１と６|カードを出さない"}),
+  ];
+  for(const s of lessons){
+    resolveShot(r,s);
+    if(s.lesson==="dice")continue;
+    assert.throws(()=>resolveShot(r,{...s,turn:find("roll-dice")}),/実戦/);
+    assert.throws(()=>resolveShot(r,{...s,text:"１つの字幕"}),/切り替え/);
+  }
+  const baseline=coverage(r,[cut("title",0)]);
+  const intro=coverage(r,[cut("title",0),...lessons]);
+  assert.deepEqual(intro.actions,baseline.actions);
+  checkTurnIntro([...intro.lessons,"box","extra"]);
+  for(const key of ["box","extra","special"] as const)
+    assert.throws(()=>checkTurnIntro(["flow",key,"dice"]),/２～５/);
+  checkTurnIntro(["events","wolf"]);
+  const up=cut("lesson",0,{lesson:"up",show:"rule",text:"箱|アップ|２、４、18",cue:2});
+  resolveShot(r,up);
+  assert.throws(()=>resolveShot(r,{...up,cue:1}),/箱の位置/);
+});
 
 test("発言の出典と時点を守り、手札・役職・未開票の票を先に表示しない",()=>{
   const turn=r.rounds.findIndex(row=>row.stage==="talk")+1;

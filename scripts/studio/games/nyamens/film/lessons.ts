@@ -5,6 +5,7 @@ import { arrow, bright, card, center, col, copper, coral, deep, graphic, jade, l
 import { die } from "./die.js";
 import { rollFrame } from "./script.js";
 import { cueStart, header, type Frame } from "./table.js";
+import { turnLesson } from "./turn-lesson.js";
 
 const pale="#bfdbdf";
 export function headline({d,c}:Frame,fallback:string,y=181){
@@ -59,6 +60,7 @@ function emptyBox(fr:Frame){
 
 // 実際の局面と混同しないよう、ここでは当番・修理進捗・山札残数を表示しない。
 export function lesson(fr:Frame){
+  if(turnLesson(fr))return;
   const {d,art,c,f,ids,time}=fr, key=c.lesson;
   const elapsed=f-cueStart(fr);
   const sample=["up","down","blocked","save","stuck","keep","freed","compare"].includes(key!) ||
@@ -77,6 +79,17 @@ export function lesson(fr:Frame){
     note(fr,"５人で使い切れば修理成功",jade,764);
   } else if(key==="up"||key==="down"){
     const top=key==="up";
+    if(top && c.show==="rule" && f<c.cues[1].begin){
+      headline(fr,"真ん中の箱は、なぜ大事？");
+      for(const [i,label] of ["↑ アップ","リサイクル箱","↓ ダウン"].entries()){
+        const x=center(i,3,530);
+        plate(d,x-246,268,492,390,deep,i===1?gold:"#74959e");
+        d.text(label,x,341,53,[jade,gold,copper][i]);
+        d.rect(x-73,390,146,202,"#133341",16,i===1?gold:pale,4);
+        d.text("空",x,491,51,pale);
+      }
+      return;
+    }
     headline(fr,top?"アップには、より大きい数字":"ダウンには、より小さい数字");
     for(const [i,list] of [[2,4,18],[30,29,12]].entries()) {
       const x=center(i,2,827), lit=i===Number(!top);
@@ -87,8 +100,15 @@ export function lesson(fr:Frame){
         d.text(i===0?"↑ アップ":"↓ ダウン",x,320,52,color);
         if(!i||!top) {
           for(const [j,n] of list.entries()){
-            const p=lit?ease((f-(j===2&&c.cue!==undefined?cueStart(fr):4+j*13))/10):1;
+            const start=top && c.show==="rule" ? [c.cues[1].begin,cueStart(fr)+14,cueStart(fr)+50][j] :
+              j===2 && c.cue!==undefined?cueStart(fr):4+j*13;
+            const p=lit?ease((f-start)/10):1;
             const px=center(j,3,238,x);
+            if(top && c.show==="rule" && j===1 && f>=c.cues[1].begin+15 && f<start) {
+              arrow(d,px-146,507,px-91,507,color,11);
+              d.rect(px-73,410,146,202,"#143043",14,color,4);
+              d.text("？",px,510,76,color);
+            }
             d.group(()=>{
               d.g.globalAlpha*=p;
               if(j)arrow(d,px-146,507,px-91,507,color,11);
@@ -190,10 +210,10 @@ export function lesson(fr:Frame){
     plate(d,890,241,863,387,deep,jade);
     for(let j=0;j<3;j++)card(d,null,1066+j*4,461-j*6,136,0,-1);
     d.text("山札",1074,305,46,bright);
-    arrow(d,1195,440,1415,440,jade,13);
+    arrow(d,1195,440,1305,440,jade,13);
     mascot(d,owner,1582,507,212,{time,face:-.5},true);
     tag(d,owner,1582,564,55,true);
-    card(d,null,lerp(1074,1464,p),lerp(442,501,p)-86*Math.sin(p*Math.PI),lerp(136,111,p),0,-1,p>0?gold:undefined);
+    card(d,null,lerp(1074,1394,p),lerp(442,457,p)-86*Math.sin(p*Math.PI),lerp(136,111,p),0,-1,p>0?gold:undefined);
     note(fr,"当番が山札から１枚引く",jade);
   } else if(key==="dice"||key==="box") {
     const box=key==="box";

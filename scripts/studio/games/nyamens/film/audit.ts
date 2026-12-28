@@ -12,6 +12,16 @@ import { artwork } from "./art.js";
 import { visualVersion } from "./render.js";
 import { type Shot, type Clip, contact, readings, stepLength, subtitles, timeline, variant, trialVote, rollFrame } from "./script.js";
 
+// 一連の入門図解を使う本編だけを対象にする。実戦の出目や抜粋版の順番は制限しない。
+export function checkTurnIntro(lessons: NonNullable<Shot["lesson"]>[]) {
+  const flow=lessons.indexOf("flow");
+  if(flow<0)return;
+  const normal=lessons.indexOf("dice");
+  const exception=lessons.findIndex(key=>key==="special" || key==="box" || key==="extra");
+  assert(normal>flow && (exception<0 || normal<exception),
+    "通常の手番、出目２～５の合計枚数、１と６の特殊効果の順に説明してください");
+}
+
 // 補充中に引いた順と、当番が実際に処理する順は異なる。どちらも turn で照合する。
 export function eventsInFilm(r: Replay, edit: Shot[]) {
   const start=edit.findIndex(c=>c.scene==="title");
@@ -105,6 +115,7 @@ export async function audit(r: Replay, name: string, mode?:string) {
   const cover=coverage(r,edit);
   save("coverage",cover);
   if(!draft){
+    checkTurnIntro(cover.lessons);
     assert.equal(digest(JSON.parse(read(root+"/replay/replay.json"))),digest(r),"再生ファイルが古くなっています");
     const {missing,votes,shown,roles,result,omitted,earlyDisclosure}=cover.summary;
     assert(!missing.length && votes===shown && roles>=0 && roles<result && !omitted.length && !earlyDisclosure,
