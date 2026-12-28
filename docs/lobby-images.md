@@ -77,3 +77,11 @@ BOTTOM LEFT: an elegant playful bluff game miniature still-life, a mysterious li
 BOTTOM RIGHT: a tiny raft made from bundled logs with an ivory triangular sail and a little red flag, surrounded by vibrant turquoise blue stylized layers of wood ocean waves and a miniature yellow sand island with a green wooden palm tree behind. Bright tropical sunlight. Beautiful cutouts, joyful colors.
 Absolutely no lettering, numbering or text of any kind. Ensure the perfect four-quadrant layout.
 ```
+
+### タイムボム
+
+[タイムボムの紹介画像](../packages/client/public/lobby/time-bomb.webp) は内蔵の `image_gen.imagegen` で単独生成し、中央を基準に760 × 504 pxのWebPに書き出した。
+
+```text
+Use case: product-mockup. One edge-to-edge 3:2 landscape studio photograph of original handmade wooden board game miniatures. On a rich saffron-yellow painted tabletop, a playful chunky midnight-blue ball-shaped toy bomb with a little gold cap has an inset ivory analog clock on its front with thick black tick marks and two bright red clock hands, no numbers. A single bright vermilion curved cord loops up from the cap. On the right, a pair of toy wire cutters with chunky teal wooden handles and silver-painted wood jaws is laid diagonally next to it, jaws pointing up left towards the loop, handles on the table. Two small wooden round game chips in red and cobalt blue at the bottom left. Premium Japanese designer toys with subtly rounded beveled edges and tactile wood grain. Artful, simple, vivid, cheerful, entirely whimsical. Soft directional light from above left, gently cast shadows, slightly overhead off-axis composition. Large central group with clear silhouette at thumbnail size. Keep the key details within the central 75 percent of width and height, all pieces fully in the frame. No letters, numerals, captions, logos, borders, sparks, people, hands, or other props.
+```

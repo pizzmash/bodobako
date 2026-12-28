@@ -11,6 +11,7 @@ import { hyperRobotDefinition } from "./hyper-robot/definition.js";
 import { nanaDefinition } from "./nana/index.js";
 import { nyaMensDefinition } from "./nyamens/index.js";
 import { sonicRestaurantGame } from "./sonic-restaurant/index.js";
+import { timeBombDefinition } from "./time-bomb/definition.js";
 
 /** 登録順がロビーの表示順。ID とルール・手・各席の表示型はここから導出する。 */
 const games = {
@@ -26,6 +27,7 @@ const games = {
   "hyper-robot": hyperRobotDefinition,
   bluffit: bluffitDefinition,
   hellapagos: hellapagosDefinition,
+  "time-bomb": timeBombDefinition,
 } satisfies Record<string, GameDefinition>;
 
 export type GameDefinitionMap = typeof games;

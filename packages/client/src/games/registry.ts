@@ -1,5 +1,5 @@
 import { isGameId, type GameId, type GamePlayerView, type GameStateEntry } from "@bodobako/shared";
-import { TreePalm } from "lucide-react";
+import { Bomb, TreePalm } from "lucide-react";
 import { lazy, type ComponentType, type ReactNode } from "react";
 import type { PlayerSlotProps } from "../components/GameSidebar/PlayerCard";
 import type { GameLogItem } from "../hooks/useGameLog";
@@ -81,6 +81,11 @@ const games: { [K in GameId]: GameUI<K> } = {
     Board: lazy(() => import("./hellapagos/HellapagosBoard")),
     PlayerSlot: lazy(() => import("./hellapagos/HellapagosPlayerSlot")),
     icon: { component: TreePalm, className: "bg-teal-800 text-amber-200 shadow-lg" },
+  },
+  "time-bomb": {
+    Board: lazy(() => import("./time-bomb/TimeBombBoard")),
+    PlayerSlot: lazy(() => import("./time-bomb/TimeBombPlayerSlot")),
+    icon: { component: Bomb, className: "bg-amber-400 text-slate-900 shadow-lg" },
   },
 };
 
