@@ -7,10 +7,13 @@
 
 | ゲーム | 対戦を収録する | 編集・試写・梱包 |
 | --- | --- | --- |
+| クアックサルバー（収録2〜4席、動画4席） | [卓の開始と局面ごとの選択](../../.agents/skills/bodobako-play/references/quacks.md) | [調合・購入・同時公開・最終計算](../../.agents/skills/bodobako-video/references/quacks.md) |
 | ニャーメンズ（５席） | [卓の開始と公開範囲](../../.agents/skills/bodobako-play/references/nyamens.md) | [数字札・イベント・推理と開票](../../.agents/skills/bodobako-video/references/nyamens.md) |
 | ヘルパゴス（色駒版は５席） | [独立席と卓の開始](../../.agents/skills/bodobako-play/references/hellapagos.md) | [物資・交渉と投票](../../.agents/skills/bodobako-video/references/hellapagos.md) |
 
 新規の依頼例
+
+> $bodobako-play でクアックサルバーの基本面・薬剤セット1を4人で収録し、$bodobako-video で初めての人向けに9回の対戦を解説して。
 
 > $bodobako-play でニャーメンズを５人で収録し、$bodobako-video でプレイと解説の動画にして。５人は自分の陣営の勝利を目指す。役職は開票まで伏せて。
 
@@ -88,6 +91,8 @@ cd .studio/engine/nemo
 ```
 
 ## 新しい対戦
+
+クアックサルバーは卓の起動・再開・書き出しで `STUDIO_GAME=quacks` を指定する。初見向けの動画は勝利条件と1回の流れから始め、ゲーム画面は鍋だけを使う。購入・判断・特殊効果は図解する。[4人対戦の制作と再生成](quacks.md)も参照。
 
 以下の `island` で始まる収録・編集・再生成の例はヘルパゴス向け。ニャーメンズは [専用の卓](../../.agents/skills/bodobako-play/references/nyamens.md) と [編集用 JSON・コマンド](../../.agents/skills/bodobako-video/references/nyamens.md) を使う。卓の起動・再開・書き出しに `STUDIO_GAME=nyamens` を指定する。記録の検算以降は `record.json` の `game` を読み分ける。
 
@@ -239,17 +244,17 @@ npm run studio:thumbnail -- island01
 ## 制作コードの分け方
 
 - [core](../../scripts/studio/core/) にはゲームを知らなくても動く処理を置く。卓の接続、暗号化保存、再開、音声合成とキャッシュ、フォント、章、映像の結合、瞬間的な画面の逆戻りの検査、ZIP 作成を共有する。５席の色駒・配色・音声設定、字幕帯や音量・同期の検査も [core/film](../../scripts/studio/core/film/) に置く。TypeScript でここから `games/` 以下を直接 import すると ESLint が検出する。
-- [games/hellapagos](../../scripts/studio/games/hellapagos/) と [games/nyamens](../../scripts/studio/games/nyamens/) はルールとの接続、進行、各席に開示する情報、リプレイ、演出、読み方・配役、梱包するファイルを決める。ゲーム固有のテストも同じ場所に置く。
+- [games/quacks](../../scripts/studio/games/quacks/)、[games/hellapagos](../../scripts/studio/games/hellapagos/) と [games/nyamens](../../scripts/studio/games/nyamens/) はルールとの接続、進行、各席に開示する情報、リプレイ、演出、読み方・配役、梱包するファイルを決める。ゲーム固有のテストも同じ場所に置く。
 - 入口は既存の npm コマンドと卓・席の端末。卓の既定値はヘルパゴス。ニャーメンズでは録画用の５色の席を使う。保存形式と音声のキーは共通化前と同じ。描画コードが変わるため以前の映像断片には初回に `render` が必要。
 
 ## ゲームを追加するとき
 
 対戦と動画制作は役割ごとに管理する。全ゲームで使う判断基準は各 `SKILL.md` に、個別のルールや操作例は各スキルの `references/<ゲームID>.md` に置く。ヘルパゴスとニャーメンズの５席用の色駒を共用している。
 
-| 役割 | 共通手順 | ヘルパゴス | ニャーメンズ |
-| --- | --- | --- | --- |
-| 対戦 | [独立した席の進行と秘密の管理](../../.agents/skills/bodobako-play/SKILL.md) | [人数・卓の起動・席への指示・検算](../../.agents/skills/bodobako-play/references/hellapagos.md) | [５席の相談・手の確定・非公開の取材](../../.agents/skills/bodobako-play/references/nyamens.md) |
-| 動画 | [構成・字幕・試写・納品](../../.agents/skills/bodobako-video/SKILL.md) | [説明順・画面表示・前回の編集例・書き出し](../../.agents/skills/bodobako-video/references/hellapagos.md) | [修理台・同時発言・別の置き方の検算](../../.agents/skills/bodobako-video/references/nyamens.md) |
+| 役割 | 共通手順 | ヘルパゴス | ニャーメンズ | クアックサルバー |
+| --- | --- | --- | --- | --- |
+| 対戦 | [独立した席の進行と秘密の管理](../../.agents/skills/bodobako-play/SKILL.md) | [人数・卓の起動・席への指示・検算](../../.agents/skills/bodobako-play/references/hellapagos.md) | [５席の相談・手の確定・非公開の取材](../../.agents/skills/bodobako-play/references/nyamens.md) | [独立席・判断時の一言・検算](../../.agents/skills/bodobako-play/references/quacks.md) |
+| 動画 | [構成・字幕・試写・納品](../../.agents/skills/bodobako-video/SKILL.md) | [説明順・画面表示・前回の編集例・書き出し](../../.agents/skills/bodobako-video/references/hellapagos.md) | [修理台・同時発言・別の置き方の検算](../../.agents/skills/bodobako-video/references/nyamens.md) | [鍋の拡大・判断時の確率・得点集計](../../.agents/skills/bodobako-video/references/quacks.md) |
 
 1. [ゲーム一覧](../games/index.md) と shared でゲームIDを確認する。収録記録の `game` と資料のファイル名に同じIDを使う。
 2. 対応する役割の資料を追加し、各 `SKILL.md` から直接リンクする。試合固有の演出例には対象の収録を明記する。別ゲームの資料を前提にしない。

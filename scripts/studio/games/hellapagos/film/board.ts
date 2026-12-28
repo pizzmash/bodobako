@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
-import { resolve } from "node:path";
-import { createRequire } from "node:module";
+import { createLab } from "../../../core/film/lab.js";
 import { chromium } from "@playwright/test";
 import { digest } from "../../../core/digest.js";
 import type { Replay } from "../replay.js";
@@ -33,23 +32,7 @@ export async function captureBoards(replay: Replay, edit: Shot[], folder: string
   }
   if (!pending.size) return frames;
   // 専用ローカルサーバーを起動し、外部フォント・認証・Worker への通信は無効にする。
-  const client = resolve("packages/client");
-  const fromClient = createRequire(client + "/package.json");
-  const { createServer } = await import("vite");
-  const tailwind = fromClient("tailwindcss");
-  const config = (await import("../../../../../packages/client/tailwind.config.js")).default;
-  const server = await createServer({
-    root: client, mode: "studio", logLevel: "error",
-    css: { postcss: { plugins: [
-      tailwind({ ...config, content: [client + "/index.html", client + "/src/**/*.{js,ts,jsx,tsx}"] }),
-      fromClient("autoprefixer")(),
-    ] } },
-    define: { "import.meta.env.BODOBAKO_OFFLINE_FONTS": "true", "import.meta.env.VITE_FIREBASE_API_KEY": '""',
-      "import.meta.env.VITE_BMC_USERNAME": '""', "import.meta.env.VITE_API_URL": '""' },
-    // Vite は port:0 を既定値 5173 に読み替える。専用の範囲から空きを選び、起動した URL だけを使う。
-    server: { host: "127.0.0.1", port: 32590, strictPort: false, hmr: false,
-      fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.studio/**"] } },
-  });
+  const server = await createLab();
   try {
     await server.listen();
     const origin = new URL(server.resolvedUrls!.local[0]).origin;
