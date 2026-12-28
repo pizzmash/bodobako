@@ -16,16 +16,11 @@
   .bb-brand {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
     margin-right: auto;
-    font-size: 1.1875rem;
-    font-weight: 700;
-    line-height: 1.25;
-    letter-spacing: .01em;
     min-height: 44px;
     flex-shrink: 0;
   }
-  .bb-brand img { width: 24px; }
+  .bb-brand img { width: auto; height: 26px; }
   .bb-bar-row:has(.bb-nav-signin) { flex-wrap: wrap; row-gap: 0; }
   .bb-bar :where(a, button):focus-visible { outline-offset: -1px; }
   .bb-nav-link, .bb-player-name, .bb-bar-icon {
@@ -70,8 +65,7 @@
   }
   @media (min-width: 834px) {
     .bb-bar-row { width: min(1216px, 100% - var(--gutter) * 2); gap: 16px; }
-    .bb-brand { font-size: 1.3125rem; }
-    .bb-brand img { width: 26px; }
+    .bb-brand img { height: 30px; }
     .bb-nav-link { display: inline-flex; padding-inline: 8px; font-size: .8125rem; }
   }
   @media (hover: hover) and (pointer: fine) {

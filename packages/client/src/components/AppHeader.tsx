@@ -64,7 +64,7 @@ export function AppHeader({ onMenuClick, directEntry }: AppHeaderProps) {
   const brand = (
     <>
       <img alt="" src="/mark.svg" width="26" height="26" />
-      ボド箱
+      <img alt="ボド箱" src="/wordmark.svg" width="68" height="26" />
     </>
   );
 
