@@ -4,7 +4,7 @@ import { mockMatch } from "./fixture.js";
 import { buildReplay } from "./replay.js";
 import { resolveShot, variant, type Shot } from "./film/script.js";
 import { isPiece, type Piece } from "../../core/film/cast.js";
-import { branches, drawnNumbers, held, impact, offered, routes } from "./film/view.js";
+import { boxOutcomes, branches, drawnNumbers, held, impact, offered, routes } from "./film/view.js";
 
 const r=buildReplay(mockMatch(1).record);
 const shot=(scene:Shot["scene"],turn:number,fields:Partial<Shot>={}):Shot=>({scene,turn,text:"",...fields});
@@ -23,6 +23,52 @@ test("数字を飛ばしたときの制約と箱の空きは別。箱に入ら�
   assert.deepEqual(routes(end.track,25),{up:true,recycle:false,down:false});
   assert.deepEqual(impact(end,mid).restored.slice(0,5),[12,13,14,15,16]);
   assert.throws(()=>resolveShot(r,shot("impact",11,{feature:14})));
+});
+
+test("手札に残した16は１でも６でも箱に置ける。焼却と当番の回収を区別し実戦を変えない",()=>{
+  const s=r.positions[23], original=structuredClone(s);
+  assert.equal(s.track.recycleBox,21);
+  assert.deepEqual(routes(s.track,16),{up:false,recycle:false,down:false});
+  const [one,six]=boxOutcomes(s);
+  for(const after of [one,six]){
+    assert.deepEqual(routes(after.track,16),{up:false,recycle:true,down:false});
+    assert.deepEqual(after.track,{...s.track,recycleBox:null});
+  }
+  assert.deepEqual(one.burnedCards,[21]);
+  assert.deepEqual(one.hands,s.hands);
+  assert.deepEqual(six.burnedCards,[]);
+  assert.deepEqual(six.hands,{...s.hands,YELLOW:[...s.hands.YELLOW,21]});
+  assert.deepEqual(s,original);
+});
+
+test("１と６の図解は効果ごとに字幕を分け、箱が空のときとイベント中の盤面を混同しない",()=>{
+  const box=shot("lesson",23,{lesson:"box",show:"rule",text:"振る前に|１で焼却|６で回収",cue:1});
+  resolveShot(r,box);
+  resolveShot(r,{...box,turn:0});
+  assert.throws(()=>resolveShot(r,{...box,cue:2}));
+  assert.throws(()=>resolveShot(r,{...box,turn:1}));
+  assert.throws(()=>resolveShot(r,{...box,turn:19}));
+  assert.throws(()=>resolveShot(r,{...box,position:1}));
+  const extra=shot("lesson",1,{lesson:"extra"});
+  resolveShot(r,extra);
+  assert.throws(()=>resolveShot(r,{...extra,turn:19}));
+  assert.throws(()=>resolveShot(r,{...extra,turn:23}));
+  for(const lesson of ["keep","freed"] as const){
+    resolveShot(r,shot("lesson",0,{lesson}));
+    assert.throws(()=>resolveShot(r,shot("lesson",23,{lesson})));
+  }
+});
+
+test("人数だけ発表する間は５席を伏せ、次の正体公開から手札の内訳を見せる",async()=>{
+  const {coverage}=await import("./film/audit.js");
+  const count=shot("lineup",0,{show:"counts",concealed:true});
+  resolveShot(r,count);
+  assert.throws(()=>resolveShot(r,{...count,concealed:false}));
+  const reveal=shot("lineup",0), hand=shot("intent",0,{focus:"BLUE"});
+  const {summary}=coverage(r,[count,reveal,hand]);
+  assert.equal(summary.spectator,1);
+  assert.deepEqual(summary.outOfOrder,[]);
+  assert.deepEqual(coverage(r,[count,hand,reveal]).summary.outOfOrder,[1]);
 });
 
 test("手札・匿名提出・出所の開示を区別し、札を伏せた状態で持ち主の強調を許さない",()=>{

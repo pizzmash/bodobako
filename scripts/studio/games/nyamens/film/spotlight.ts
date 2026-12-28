@@ -18,7 +18,7 @@ export function eye(fr:Frame,x=729,y=64){
     g.moveTo(-28,0);g.quadraticCurveTo(0,-32,28,0);g.quadraticCurveTo(0,32,-28,0);g.fillStyle="#f1dbff";g.fill();
     d.circle(0,0,11,deep);d.circle(3,-4,4,"#fff");
   });
-  d.text("観戦用",x+32,y-2,43,"#f1dbff");
+  d.text("視聴者限定",x+32,y-2,37,"#f1dbff","center","Heavy",181);
 }
 
 // 上には観戦用の印、下帯には実際の発言の公開範囲を出す。
@@ -30,12 +30,17 @@ function job(fr:Frame, id:Piece, x:number, y:number, w=268){
 }
 export function lineup(fr:Frame){
   const {d,f,c,s,ids,time}=fr;
+  const countOnly=c.show==="counts", at=cueStart(fr);
   header(fr,c.concealed?"５人の席":"５人の正体",false,false);
-  if(!c.concealed)eye(fr,1520);
-  headline(fr,"正体を知っているのは？",163);
+  if(!c.concealed||countOnly)eye(fr,1520);
+  // 人数だけを先に発表する。枠、表情、裏向きの札からも席を特定させない。
+  if(countOnly&&f>=at){
+    const count=ids.filter(id=>s.roles[id]==="assassin").length;
+    d.text("アサシンは "+count+" 人！",960,163,81+11*Math.sin(ease((f-at)/13)*Math.PI),gold,"center","Display",1550,6,deep);
+  }else headline(fr,"正体を知っているのは？",163);
   for (const [i,id] of ids.entries()){
-    const x=center(i,5,345), spy=s.roles[id]==="assassin", revealed=!c.concealed&&f>=cueStart(fr)+12;
-    const p=c.concealed?0:smooth((f-cueStart(fr)-2)/20);
+    const x=center(i,5,345), spy=s.roles[id]==="assassin", revealed=!c.concealed&&f>=at+12;
+    const p=c.concealed?0:smooth((f-at-2)/20);
     if(spy&&revealed) {
       d.rect(x-156,233,312,442,"#ba384331",29,coral,5);
     }
@@ -49,7 +54,7 @@ export function lineup(fr:Frame){
       }else job(fr,id,0,0);
     });
   }
-  note(fr,c.concealed?"自分の役職は、自分だけが確認":"アサシン同士は仲間が分かる");
+  note(fr,c.concealed?"配られなかった役職札は２枚":"アサシン同士は仲間が分かる");
 }
 export function intent(fr:Frame){
   const {d,c,f,s,time,level}=fr;

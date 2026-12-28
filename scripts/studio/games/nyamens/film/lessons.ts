@@ -1,6 +1,7 @@
 import { ease, gold } from "../../../core/film/paint.js";
-import { eventName } from "../game.js";
-import { arrow, bright, card, center, col, copper, coral, deep, graphic, jade, lerp, mascot, plate, smooth, stroke, tag } from "./art.js";
+import type { Piece } from "../../../core/film/cast.js";
+import { duty, eventName } from "../game.js";
+import { arrow, bright, card, center, col, copper, coral, deep, graphic, jade, lerp, mascot, name, plate, smooth, stroke, tag } from "./art.js";
 import { die } from "./die.js";
 import { rollFrame } from "./script.js";
 import { cueStart, header, type Frame } from "./table.js";
@@ -17,11 +18,51 @@ export function note(fr:Frame, fallback:string, color=gold, y=742){
   d.text(t,960,y,53,color,"center","Heavy",1660,4,deep);
 }
 
+// 同じ箱から「焼却」と「当番の手札」の２方向へ。振る前の比較なので実際の出目は使わない。
+function emptyBox(fr:Frame){
+  const {d,c,s,f}=fr;
+  const number=c.turn===0?15:s.track.recycleBox!;
+  const owner=c.turn===0?"当番":name(duty(s));
+  headline(fr,"サイコロで１か６が出ると？",162);
+  for(const [i,value] of [1,6].entries()){
+    const x=center(i,2,838), box=x-30, to=x+220, y=442;
+    const q=c.cues[(c.cue??0)+i];
+    const lit=f>=q.begin && f<q.end, p=smooth((f-q.begin-11)/23);
+    const tone=i?jade:copper;
+    plate(d,x-397,223,794,440,deep,lit?gold:"#719399");
+    d.text(value+" が出たら",x-259,288,43,lit?gold:bright);
+    die(d,value,rollFrame,x-259,y,148);
+    d.text("箱",box,288,45,gold);
+    d.rect(box-82,y-103,164,206,"#133341",17,p===1?jade:"#75909e",4);
+    if(p>.6)d.text("空",box,y,64,jade);
+    if(f<q.begin) {
+      card(d,number,box,y,126);
+      continue;
+    }
+    d.text(i?owner+"の手札":"焼却",to,288,46,tone,"center","Heavy",281);
+    if(p>.45)arrow(d,box+97,y,to-90,y,tone,10);
+    if(i && (c.turn===0||s.hands[duty(s)].length>0)){
+      for(const sign of [-1,1])card(d,null,to+sign*36,y+5,110,sign*.16,-1);
+    }
+    d.group(()=>{
+      if(!i)d.g.globalAlpha=1-.6*p;
+      card(d,number,lerp(box,to,p),y-31*Math.sin(p*Math.PI),126);
+    });
+    if(!i&&p===1){
+      stroke(d,[to-54,y-60,to+54,y+60],coral,14);
+      stroke(d,[to-54,y+60,to+54,y-60],coral,14);
+    }
+    if(p===1)d.text(i?owner+"が"+number+"を引き取る":number+"をゲームから取り除く",x,603,47,tone);
+  }
+  note(fr,"どちらも札を出さずに、箱が空く",jade);
+}
+
 // 実際の局面と混同しないよう、ここでは当番・修理進捗・山札残数を表示しない。
 export function lesson(fr:Frame){
   const {d,art,c,f,ids,time}=fr, key=c.lesson;
   const elapsed=f-cueStart(fr);
-  const sample=["up","down","blocked","save","stuck","compare"].includes(key!);
+  const sample=["up","down","blocked","save","stuck","keep","freed","compare"].includes(key!) ||
+    (key==="box"&&c.show==="rule"&&c.turn===0);
   header(fr,sample?"ルール例":key==="wolf"?"オオカミ":key==="vote"?"投票ルール":"遊び方",false,false);
   if(key==="numbers"){
     headline(fr,"１から30まで、各１枚");
@@ -58,11 +99,13 @@ export function lesson(fr:Frame){
       });
     }
     note(fr,top?"数字を飛ばしてもＯＫ":"次は12より小さく");
-  } else if(key==="blocked"||key==="save"||key==="stuck"){
+  } else if(key==="blocked"||key==="save"||key==="stuck"||key==="keep"||key==="freed"){
     const save=key==="save", stuck=key==="stuck";
-    const p=stuck?1:save?smooth(elapsed/21):0;
-    const v=stuck?16:15;
-    headline(fr,save?"箱はどんな数字でも１枚だけ":stuck?"もう１枚、16が出たら？":"ここに15を置ける？",160);
+    const keep=key==="keep", freed=key==="freed";
+    const p=stuck||keep?1:save||freed?smooth(elapsed/21):0;
+    const v=stuck||keep||freed?16:15;
+    headline(fr,save?"箱はどんな数字でも１枚だけ":stuck?"このまま16を公開すると？":
+      keep?"16をまだ手に持っていたら？":freed?"次に16を出すときは、箱が使える":"ここに15を置ける？",160);
     for(const [i,num] of [18,null,12].entries()){
       const x=center(i,3,533), hue=[jade,gold,copper][i];
       plate(d,x-243,229,486,281,deep,hue);
@@ -72,22 +115,31 @@ export function lesson(fr:Frame){
         d.rect(x-66,315,132,180,"#143043",14,"#446779",4);
         d.text("空",x,403,48,pale);
       }
-      if(i!==1 && (stuck||save||f>=(i===2&&c.cues.length>=3?c.cues[2].begin:cueStart(fr))+6)){
+      if(i!==1 && (stuck||save||keep||freed||f>=(i===2&&c.cues.length>=3?c.cues[2].begin:cueStart(fr))+6)){
         const m=i===0?v+" は小さすぎる":v+" は大きすぎる";
         d.text("×  "+m,x,588,48,coral,"center","Heavy",510,4,deep);
       }
     }
-    if(save || stuck)card(d,15,960,lerp(660,404,p),lerp(154,123,p),0,1,gold);
-    if(!save){
+    if(save || stuck || keep)card(d,15,960,lerp(660,404,p),lerp(154,123,p),0,1,gold);
+    if(keep||freed){
+      const t=keep?0:p;
+      if(t===0) {
+        d.rect(716,536,488,247,"#133341",24,jade,4);
+        d.text("手札",834,659,54,jade);
+      }
+      card(d,16,lerp(1063,960,t),lerp(660,404,t),lerp(139,123,t),0,1,jade);
+      if(keep && elapsed>=0)d.text("まだ続く",1438,721,60,jade,"center","Display",440,5,deep);
+      if(freed && p===1)note(fr,"空いた箱に16を置ける",jade,716);
+    }else if(!save){
       card(d,v,960,660,154,0,1,stuck?coral:gold);
       if(stuck&&elapsed>=0) {
         d.circle(1042,565,48,coral,deep,7);
         stroke(d,[1025,548,1059,582],deep,13);
         stroke(d,[1059,548,1025,582],deep,13);
-        d.text("１枚でも置けないと",547,713,51,bright,"center","Heavy",565);
+        d.text("公開した札が置けない",520,713,51,bright,"center","Heavy",608);
         d.text("修理失敗！",1395,714,65,coral,"center","Display",540,5,deep);
       }
-    }else if(p===1)note(fr,"箱が埋まった。次は助けられない",gold,725);
+    }else if(p===1)note(fr,"箱に入るのは１枚だけ",gold,725);
   } else if(key==="compare"){
     headline(fr,"大きく飛ばすと、後の札が困る");
     for(const [i,pair] of [[18,12],[4,29]].entries()){
@@ -124,6 +176,25 @@ export function lesson(fr:Frame){
     d.text("隊員 ５枚",722,633,50,jade);
     d.text("アサシン ２枚",1555,633,50,coral);
     note(fr,"余りは２枚。アサシンは０〜２人");
+  } else if(key==="box"&&c.show==="rule") {
+    emptyBox(fr);
+  } else if(key==="extra"){
+    const owner=duty(fr.s) as Piece, p=smooth((elapsed-4)/23);
+    headline(fr,"箱が空のときに１か６が出たら？",162);
+    plate(d,149,241,695,387,deep,gold);
+    die(d,1,rollFrame,302,420,154);
+    die(d,6,rollFrame,497,420,154);
+    d.text("箱",706,315,42,gold);
+    d.rect(640,352,132,173,"#133341",17,"#75909e",4);
+    d.text("空",706,438,57,bright);
+    plate(d,890,241,863,387,deep,jade);
+    for(let j=0;j<3;j++)card(d,null,1066+j*4,461-j*6,136,0,-1);
+    d.text("山札",1074,305,46,bright);
+    arrow(d,1195,440,1415,440,jade,13);
+    mascot(d,owner,1582,507,212,{time,face:-.5},true);
+    tag(d,owner,1582,564,55,true);
+    card(d,null,lerp(1074,1464,p),lerp(442,501,p)-86*Math.sin(p*Math.PI),lerp(136,111,p),0,-1,p>0?gold:undefined);
+    note(fr,"当番が山札から１枚引く",jade);
   } else if(key==="dice"||key==="box") {
     const box=key==="box";
     headline(fr,box?"１と６は、箱を空ける目":"２〜５が出たら、みんなでその枚数");

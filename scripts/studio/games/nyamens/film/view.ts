@@ -5,7 +5,7 @@ import { duty, game, lane, needed, valid, type State } from "../game.js";
 import type { Replay } from "../replay.js";
 import type { Shot } from "./script.js";
 
-const lessons = ["numbers","up","down","blocked","save","stuck","compare","pool","dice","box","events","wolf","messages","vote"] as const;
+const lessons = ["numbers","up","down","blocked","save","stuck","keep","freed","compare","pool","dice","box","extra","events","wolf","messages","vote"] as const;
 export type Destination = keyof typeof lane;
 export interface ViewShot {
   lesson?: typeof lessons[number];
@@ -55,6 +55,20 @@ export function branches(s:State) {
   });
 }
 
+// サイコロを振る前の局面に限り、箱を空ける２通りの効果をゲーム本体で確認する。
+// 固定の出目は説明用。対戦の乱数や実際の次の手には触れない。
+export function boxOutcomes(s:State) {
+  const id=duty(s), box=s.track.recycleBox;
+  const move=valid(s,id,{type:"roll-dice"});
+  assert(move && box!==null,"当番がサイコロを振る直前で、箱に札がある局面を指定してください");
+  return ([1,6] as const).map(value=>{
+    const next=game.applyMove(s,move,id,{random:()=>(value-.5)/6,now:()=>0});
+    assert(next.diceResult===value && next.track.recycleBox===null);
+    assert(next.burnedCards.includes(box)===(value===1) && next.hands[id].includes(box)===(value===6));
+    return next;
+  });
+}
+
 // 順番は配置の可否に影響しないため並べ替えを固定する。補充やサイコロには進めない。
 export function substitute(s:State, n:number, alt:number, expected?:Piece){
   const id=offered(s,n);
@@ -91,10 +105,21 @@ export function checkView(r:Replay, s:Shot, state:State) {
     assert(s.lesson && lessons.includes(s.lesson) && !s.source,"ルールの図解と実戦を区別してください");
     if(s.lesson==="events" && s.show==="rule")
       assert(s.text.split("|").length>=(s.cue??0)+3,"オオカミ、シロクマ、チューニングの字幕を分けてください");
+    if(s.lesson==="box" && s.show==="rule"){
+      assert(s.text.split("|").length>=(s.cue??0)+2,"１と６の説明は別の字幕にします");
+      assert(state===r.positions[s.turn]);
+      if(s.turn>0)boxOutcomes(state);
+    }
+    if(s.lesson==="keep"||s.lesson==="freed")assert(s.turn===0,"手札の16は配置例だけに使います");
+    if(s.lesson==="extra")assert(state.phase==="dice-roll" && state.track.recycleBox===null && state.drawPile.length,
+      "箱が空で山札がある手番の、サイコロを振る前を指定してください");
   }else assert(s.lesson===undefined);
   if(s.target)assert(s.target in lane);
   if(s.cue!==undefined)assert(Number.isInteger(s.cue)&&s.cue>=0&&s.cue<s.text.split("|").length,"字幕の番号を確認してください");
-  if(s.scene==="lineup")assert(state.phase!=="finished" && !s.source);
+  if(s.scene==="lineup"){
+    assert(state.phase!=="finished" && !s.source);
+    if(s.show==="counts")assert(s.concealed,"人数だけを伝える間は、各席の役職を伏せてください");
+  }
   if(s.scene==="spread") {
     assert((s.target==="up"||s.target==="down") && state.revealedCards && state.revealedCards.length>=2);
     assert(!s.feature||state.revealedCards.includes(s.feature));
