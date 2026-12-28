@@ -1,6 +1,6 @@
 import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getGameDefinition, type GamePlayerView, type GameSync, type RoomInfo } from "@bodobako/shared";
+import { getGameDefinition, quacks, type GamePlayerView, type GameSync, type RoomInfo } from "@bodobako/shared";
 import { connectWs, createRoom, sendMsg } from "./roomHarness";
 
 declare module "cloudflare:test" {
@@ -194,6 +194,75 @@ describe("接続とルームの寿命", () => {
     expect(await again.queue.nextOfType("ack")).toMatchObject(expected);
     again.ws.send(JSON.stringify({ type: "session:reconnect", sessionToken: other.token, reqId: "again" }));
     expect(await again.queue.nextOfType("ack")).toMatchObject(expected);
+  });
+
+  it("クアックサルバーの伏せた判断、29秒での復帰、30秒の失効と再戦を切り分ける", async () => {
+    type View = GamePlayerView<"quacks">;
+    type Update = { state: View; sync: GameSync };
+    const { seats, connect, deadlines, stub } = await waitingRoom(3, "quacks");
+    const [host, guest, third] = seats;
+    const read = (type: string) => Promise.all(seats.map(async s => await s.queue.nextOfType(type) as Update));
+    host.ws.send(JSON.stringify({ type: "game:start" }));
+    const start = await read("game:started");
+    const initial = start[0].state;
+    const setup = JSON.stringify({ type: "game:move", move: {
+      ...initial.ticket, type: "start", settings: { ...quacks.defaults, simultaneous: true },
+    } });
+    guest.ws.send(setup);
+    expect(await guest.queue.next()).toMatchObject({ type: "error", message: "その操作はできません" });
+    host.ws.send(setup);
+    let updates = await read("game:stateUpdated");
+    // カードは実際にシャッフルし、各席が本人に提示された選択だけで第1合図まで進む。
+    for (let i = 0; updates[0].state.board.phase !== "signal" && i < 12; i++) {
+      const actor = updates.findIndex(u => u.state.ticket);
+      const { prompt, ticket } = updates[actor].state;
+      const choice = prompt!.options.find(o => o.key === "pass") ?? prompt!.options[0];
+      seats[actor].ws.send(JSON.stringify({ type:"game:move", move:{ ...ticket, type:"choose", choice:choice.key } }));
+      updates = await read("game:stateUpdated");
+    }
+    expect(updates[0].state.board.phase).toBe("signal");
+    const draw = JSON.stringify({ type:"game:move", move:{ ...updates[1].state.ticket, type:"choose", choice:"draw" } });
+    guest.ws.send(draw);
+    guest.ws.send(draw);
+    const submitted = await read("game:stateUpdated");
+    expect(await guest.queue.next()).toMatchObject({ type:"error", message:"すでに確定しました" });
+    expect(submitted[0].state.submitted).toBeNull();
+    expect(submitted[0].state.seats.find(s => s.id === guest.id)?.committed).toBe(true);
+    expect(submitted[0].state.board.events).toEqual(updates[0].state.board.events);
+    expect(Object.keys(submitted[0].state).sort()).toEqual(["board","candidates","prompt","seats","submitted","ticket"]);
+    expect(submitted[1].state.submitted).toEqual({type:"choose",choice:"draw"});
+    guest.ws.close();
+    const pending = await host.queue.nextOfType("room:updated") as {room:RoomInfo};
+    expect(pending.room.reconnectingPlayerIds).toEqual([guest.id]);
+    const first = (await deadlines()).pending![guest.id];
+    const now = vi.spyOn(Date, "now").mockReturnValue(first - 1000);
+    const again = await connect(guest.token);
+    const ack = await again.queue.nextOfType("ack") as {data:{gameState:View;sync:GameSync}};
+    expect(ack.data.gameState.submitted).toEqual({type:"choose",choice:"draw"});
+    expect(ack.data.gameState.ticket).toBeNull();
+    expect(ack.data.sync).toEqual(submitted[1].sync);
+    expect(await host.queue.nextOfType("room:updated")).toMatchObject({room:{reconnectingPlayerIds:[]}});
+    again.ws.close();
+    await host.queue.nextOfType("room:updated");
+    const deadline = (await deadlines()).pending![guest.id];
+    now.mockReturnValue(deadline);
+    await runDurableObjectAlarm(stub);
+    expect(await host.queue.nextOfType("game:ended")).toMatchObject({result:{ranking:null,forfeitedBy:{id:guest.id}}});
+    host.ws.send(setup);
+    expect(await host.queue.nextOfType("error")).toMatchObject({message:"ゲームが進行中ではありません"});
+    host.ws.send(JSON.stringify({type:"game:start"}));
+    expect(await host.queue.nextOfType("error")).toMatchObject({message:"プレイヤーが足りません"});
+    host.ws.send(JSON.stringify({type:"game:rematch-request"}));
+    await host.queue.nextOfType("game:rematch-updated");
+    third.ws.send(JSON.stringify({type:"game:rematch-request"}));
+    await host.queue.nextOfType("game:rematch-updated");
+    host.ws.send(JSON.stringify({type:"game:start"}));
+    const next = await host.queue.nextOfType("game:started") as Update;
+    expect(next.state.board.matchId).not.toBe(initial.board.matchId);
+    expect(next.state.board).toMatchObject({phase:"setup",history:[],events:[],settings:quacks.defaults});
+    expect(next.state.seats.map(p => p.bagSize)).toEqual([9,9]);
+    host.ws.send(setup);
+    expect(await host.queue.next()).toMatchObject({type:"error",message:"局面が変わりました"});
   });
 
   it("タイムボムの配札と切断は本人向けにだけ配信し、二重送信や復帰では手を進めない", async () => {

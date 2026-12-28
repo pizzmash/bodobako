@@ -1,6 +1,7 @@
 import { getAllGames, getGameDefinition, type GameMove, type GameId, type GameResult } from "@bodobako/shared";
 import { fixedRuntime, replayGame, type ReplayStep } from "@bodobako/shared/testing";
 import type { GameStateEntry } from "@bodobako/shared";
+import { quacksScenes } from "./quacks";
 
 export interface Scene {
   gameId: string;
@@ -11,6 +12,8 @@ export interface Scene {
   viewer: string;
   steps: ReplayStep[];
   seed: number;
+  /** 図版の検証用。指定した最初の抽選以降はシードの乱数に戻る。 */
+  randomPrefix?: number[];
 }
 
 const seats = [..."abcdefghijkl"];
@@ -228,6 +231,7 @@ export const scenes: Scene[] = [
   { ...timeBomb(7, false, "bcb", [2, 1, 3]), id: "round", title: "4人・配り直しの直前" },
   { ...timeBomb(27, true, "bcda".repeat(3) + "bab", [...Array(14).fill(1), 2]), id: "finish", title: "スパイ入り・最後の切断" },
   { ...timeBomb(767, true, ""), id: "absent", title: "ボマー団不在・全員敗北の直前" },
+  ...quacksScenes,
   ...getAllGames().map(({ id, minPlayers }) => ({
     seed: 1, playerIds: seats.slice(0, minPlayers), gameId: id, id: "initial", title: "開始直後", viewer: "a", steps: [],
   })),
@@ -244,6 +248,12 @@ export function playScene(scene: Scene, viewer: string, actions: ReplayStep[] = 
   const def = getGameDefinition(scene.gameId);
   if (!def || !scene.playerIds.includes(viewer)) throw new Error("局面または視点が不正です");
   const runtime = fixedRuntime(scene.seed);
+  if (scene.randomPrefix) {
+    const values = scene.randomPrefix;
+    const random = runtime.random;
+    let i = 0;
+    runtime.random = () => values[i++] ?? random();
+  }
   const state = replayGame(def, { ...scene, steps: [...scene.steps, ...actions] }, runtime);
   // 通常の WebSocket と同じく、本人用の表示だけを JSON 化して盤面に渡す。
   const view = def.getPlayerView(state, viewer, runtime);

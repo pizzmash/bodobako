@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-const STORAGE_KEY = "bodobako_muted";
+import { savedMuteSetting } from "./useSoundSettings";
 
 function playBeep(): void {
   try {
@@ -29,6 +29,7 @@ export function useTurnSound(
   currentTurnPlayerId: string | null,
   myPlayerId: string | null,
   gameStartCount: number,
+  mutedByDefault = false,
 ): void {
   const prevTurnRef = useRef<string | null>(null);
 
@@ -42,8 +43,8 @@ export function useTurnSound(
       currentTurnPlayerId === myPlayerId &&
       prev !== currentTurnPlayerId
     ) {
-      const muted = localStorage.getItem(STORAGE_KEY) === "true";
+      const muted = savedMuteSetting() ?? mutedByDefault;
       if (!muted) playBeep();
     }
-  }, [currentTurnPlayerId, myPlayerId, gameStartCount]);
+  }, [currentTurnPlayerId, myPlayerId, gameStartCount, mutedByDefault]);
 }

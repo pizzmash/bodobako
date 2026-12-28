@@ -1,5 +1,5 @@
 import { isGameId, type GameId, type GamePlayerView, type GameStateEntry } from "@bodobako/shared";
-import { Bomb, TreePalm } from "lucide-react";
+import { Bomb, FlaskRound, TreePalm } from "lucide-react";
 import { lazy, type ComponentType, type ReactNode } from "react";
 import type { PlayerSlotProps } from "../components/GameSidebar/PlayerCard";
 import type { GameLogItem } from "../hooks/useGameLog";
@@ -20,6 +20,8 @@ interface GameUI<K extends GameId> {
   Board: ComponentType<BoardLayout & { photoURLs: Record<string, string | undefined> }>;
   PlayerSlot: ComponentType<PlayerSlotProps>;
   getPlayerColorMap?: (state: GamePlayerView<K>) => Record<string, string>;
+  getSeatOrder?: (state: GamePlayerView<K>) => string[];
+  mutedByDefault?: boolean;
   renderLogItemExtra?: (item: GameLogItem) => ReactNode;
   icon?: { component: ComponentType<{ className?: string }>; className: string };
 }
@@ -87,6 +89,14 @@ const games: { [K in GameId]: GameUI<K> } = {
     PlayerSlot: lazy(() => import("./time-bomb/TimeBombPlayerSlot")),
     icon: { component: Bomb, className: "bg-amber-400 text-slate-900 shadow-lg" },
   },
+  quacks: {
+    Board: lazy(() => import("./quacks/QuacksBoard")),
+    PlayerSlot: lazy(() => import("./quacks/QuacksPlayerSlot")),
+    getPlayerColorMap: view => Object.fromEntries(view.seats.map((p, i) => [p.id, ["#bc3731", "#245dae", "#e9be39", "#227a52"][i]])),
+    getSeatOrder: view => view.seats.map(p => p.id),
+    mutedByDefault: true,
+    icon: { component: FlaskRound, className: "bg-emerald-900 text-amber-200 shadow-lg" },
+  },
 };
 
 export function getGameUI(id: string) {
@@ -95,4 +105,8 @@ export function getGameUI(id: string) {
 
 export function getPlayerColors<K extends GameId>({ gameId, state }: GameStateEntry<K>) {
   return games[gameId].getPlayerColorMap?.(state);
+}
+
+export function getSeatOrder<K extends GameId>({ gameId, state }: GameStateEntry<K>) {
+  return games[gameId].getSeatOrder?.(state);
 }
