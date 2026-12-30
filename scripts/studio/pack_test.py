@@ -54,6 +54,32 @@ class PackTest(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f)
 
+    def test_quacks_verified_viewer_and_upload(self):
+        (self.root / "record.json").write_text('{"game":"quacks","cast":{"C":"private-role"}}')
+        (self.root / "watch.html").write_text('<video src="film/movie.mp4" poster="thumbnail.jpg"></video>')
+        (self.root / "movie.srt").write_text("字幕")
+        public = {"watch.html", "film/movie.mp4", "movie.srt", "thumbnail.jpg", "chapters.txt", "credits.txt"}
+        files = {k: hashlib.sha256((self.root / k).read_bytes()).hexdigest()
+                 for k in public | {"record.json", "edit.json", "film/timeline.json"}}
+        report = self.root / "qc/report.json"
+        with self.assertRaisesRegex(ValueError, "検査が完了"):
+            main("mock")
+        report.write_text(json.dumps({"ok": True, "files": files}))
+        main("mock")
+        with zipfile.ZipFile(self.output / "viewer.zip") as z:
+            self.assertEqual(set(z.namelist()), public | {"SHA256SUMS.txt"})
+            self.assertNotIn(b"private-role", b"".join(z.read(k) for k in z.namelist()))
+        with zipfile.ZipFile(self.output / "youtube.zip") as z:
+            self.assertEqual(set(z.namelist()), {"movie.mp4", "subtitles.srt", "thumbnail.jpg", "chapters.txt",
+                                                 "credits.txt", "titles.txt", "description.txt", "SHA256SUMS.txt"})
+            self.assertNotIn(b"private-role", b"".join(z.read(k) for k in z.namelist()))
+            for key in ["chapters.txt", "credits.txt"]:
+                self.assertIn(z.read(key).strip(), z.read("description.txt"))
+            self.assertEqual(z.read("movie.mp4"), (self.root / "film/movie.mp4").read_bytes())
+        (self.root / "watch.html").write_text("別の編集版")
+        with self.assertRaisesRegex(ValueError, "検査後に変更"):
+            main("mock")
+
     def test_scope_and_links(self):
         main("mock")
         with zipfile.ZipFile(self.output / "youtube.zip") as public:

@@ -1,6 +1,7 @@
 // 席専用の端末。鍵は echo を切った標準入力から受け取り、ファイルには残さない。
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
+import { closeSync, readFileSync } from "node:fs";
 
 const port = Number(process.argv[2]);
 if (!Number.isInteger(port) || port <= 0 || port > 65535) throw Error("卓のポート番号を指定してください");
@@ -13,8 +14,16 @@ async function read() {
   if (done) process.exit(0);
   return value.trim();
 }
-console.log("席の受け取り番号を送信してください");
-let token = await read();
+// 独立した端末間では一度限りのパイプから受け取れる。番号をシェル引数やファイルに残さない。
+async function invitation() {
+  if (process.argv[3] === "--invite-fd") {
+    try { return readFileSync(3, "utf8").trim(); }
+    finally { closeSync(3); }
+  }
+  console.log("席の受け取り番号を送信してください");
+  return read();
+}
+let token = await invitation();
 async function post(route, data) {
   const res = await fetch(`http://127.0.0.1:${port}/${route}`, {
     method: "POST", redirect: "error",
