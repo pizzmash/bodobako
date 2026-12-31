@@ -3,10 +3,11 @@ import { CC, FONT_HEADLINE } from "./constants";
 import { DiceFace } from "./DiceFace";
 
 interface DiceAreaProps {
+  compact: boolean;
   onRoll: () => void;
 }
 
-export function DiceArea({ onRoll }: DiceAreaProps) {
+export function DiceArea({ compact, onRoll }: DiceAreaProps) {
   const [rolling, setRolling] = useState(false);
 
   const handleRoll = useCallback(() => {
@@ -23,11 +24,17 @@ export function DiceArea({ onRoll }: DiceAreaProps) {
     <div
       className="ciao-roll backdrop-blur-xl rounded-full p-6 shadow-2xl border border-white/20
                  flex flex-col items-center gap-3"
-      style={{ background: `${CC.surfaceContainer}e6` }}
     >
-      <div className={rolling ? "ciao-dice-shake" : ""}>
+      <div className={rolling ? "ciao-dice-shake" : undefined}>
         <DiceFace value="?" size="md" />
       </div>
+      {!compact && (
+        <div className="ciao-faces" aria-label="サイコロの6面" role="group">
+          {["1", "2", "3", "4", "×", "×"].map((face, i) => (
+            <span key={i}>{face}</span>
+          ))}
+        </div>
+      )}
       <button
         onClick={handleRoll}
         disabled={rolling}
@@ -35,8 +42,8 @@ export function DiceArea({ onRoll }: DiceAreaProps) {
                    uppercase hover:scale-105 active:scale-95 transition-transform
                    disabled:opacity-60"
         style={{
-          background: CC.primary,
-          color: CC.onPrimary,
+          background: compact ? CC.primary : undefined,
+          color: compact ? CC.onPrimary : undefined,
           fontFamily: FONT_HEADLINE,
         }}
       >

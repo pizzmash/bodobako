@@ -1,0 +1,225 @@
+.ciao-desktop {
+  --ciao-die-ink: #532907;
+  --ciao-numerals: Georgia, "Times New Roman", serif;
+  --action-size: clamp(44px, min(4.6cqi, 6dvh), 68px);
+  position: relative;
+  container-type: inline-size;
+  overflow: clip;
+  background: #284330;
+  color: #fff9e9;
+}
+.ciao-desktop .ciao-jungle img { filter: blur(2px) brightness(1.04); }
+.ciao-desktop .ciao-jungle::after {
+  /* 四隅の葉を保ったまま、中央の透明な部分で縦横比を吸収する。 */
+  border-image: url("./foliage.webp") 50% 35% 45% fill / min(50%, 43cqi) min(35%, 60dvh) min(45%, 39cqi);
+  background: radial-gradient(ellipse at 50% 38%, #fff1bc30, transparent 50%, #001f1585);
+}
+.ciao-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(118px, 1fr) auto minmax(195px, 1.32fr);
+  height: var(--game-height);
+  min-height: 535px;
+  place-items: center;
+}
+
+.ciao-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  align-self: start;
+  width: clamp(440px, min(52cqi, 76dvh), 840px);
+  height: 97%;
+  max-height: clamp(154px, 17.34cqi, 272px);
+  background: url("./sign.webp") center / 100% 100%;
+  filter: drop-shadow(0 9px 7px #1f100b70);
+  text-shadow: 0 2px 3px #280d00, 0 -1px #381402;
+  font-weight: 900;
+}
+/* 上側約3割は吊り綱。文字が左右の結び目に重ならないよう中央に載せる。 */
+.ciao-sign::before { content: ""; height: 24%; flex: none; }
+.ciao-sign-title, .ciao-distance { display: flex; align-items: center; justify-content: center; }
+.ciao-sign-title {
+  width: 64%;
+  font-size: clamp(22px, min(2.45cqi, 3.55dvh), 42px);
+  letter-spacing: .03em;
+  line-height: 1.35;
+}
+.ciao-sign-title .ciao-pawn { --piece-size: 1.25em; margin-right: .48em; }
+.ciao-distance {
+  font-size: clamp(14px, min(1.55cqi, 2dvh), 24px);
+  gap: .35em;
+  color: #ffdc87;
+  min-height: 1.75em;
+}
+.ciao-distance strong { font-size: 1.3em; line-height: 1; }
+.ciao-distance::before, .ciao-distance::after {
+  content: "";
+  height: 2px;
+  width: 2.1em;
+  margin-inline: .4em;
+  background: linear-gradient(90deg, transparent, #f7ce77);
+}
+.ciao-distance::after { transform: scaleX(-1); }
+
+.ciao-controls {
+  grid-row: 3;
+  padding-top: 26px;
+  max-width: 94%;
+}
+.ciao-controls > div, .ciao-desktop .ciao-verdict {
+  display: grid;
+  align-content: center;
+  background: url("./tray.webp") center / 100% 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  filter: drop-shadow(0 7px 8px #0a120e99);
+  width: clamp(448px, min(44cqi, 62dvh), 672px);
+  max-width: none;
+  min-height: clamp(148px, min(16cqi, 20dvh), 226px);
+  padding: 26px 9%;
+  color: #fff8dc;
+  text-shadow: 0 2px 2px #03150f;
+}
+.ciao-controls button, .ciao-desktop .ciao-verdict button {
+  height: var(--action-size);
+  padding: 0;
+  border: 1px solid #542508;
+  border-radius: 8px;
+  background: url("./die.webp") center / 116% 128%, #a7692d;
+  box-shadow: 0 3px #643615, 0 6px 7px #070b0780, inset 0 1px #ffefb796;
+  color: #391b0b;
+  font-size: clamp(16px, min(1.7cqi, 2.5dvh), 23px);
+  font-weight: 900;
+  text-shadow: 0 1px #fff4bba3;
+  transition: transform .14s, filter .14s;
+}
+.ciao-desktop :is(.ciao-controls, .ciao-verdict) button:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+.ciao-desktop :is(.ciao-controls, .ciao-verdict) button:active:not(:disabled) { transform: translateY(2px); }
+.ciao-desktop :is(.ciao-controls, .ciao-verdict) button:focus-visible { outline: 3px dashed #fff6ba; outline-offset: 4px; }
+.ciao-desktop .ciao-die, .ciao-faces span, .ciao-controls .ciao-numbers button {
+  background: url("./die.webp") center / 112% 110%;
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 3px #11080182);
+  color: #532907;
+  text-shadow: 0 1px #ffedb2;
+  padding-bottom: .1em;
+}
+.ciao-controls .ciao-roll {
+  grid-template-columns: 32% 1fr;
+  gap: 12px 7%;
+}
+.ciao-controls .ciao-roll > div:first-child { grid-row: span 2; justify-self: center; }
+.ciao-controls .ciao-roll .ciao-die {
+  width: calc(1.86 * var(--action-size));
+  height: auto;
+  aspect-ratio: 1;
+  font-size: var(--action-size);
+  transform: rotate(-10deg);
+}
+.ciao-faces { display: flex; justify-content: space-between; }
+.ciao-faces span {
+  display: grid;
+  place-items: center;
+  width: calc(var(--action-size) * .68);
+  aspect-ratio: 1;
+  font: 700 calc(var(--action-size) * .46)/1 var(--ciao-numerals);
+}
+.ciao-faces span:nth-last-child(-n+2) { color: #971f0d; font-size: calc(var(--action-size) * .54); }
+
+.ciao-controls .ciao-declare {
+  width: clamp(500px, min(50cqi, 76dvh), 760px);
+  padding-inline: 6%;
+  grid-template-columns: 38% 1fr;
+  gap: 10px 5%;
+  align-items: center;
+}
+.ciao-controls .ciao-private-roll {
+  grid-row: span 2;
+  text-align: center;
+  border-right: 1px solid #ffdd8d6b;
+  padding-right: 10px;
+}
+.ciao-controls .ciao-roll-info { flex-direction: column; font-size: 16px; font-weight: 700; margin: 0; gap: 4px; }
+.ciao-controls .ciao-roll-info .ciao-die {
+  width: calc(var(--action-size) * 1.22);
+  height: auto;
+  aspect-ratio: 1;
+  font-size: calc(var(--action-size) * .7);
+}
+.ciao-controls .ciao-roll-info svg { width: 1em; height: auto; }
+.ciao-controls .ciao-warning { padding: 0; margin: 4px 0 0; color: #ffda8a; font-size: clamp(12px, min(1.12cqi, 1.95dvh), 16px); }
+.ciao-controls .ciao-numbers { grid-template-columns: repeat(4, var(--action-size)); justify-content: space-between; }
+.ciao-controls .ciao-numbers button { font: 700 calc(var(--action-size) * .6)/1 var(--ciao-numerals); }
+.ciao-controls .ciao-numbers button[aria-pressed="true"] { outline: 3px solid #ffde8e; outline-offset: 2px; }
+.ciao-controls .ciao-declare > button { margin: 0; }
+.ciao-controls .ciao-declare > button:disabled { opacity: .73; filter: grayscale(.9); }
+
+.ciao-controls .ciao-challenge p { font-size: clamp(19px, 2cqi, 26px); margin-bottom: 14px; }
+.ciao-controls .ciao-challenge button { display: flex; align-items: center; justify-content: center; gap: .5em; }
+.ciao-controls .ciao-challenge button:last-child {
+  background: linear-gradient(#b2301ebb, #852510cc), url("./die.webp") center / 116% 128%, #842e0d;
+  box-shadow: 0 3px #59160a, 0 6px 7px #070b0780, inset 0 1px #fa805a;
+  color: #fff8e5;
+  text-shadow: 0 1px 2px #541301;
+}
+.ciao-controls .ciao-waiting {
+  justify-items: center;
+  gap: 12px;
+  font-size: clamp(17px, 1.7cqi, 24px);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.ciao-controls .ciao-waiting svg { color: #ffda8a; }
+.ciao-controls .ciao-waiting p { min-width: 0; }
+.ciao-controls .room-loading-dots::after { position: absolute; }
+
+.ciao-desktop .ciao-verdict {
+  width: min(88%, 600px);
+  min-height: 242px;
+  padding: 36px 50px;
+  grid-template-columns: 100px 1fr;
+  column-gap: 16px;
+  place-items: center;
+}
+.ciao-desktop .ciao-verdict .ciao-die { grid-row: span 3; }
+.ciao-desktop .ciao-verdict h2 { color: #fff4b8; margin-top: 0; }
+.ciao-desktop .ciao-verdict .ciao-busted-shake { color: #ffac7f; }
+.ciao-desktop .ciao-verdict p { font-size: 16px; line-height: 1.6; }
+.ciao-desktop .ciao-verdict p:last-child { color: #ebdab3; font-size: 14px; }
+.ciao-desktop .ciao-verdict button { width: 64%; max-height: 48px; }
+.ciao-desktop .ciao-standings {
+  padding: 20px 26px;
+  border: 0;
+  background: url("./tray.webp") center / 100% 100%;
+}
+
+/* 縦長のウィンドウでは、橋の上下に合わせて看板と操作台も広げる。 */
+@media (max-aspect-ratio: 5/4) {
+  .ciao-sign { width: min(74cqi, 840px); max-height: min(30cqi, 320px); }
+  .ciao-sign-title { font-size: min(3.4cqi, 42px); }
+  .ciao-distance { font-size: min(2.2cqi, 24px); }
+  .ciao-controls { --action-size: min(7.4cqi, 68px); }
+  .ciao-controls > div { width: min(74cqi, 672px); min-height: min(26cqi, 226px); }
+  .ciao-controls .ciao-declare { width: min(80cqi, 760px); }
+}
+
+/* ウィンドウの高さが低い場合も、橋とコマの下に操作のための場所を残す。 */
+@media (max-height: 599px) {
+  .ciao-stage {
+    min-height: 325px;
+    grid-template-rows: minmax(68px, 1fr) minmax(101px, 1.7fr) minmax(156px, 1.75fr);
+  }
+  .ciao-sign { width: 388px; }
+  .ciao-sign-title { font-size: 18px; }
+  .ciao-distance { font-size: 12px; }
+  .ciao-controls { --action-size: clamp(34px, 8dvh, 40px); padding-top: 32px; }
+  .ciao-controls > div { min-height: clamp(108px, 24dvh, 128px); padding-block: 12px; }
+  .ciao-controls .ciao-roll-info { font-size: 14px; gap: 0; line-height: 1.2; }
+  .ciao-controls .ciao-challenge p { margin-bottom: 8px; }
+}

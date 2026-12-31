@@ -4,6 +4,7 @@ import { CC, FONT_HEADLINE } from "./constants";
 import { DiceFace } from "./DiceFace";
 
 interface RevealOverlayProps {
+  compact: boolean;
   result: ChallengeResult;
   declarerName: string;
   challengerName: string;
@@ -12,6 +13,7 @@ interface RevealOverlayProps {
 }
 
 export function RevealOverlay({
+  compact,
   result,
   declarerName,
   challengerName,
@@ -28,43 +30,25 @@ export function RevealOverlay({
       style={{ zIndex: Z.gameModal }}
     >
       <div
-        className="ciao-verdict backdrop-blur-xl rounded-3xl px-8 py-7 text-center max-w-[380px] shadow-2xl"
-        style={{ background: `${CC.surfaceLow}f2` }}
+        className="ciao-verdict text-center rounded-3xl px-8 py-7 max-w-[380px] shadow-2xl"
+        style={compact ? { background: `${CC.surfaceLow}f2`, color: CC.onSurfaceVariant } : undefined}
       >
         <DiceFace value={result.actualRoll} size="lg" animate />
-
-        {result.wasLying ? (
-          <>
-            <h2
-              className="text-3xl font-black mt-2 ciao-busted-shake"
-              style={{ fontFamily: FONT_HEADLINE, color: CC.error }}
-            >
-              ウソだった！
-            </h2>
-            <p className="mt-1 text-sm" style={{ color: CC.onSurfaceVariant }}>
-              {fallenName} のコマが落下！
-            </p>
-          </>
-        ) : (
-          <>
-            <h2
-              className="text-3xl font-black mt-2"
-              style={{ fontFamily: FONT_HEADLINE, color: CC.primary }}
-            >
-              本当だった！
-            </h2>
-            <p className="mt-1 text-sm" style={{ color: CC.onSurfaceVariant }}>
-              {fallenName} のコマが落下！
-            </p>
-          </>
-        )}
-
+        <h2
+          className={`text-3xl font-black mt-2 ${result.wasLying ? "ciao-busted-shake" : ""}`}
+          style={{ fontFamily: FONT_HEADLINE, color: compact ? (result.wasLying ? CC.error : CC.primary) : undefined }}
+        >
+          {result.wasLying ? "ウソだった！" : "本当だった！"}
+        </h2>
+        <p className="mt-1 text-sm">
+          {fallenName} <span className="whitespace-nowrap">のコマが落下！</span>
+        </p>
         {isMyTurn ? (
           <button
             onClick={onAck}
             className="mt-4 px-6 py-2.5 rounded-full font-bold text-sm
                        hover:scale-105 active:scale-95 transition-transform"
-            style={{ background: CC.primary, color: CC.onPrimary }}
+            style={compact ? { background: CC.primary, color: CC.onPrimary } : undefined}
           >
             OK
           </button>

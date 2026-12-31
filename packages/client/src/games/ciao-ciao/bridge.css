@@ -1,88 +1,20 @@
-/* 一直線の橋と、画面幅に合わせて折り返す橋で、同じ板と岩・ゴールを使う。 */
-.ciao-straight-step {
-  position: relative;
-  z-index: 1;
-}
-.ciao-rope {
-  position: absolute;
-  inset: 7px 0 auto;
-  height: 5px;
-  pointer-events: none;
-  border-radius: 3px;
-  background: repeating-linear-gradient(90deg, #4a2a08 0, #9c7228 2.5px, #4a2a08 5px);
-  box-shadow: 0 1px 3px #000a, inset 0 1px #ffffff1a;
-}
-.ciao-rope-bottom { top: calc(clamp(64px, 9vw, 112px) - 16px); }
-
+/* 画面幅によらず、板の色とコマの配置は共通。 */
 .ciao-walnut { --timber: linear-gradient(#9c6238, #6e3e1c 42%, #5e3016 72%, #7c5028); }
 .ciao-oak { --timber: linear-gradient(#c47c4c, #8e5c32 42%, #7c4c26 72%, #9c6c40); }
-.ciao-deck {
+.ciao-deck, .ciao-goal {
   position: relative;
+  width: 100%;
+  height: 100%;
+}
+.ciao-deck {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  padding-bottom: 8px;
-  width: clamp(48px, 7vw, 80px);
-  height: clamp(64px, 9vw, 112px);
-  border-radius: 3px 3px 2px 2px;
-  background:
-    repeating-linear-gradient(87deg, transparent 0 7px, #0000000a 7px 8px, transparent 8px 16px, #00000006 16px 17px),
-    linear-gradient(#ffffff47, #ffffff0f 6%, transparent 22% 70%, #0000004d),
-    var(--timber);
-  box-shadow: 0 4px 12px #0007, inset 0 1px #ffffff38, inset 0 -2px 5px #0000004d;
 }
-.ciao-stone {
-  border-radius: 4px 4px 3px 3px;
-  background:
-    radial-gradient(ellipse at 30% 22%, #ffffff26, transparent 55%),
-    repeating-linear-gradient(28deg, transparent 0 10px, #00000006 10px 11px),
-    linear-gradient(155deg, #8e7e6e, #695a4e 40%, #736050 72%, #524440);
-  box-shadow: 0 4px 12px #0007, inset 0 1px #ffffff24, inset 0 -1px #0004;
-}
-.ciao-goal {
-  position: relative;
-  width: clamp(64px, 8vw, 100px);
-  height: clamp(64px, 9vw, 112px);
-  border-radius: 16px;
-  background:
-    radial-gradient(ellipse at 28% 20%, #fff6, transparent 50%),
-    radial-gradient(ellipse at 72% 78%, #0004, transparent 45%),
-    linear-gradient(155deg, #34b84e, #176a21 46%, #0d4d16 78%, #1e8630);
-  box-shadow: 0 4px 18px #166a1f85, 0 1px 4px #0005, inset 0 1px #fff6, inset 0 -2px 5px #0004;
-  color: #ffd040;
-  text-shadow: 0 1px 3px #000a;
-}
-.ciao-goal > svg { filter: drop-shadow(0 1px 3px #0009); }
-.ciao-inscription {
-  position: absolute;
-  top: 2px;
-  font-size: 24px;
-  line-height: 2rem;
-  font-weight: 900;
-  color: #ffffff1a;
-}
-.ciao-stone .ciao-inscription {
-  color: #ffffff8c;
-  text-shadow: 0 1px 2px #000b;
-  font-size: 0.6rem;
-  line-height: 1.5;
-  font-weight: bold;
-}
-.ciao-pin {
-  position: absolute;
-  top: 7px;
-  left: 5px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #0006;
-  box-shadow: inset 0 1px 2px #0009;
-}
-.ciao-pin + .ciao-pin { left: auto; right: 5px; }
+.ciao-inscription { position: absolute; }
 .ciao-pieces { display: flex; justify-content: center; }
-.ciao-pieces > span + span { margin-left: -4px; }
-.ciao-goal .ciao-pieces { margin-top: 4px; max-width: 100%; flex-wrap: wrap; }
-.ciao-goal .ciao-pieces > span + span { margin-left: 2px; }
+.ciao-goal .ciao-pieces { margin-top: 4px; max-width: 100%; flex-wrap: wrap; column-gap: 2px; }
+.ciao-goal > svg { filter: drop-shadow(0 1px 3px #0009); }
 
 /* 折り返しの部分も、隣同士の板の間を二本の綱で結ぶ。 */
 .ciao-path {
@@ -151,25 +83,45 @@
   left: 50%;
   transform: translate(-50%, -50%) rotate(90deg);
 }
-.ciao-step .ciao-deck,
-.ciao-step .ciao-goal {
-  width: 100%;
-  height: 100%;
+.ciao-step .ciao-deck {
+  padding-bottom: clamp(2px, 3.5cqh, 13px);
+  border-radius: 3px 3px 2px 2px;
+  background:
+    repeating-linear-gradient(87deg, transparent 0 7px, #0000000a 7px 8px, transparent 8px 16px, #00000006 16px 17px),
+    linear-gradient(#ffffff47, #ffffff0f 6%, transparent 22% 70%, #0000004d),
+    var(--timber);
   box-shadow: 0 3px #492b18, 0 6px 8px #160a0088, inset 0 1px 1px #ffe0b685, inset 0 -2px 3px #2d11076e;
+}
+.ciao-step .ciao-stone {
+  border-radius: 4px 4px 3px 3px;
+  background:
+    radial-gradient(ellipse at 30% 22%, #ffffff26, transparent 55%),
+    repeating-linear-gradient(28deg, transparent 0 10px, #00000006 10px 11px),
+    linear-gradient(155deg, #8e7e6e, #695a4e 40%, #736050 72%, #524440);
 }
 .ciao-step .ciao-goal {
   border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 28% 20%, #fff6, transparent 50%),
+    radial-gradient(ellipse at 72% 78%, #0004, transparent 45%),
+    linear-gradient(155deg, #34b84e, #176a21 46%, #0d4d16 78%, #1e8630);
+  color: #ffd040;
+  text-shadow: 0 1px 3px #000a;
   box-shadow: 0 3px #0e421b, 0 6px 8px #0a26088c, inset 0 1px #fff9, inset 0 -3px 5px #001f0e72;
 }
 .ciao-step .ciao-goal > span { font-size: clamp(13px, 5cqh, 18px); letter-spacing: .09em; }
 .ciao-step .ciao-goal > svg { width: clamp(15px, 9cqh, 32px); height: auto; }
-.ciao-step .ciao-pin {
+.ciao-pin {
+  position: absolute;
+  left: 5px;
+  border-radius: 50%;
   top: calc(var(--pin) - 3px);
   width: 6px;
   height: 6px;
   background: #3d200f;
   box-shadow: inset 0 1px 2px #120900, 0 1px 1px #ffe1a375;
 }
+.ciao-pin + .ciao-pin { left: auto; right: 5px; }
 .ciao-step .ciao-deck:not(.ciao-stone)::after {
   content: "";
   position: absolute;
@@ -198,13 +150,11 @@
   max-width: 100%;
   filter: drop-shadow(0 2px 1px #231308aa);
 }
-.ciao-step .ciao-deck { padding-bottom: clamp(2px, 3.5cqh, 13px); }
 /* コマの左右の透明な余白を詰め、同じ板に4人、ゴールに9個まで載せる。 */
 .ciao-step .ciao-pieces > span {
   display: flex;
   justify-content: center;
   width: calc(var(--piece-size) * .56);
-  margin: 0;
 }
 .ciao-step .ciao-pieces svg { flex: none; width: var(--piece-size); height: auto; }
 .ciao-step .ciao-goal .ciao-pieces { --piece-size: min(25px, 7.5cqw, 7cqh); }
@@ -214,4 +164,144 @@
   .ciao-step .ciao-stone .ciao-inscription { top: 9%; }
   .ciao-step .ciao-goal { flex-flow: row wrap; align-content: center; gap: 0 4px; }
   .ciao-step .ciao-goal .ciao-pieces { width: 100%; margin-top: 0; }
+}
+
+/* 吊り橋。両岸は板の1.5倍。綱に沿う放物線上に各マスを置き、中央で橋の高さの約14%沈める。 */
+.ciao-crossing {
+  --piece-size: min(4.9cqw, 19cqh, 78px);
+  container-type: size;
+  grid-row: 2;
+  /* 落下するコマが操作台の後ろに隠れないようにする。 */
+  order: 1;
+  justify-self: center;
+  position: relative;
+  display: grid;
+  grid-template-columns: 12.5% repeat(9, minmax(0, 1fr)) 12.5%;
+  grid-template-rows: 100%;
+  width: min(94%, 220dvh, 1800px);
+  height: clamp(180px, min(30cqi, 37dvh), 510px);
+}
+.ciao-crossing::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 5%;
+  background: url("./ropes.webp") center / 100% 100%;
+  filter: saturate(.78) brightness(.85) drop-shadow(0 4px 3px #140d0366);
+}
+.ciao-straight-step {
+  --offset: calc(var(--step, 10) - 5);
+  position: relative;
+  top: calc(44.5% - .56% * var(--offset) * var(--offset));
+  height: 50%;
+  margin-inline: 4%;
+}
+.ciao-straight-step .ciao-deck, .ciao-straight-step .ciao-goal {
+  transform: rotate(calc(var(--offset) * -1.6deg));
+  border-radius: 6px;
+}
+.ciao-straight-step .ciao-deck { padding-bottom: min(2.1cqw, 6.75cqh); }
+
+/* 風雨で欠けた縁を残し、3枚の板を木目と色の組み合わせで使い分ける。 */
+.ciao-straight-step:nth-child(3n) { --plank: 50%; }
+.ciao-straight-step:nth-child(3n + 1) { --plank: 94%; }
+.ciao-straight-step .ciao-deck:not(.ciao-stone) {
+  --board: url("./planks.webp") var(--plank, 6%) center / 345% 100% no-repeat;
+  background: var(--board);
+  filter: drop-shadow(0 4px 0 #382112) drop-shadow(0 6px 5px #18090299);
+}
+.ciao-straight-step .ciao-deck:not(.ciao-stone)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--timber);
+  mask: var(--board);
+  mix-blend-mode: soft-light;
+  opacity: .35;
+}
+.ciao-straight-step .ciao-inscription {
+  top: 16%;
+  font: 600 clamp(16px, min(3.35cqw, 13cqh), 55px)/1 var(--ciao-numerals);
+  text-shadow: 0 1px 1px #ffc78199, 0 -1px 1px #1b0901;
+  color: #36190a;
+}
+.ciao-straight-step .ciao-stone, .ciao-straight-step .ciao-goal {
+  background: url("./stones.webp") 2% center / 203% 100% no-repeat;
+  border-radius: 10px;
+  filter: drop-shadow(0 4px 0 #2d261b) drop-shadow(0 6px 5px #0c120799);
+}
+.ciao-straight-step .ciao-goal { background-position: 98% center; }
+.ciao-straight-step .ciao-stone .ciao-inscription {
+  color: #dfcda9;
+  text-shadow: 0 -1px 2px #241006, 0 1px #291c0a;
+  font-size: clamp(10px, min(1.65cqw, 7.5cqh), 28px);
+  letter-spacing: .1em;
+  top: 20%;
+}
+.ciao-straight-step .ciao-goal > span {
+  font: 600 clamp(10px, min(1.7cqw, 7.5cqh), 28px)/1.1 var(--ciao-numerals);
+  color: #dcc188;
+  text-shadow: 0 1px 3px #000a;
+  letter-spacing: .14em;
+  margin-top: .18em;
+}
+.ciao-straight-step .ciao-goal > svg {
+  width: min(3.9cqw, 12.5cqh, 62px);
+  height: auto;
+  stroke: #896a39;
+  fill: #e3c177;
+  stroke-width: 1.45px;
+  filter: drop-shadow(0 -1px 1px #130e06) drop-shadow(0 1px 0 #ffe9a480);
+}
+.ciao-straight-step .ciao-tile-glow {
+  animation-name: ciao-destination;
+  outline: 3px solid #ffdc78;
+  outline-offset: 2px;
+  box-shadow: 0 0 8px #ffb128b5;
+}
+@keyframes ciao-destination {
+  50% { outline-color: #fff9be; box-shadow: 0 0 16px 4px #ffc864ad; }
+}
+
+/* 無彩色の木のコマに各自の設定色をのせ、移動中も同じ質感を保つ。 */
+.ciao-pawn {
+  display: block;
+  flex: none;
+  height: var(--piece-size);
+  aspect-ratio: 2 / 3;
+  background-image: url("./pawn.webp");
+  background-size: 100% 100%;
+  background-blend-mode: hard-light;
+  mask: url("./pawn.webp") center / 100% 100%;
+}
+.ciao-straight-step .ciao-pieces > span, .ciao-crossing .ciao-moving {
+  filter: drop-shadow(1px 3px 2px #271100ba);
+}
+.ciao-straight-step .ciao-pieces:has(> :nth-child(3)) { --piece-size: min(3.6cqw, 16cqh); }
+.ciao-straight-step .ciao-pieces:has(> :nth-child(4)) { --piece-size: min(2.75cqw, 16cqh); }
+.ciao-straight-step .ciao-stone .ciao-pieces { --piece-size: min(4.15cqw, 19cqh); }
+/* ゴールは1段4個まで。9個目で決着した場合は3段に揃える。 */
+.ciao-straight-step .ciao-goal .ciao-pieces {
+  --piece-size: min(3.2cqw, 9cqh);
+  max-width: calc(var(--piece-size) * 8 / 3 + 6px);
+}
+.ciao-straight-step .ciao-goal .ciao-pieces:has(> :nth-child(9)) {
+  --piece-size: min(3cqw, 6.8cqh);
+  max-width: calc(var(--piece-size) * 2 + 4px);
+}
+.ciao-bubbles {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 10px;
+}
+
+@media (max-aspect-ratio: 5/4) {
+  .ciao-crossing { height: min(35cqi, 37dvh, 510px); }
+}
+@media (max-height: 599px) {
+  .ciao-crossing { height: 100%; }
+  .ciao-bubbles { margin-top: 6px; }
+}
+@container (max-height: 140px) {
+  .ciao-straight-step .ciao-stone .ciao-inscription { top: 12%; }
 }
