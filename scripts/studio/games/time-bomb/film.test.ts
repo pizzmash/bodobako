@@ -4,6 +4,7 @@ import type { Piece } from "../../core/film/cast.js";
 import { timedCues } from "../../core/film/subtitle.js";
 import { finish } from "./fixture.js";
 import { buildReplay } from "./replay.js";
+import { cover } from "./film/thumbnail.js";
 import { fiveCuts } from "./film/example.js";
 import { compile, program, recordHash, validate } from "./film/program.js";
 import { coverage, displayedRound, handNumber, resolveShot, revealFrame, snipFrame, timing, type Shot } from "./film/script.js";
@@ -142,4 +143,13 @@ test("連戦はそれぞれの全手を検証し、手番番号を保って時�
   assert.equal(clips[3].sounds.length,1);
   const solo=await compile(program("two",replay,second.slice(5,6),read),engine);
   assert.equal(solo[0].gameNo,undefined);
+});
+
+test("表紙の３場面は16対9で、旧形式の表紙も引き続き使える", () => {
+  for (const scene of ["choice", "trust", "cut"] as const) {
+    const canvas = cover(replay, { scene });
+    assert.deepEqual([canvas.width, canvas.height], [1920, 1080]);
+  }
+  assert.equal(cover(replay, { title: "解除か", question: "爆弾か？" }).width, 3840);
+  assert.throws(() => cover(replay, JSON.parse('{"scene":"unknown"}')), /未対応/);
 });

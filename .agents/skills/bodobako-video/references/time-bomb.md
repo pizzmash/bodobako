@@ -72,3 +72,15 @@ npm run studio:pack -- timebomb01
 - 小画面と音声で、誰が誰の何番を切るか、結果を先読みしていないか、助数詞や方角が自然かを確認。検査結果は `qc/`。字幕帯は全フレーム、転換と切断は前後の描画との相関も調べる。`motion.json` の候補は目で確かめる。
 - `cover.json` に例として `{"title":"解除か","question":"爆弾か？","dark":true}` を保存。サムネイルは `thumbnail.jpg`。タイトルは `titles.txt`、概要は `description.txt` に確定した `chapters.txt` と声のクレジットを含める。[素材の記載](../../../../docs/studio/credits.md)と `credits.txt` を照合する。制作情報は `production.json` に置く。
 - `.studio/delivery/収録名/youtube.zip` に投稿用だけを収録。`production-private.zip` は全員の非公開情報入り。展開先の `START.html` からカット・発言と原文を確認できる。保管先は非公開にする。
+
+## 本編と同じ駒を使うサムネイル
+
+表紙の人物・表情・胸の印・ヘッドセット・導線は[本編の描画](../../../../scripts/studio/games/time-bomb/film/art.ts)を共用する。他の動画を参考にするときは文字の読みやすさや配色を参考にし、構図はそのゲームで迷う瞬間から考える。
+
+\`cover.json\` に以下のいずれかを設定し、\`npm run studio:thumbnail -- 収録名\` で \`thumbnail.jpg\` を出力する。これらは固定のイラストなので、発言と局面が実際の対戦に合う場合に使う。表紙を変更したら投稿用の梱包もやり直す。
+
+| 設定 | 場面 |
+| --- | --- |
+| \`{"scene":"choice"}\` | 「片方は爆弾！」と２枚の伏せ札 |
+| \`{"scene":"trust"}\` | 「こっち切って！」と誘う黄と迷う紫 |
+| \`{"scene":"cut"}\` | 「解除か爆発か」と２種類のカード |
