@@ -93,6 +93,22 @@ for (const scene of ["bluffit/duel", "coyote/full", "hyper-robot/solving"]) {
   test(`表示と操作の回帰検証 ${scene}`, async ({ page }) => inspect(page, scene));
 }
 
+for (const [game, width, height, colorScheme] of [
+  ["blokus", 1440, 900, "light"],
+  ["blokus-trigon", 390, 844, "dark"],
+] as const) {
+  test(`表示と操作の回帰検証 ${game} 中盤の駒の輪郭と直前の配置`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme });
+    await page.goto(`/__dev/games/${game}/midgame?board=1`);
+    await expect(page.locator("path.blk-piece")).toHaveCount(32);
+    await stabilizeFonts(page);
+    await expect(page).toHaveScreenshot(`${game}-midgame-${colorScheme}-${width}.png`, {
+      animations: "disabled", maxDiffPixelRatio: 0.002,
+    });
+  });
+}
+
 test.describe("スマホの盤面と手札", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 

@@ -36,11 +36,6 @@ export const Z = {
   srScrollBtn: 60,
   srCountdown: 9998,
 
-  // ブロックスゲーム内ボードセル z-index（ボードの stacking context 内）
-  blkBoardSvg: 1,   // SVGピース描画レイヤー
-  blkBoardCell: 2,  // インタラクション用セルレイヤー
-  blkCellOverlay: 1, // セル内のゴースト・ドット等のオーバーレイ
-
   // ニャーメンズ: 山札カード積み重ね表示用（ローカル stacking context 内）
   nyaDrawPileBack2: 0,  // 一番奥のカード
   nyaDrawPileBack1: 1,  // 中間のカード

@@ -80,9 +80,10 @@
     box-shadow: 0 12px 48px rgb(0 0 0 / 14%);
     text-align: center;
   }
-  /* 盤面独自の見出しや説明は従来の配色を維持。共通の再戦ダイアログはテーマに従う。 */
-  .bb-result[data-game-heading],
-  [data-game-board] .bb-modal:not(.bb-rematch-dialog) { color-scheme: light; }
+  /* 未対応の盤面独自の見出し・説明のみ従来の配色。共通の再戦確認は常にテーマに従う。 */
+  [data-game-board]:not(.bb) :is(.bb-result[data-game-heading], .bb-modal:not(.bb-rematch-dialog)) {
+    color-scheme: light;
+  }
   .bb-result-actions {
     display: flex;
     justify-content: center;

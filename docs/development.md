@@ -83,6 +83,7 @@ npx wrangler deploy --config packages/worker/wrangler.toml
 - `/__dev/games/sonic-restaurant/order` は6人で「チャー」「シュー」を重ねた局面。a の「メン」で料理を完成できる。
 - `/__dev/games/coyote/bid` は10人で、長い名前の2席が続けて手番になる局面。c が「123」を宣言し、d が判断する。
 - ナナ、チャオチャオの `finish` は最大人数での終局直前。それぞれ「確認してセット獲得」、「信じる」で成績を確認できる。
+- `/__dev/games/blokus/midgame?board=1` と `/__dev/games/blokus-trigon/midgame?board=1` は[各色8手を置いた4人卓](../packages/client/src/dev/blokus.ts)。緑の直前の駒と、次の青の仮置きを同時に確認できる。手を確定すると強調が青に移る。
 - [ハイパーロボット](games/hyper-robot.md)の `full` と `finish` は長い名前を含む10人卓。後者では中央の赤い炎に対応する F14 へ、赤いロボットを下・右の順に動かすと終局し、解答の振り返りを試せる。Game Lab の残り秒数は再生時点の値に固定する。実時間での自動進行は Worker に接続して確認する。
 - `/__dev/games/bluffit/duel?viewer=c&size=390x844` は一騎打ちを第三者から見る。a は防衛側、b は挑戦者。`/__dev/games/coyote/eliminated` は脱落後、`/__dev/games/coyote/full` は10人と長い名前、`/__dev/games/hyper-robot/solving` は固定盤面の解答中。
 - `/__dev/games/nyamens/selection` はニャーメンズで出目が2のとき。a と b で1枚ずつ選び、a が修理を確定する前後で相手の札が公開されるタイミングを確認できる。`bonus` は追加補充で a の手札が7枚になった局面。

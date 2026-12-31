@@ -142,7 +142,12 @@ export function GameView({ preview = false }: { preview?: boolean }) {
           </div>
         }
       >
-        <div data-game-board={room.gameId} data-expanded={expanded || undefined} style={boardStyle}>
+        <div
+          data-game-board={room.gameId}
+          className={gameUI?.supportsDarkMode ? "bb bg-[var(--bb-canvas)]" : undefined}
+          data-expanded={expanded || undefined}
+          style={boardStyle}
+        >
           {board}
         </div>
         {expanded ? null : tabs ? (

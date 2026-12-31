@@ -1,6 +1,7 @@
 import { getAllGames, getGameDefinition, type GameMove, type GameId, type GameResult } from "@bodobako/shared";
 import { fixedRuntime, replayGame, type ReplayStep } from "@bodobako/shared/testing";
 import type { GameStateEntry } from "@bodobako/shared";
+import { blokusScenes } from "./blokus";
 import { quacksScenes } from "./quacks";
 
 export interface Scene {
@@ -231,6 +232,7 @@ export const scenes: Scene[] = [
   { ...timeBomb(7, false, "bcb", [2, 1, 3]), id: "round", title: "4人・配り直しの直前" },
   { ...timeBomb(27, true, "bcda".repeat(3) + "bab", [...Array(14).fill(1), 2]), id: "finish", title: "スパイ入り・最後の切断" },
   { ...timeBomb(767, true, ""), id: "absent", title: "ボマー団不在・全員敗北の直前" },
+  ...blokusScenes,
   ...quacksScenes,
   ...getAllGames().map(({ id, minPlayers }) => ({
     seed: 1, playerIds: seats.slice(0, minPlayers), gameId: id, id: "initial", title: "開始直後", viewer: "a", steps: [],

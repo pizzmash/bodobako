@@ -6,14 +6,14 @@
   :root[data-theme="light"] { --bb-scheme: light; }
   :root[data-theme="dark"] { --bb-scheme: dark; }
 
-  /* 盤面の既定色やフォーム部品は各ゲームのままにする。 */
-  :root:not(:has([data-game-board])) {
+  /* 未対応の盤面にだけ、既定色とフォーム部品の配色を継承させない。 */
+  :root:not(:has([data-game-board]:not(.bb))) {
     color-scheme: var(--bb-scheme);
     background-color: var(--bb-canvas);
   }
 }
 
-/* 盤面に色・フォント・操作のスタイルを継承させない。 */
+/* 共通画面と、表示テーマに対応した盤面で共有する。 */
 @layer components {
   .bb {
     --ink: light-dark(#1d1d1f, #f5f6f8);

@@ -3,7 +3,6 @@ import { Bomb, FlaskRound, TreePalm } from "lucide-react";
 import { lazy, type ComponentType, type ReactNode } from "react";
 import type { PlayerSlotProps } from "../components/GameSidebar/PlayerCard";
 import type { GameLogItem } from "../hooks/useGameLog";
-import { getBlokusTrigonPlayerColorMap, renderBlokusTrigonLogItemExtra } from "./blokus-trigon/sidebarExtras";
 import { getBlokusPlayerColorMap, renderBlokusLogItemExtra } from "./blokus/sidebarExtras";
 import { getCiaoCiaoPlayerColorMap } from "./ciao-ciao/sidebarExtras";
 import { CoyoteEmblem } from "./coyote/CoyoteEmblem";
@@ -18,6 +17,8 @@ export interface BoardLayout {
 
 interface GameUI<K extends GameId> {
   Board: ComponentType<BoardLayout & { photoURLs: Record<string, string | undefined> }>;
+  /** 盤面にも共通の表示テーマと色変数を適用する。未指定ならゲーム固有の配色を維持。 */
+  supportsDarkMode?: boolean;
   PlayerSlot: ComponentType<PlayerSlotProps>;
   getPlayerColorMap?: (state: GamePlayerView<K>) => Record<string, string>;
   getSeatOrder?: (state: GamePlayerView<K>) => string[];
@@ -25,6 +26,8 @@ interface GameUI<K extends GameId> {
   renderLogItemExtra?: (item: GameLogItem) => ReactNode;
   icon?: { component: ComponentType<{ className?: string }>; className: string };
 }
+
+const BlokusPlayerSlot = lazy(() => import("./blokus/BlokusPlayerSlot").then(m => ({ default: m.BlokusPlayerSlot })));
 
 // 各ゲームの画面は対戦時に読み込む。未指定のアイコンには GameIdenticon を使用する。
 const games: { [K in GameId]: GameUI<K> } = {
@@ -51,16 +54,18 @@ const games: { [K in GameId]: GameUI<K> } = {
     PlayerSlot: lazy(() => import("./sonic-restaurant/SonicRestaurantPlayerSlot").then(m => ({ default: m.SonicRestaurantPlayerSlot }))),
   },
   blokus: {
+    supportsDarkMode: true,
     Board: lazy(() => import("./blokus/BlokusBoard").then(m => ({ default: m.BlokusBoard }))),
-    PlayerSlot: lazy(() => import("./blokus/BlokusPlayerSlot").then(m => ({ default: m.BlokusPlayerSlot }))),
+    PlayerSlot: BlokusPlayerSlot,
     getPlayerColorMap: getBlokusPlayerColorMap,
     renderLogItemExtra: renderBlokusLogItemExtra,
   },
   "blokus-trigon": {
+    supportsDarkMode: true,
     Board: lazy(() => import("./blokus-trigon/BlokusTrigonBoard").then(m => ({ default: m.BlokusTrigonBoard }))),
-    PlayerSlot: lazy(() => import("./blokus-trigon/BlokusTrigonPlayerSlot").then(m => ({ default: m.BlokusTrigonPlayerSlot }))),
-    getPlayerColorMap: getBlokusTrigonPlayerColorMap,
-    renderLogItemExtra: renderBlokusTrigonLogItemExtra,
+    PlayerSlot: BlokusPlayerSlot,
+    getPlayerColorMap: getBlokusPlayerColorMap,
+    renderLogItemExtra: item => renderBlokusLogItemExtra(item, true),
   },
   nana: {
     Board: lazy(() => import("./nana/NanaBoard").then(m => ({ default: m.NanaBoard }))),

@@ -55,23 +55,6 @@ export function triPoints(row: number, col: number): string {
   }
 }
 
-/**
- * ミニサムネイル用: 相対座標 (dr, dc) をピース中心 (0,0) 基準で
- * SVG polygon points に変換する。
- */
-export function miniTriPoints(dr: number, dc: number, triSide: number, baseParity: 0 | 1 = 0): string {
-  const h = triSide * Math.sqrt(3) / 2;
-  const isUp = (dr + dc + baseParity) % 2 === 0;
-  const x = dc * (triSide / 2);
-  const y = dr * h;
-
-  if (isUp) {
-    return `${x + triSide / 2},${y} ${x},${y + h} ${x + triSide},${y + h}`;
-  } else {
-    return `${x},${y} ${x + triSide},${y} ${x + triSide / 2},${y + h}`;
-  }
-}
-
 /** 半辺幅の列だけでは所属が決まらないため、斜辺の左右を見て三角形を決める。 */
 export function svgToCell(svgX: number, svgY: number): { row: number; col: number } | null {
   const y = (svgY - BOARD_MARGIN) / TRI_HEIGHT;
