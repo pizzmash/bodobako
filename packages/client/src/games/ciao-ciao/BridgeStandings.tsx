@@ -1,5 +1,6 @@
 import type { CiaoCiaoStateView } from "@bodobako/shared";
 import { Star } from "lucide-react";
+import { Avatar } from "../../components/ui/Avatar";
 import { Meeple } from "./Meeple";
 
 interface StandingsProps {
@@ -7,10 +8,11 @@ interface StandingsProps {
   final: boolean;
   playerId: string;
   getName: (pid: string) => string;
+  photoURLs: Record<string, string | undefined>;
   getMeepleColor: (pid: string) => string;
 }
 
-export function BridgeStandings({ state, final, playerId, getName, getMeepleColor }: StandingsProps) {
+export function BridgeStandings({ state, final, playerId, getName, photoURLs, getMeepleColor }: StandingsProps) {
   const activeIndex = state.currentChallengerIndex ?? state.currentPlayerIndex;
   return (
     <section
@@ -30,6 +32,8 @@ export function BridgeStandings({ state, final, playerId, getName, getMeepleColo
         </thead>
         <tbody>
           {state.playerIds.map((id, i) => {
+            const name = getName(id);
+            const color = getMeepleColor(id);
             const score = state.goalSlots.reduce((sum, s) => sum + (s.playerId === id ? s.slot : 0), 0);
             const position = state.bridgePositions[id];
             const goals = state.goals[id];
@@ -43,8 +47,18 @@ export function BridgeStandings({ state, final, playerId, getName, getMeepleColo
               >
                 <th scope="row">
                   <div className="flex items-center min-w-0">
-                    <Meeple color={getMeepleColor(id)} size={22} />
-                    <span className="truncate">{id === playerId ? "あなた" : getName(id)}</span>
+                    {final ? (
+                      <span
+                        aria-hidden
+                        className="ml-0.5 mr-2 shrink-0 rounded-full"
+                        style={{ boxShadow: `0 0 0 2px ${color}` }}
+                      >
+                        <Avatar photoURL={photoURLs[id]} displayName={name} size={24} />
+                      </span>
+                    ) : (
+                      <Meeple color={color} size={22} />
+                    )}
+                    <span className="truncate">{id === playerId ? "あなた" : name}</span>
                   </div>
                 </th>
                 {!final && <td>{out ? "脱落" : position === null ? "橋上なし" : position === 0 ? "START" : `${position}マス`}</td>}

@@ -10,7 +10,7 @@ interface BridgeProps {
   state: CiaoCiaoStateView;
   highlightedTile?: number | null;
   getName: (pid: string) => string;
-  getPhotoURL: (pid: string) => string | undefined;
+  photoURLs: Record<string, string | undefined>;
   /** プレイヤーIDをコマ色に解決する関数（ユーザー設定カラー優先） */
   getMeepleColor: (pid: string) => string;
   onAnimatingChange?: (animating: boolean) => void;
@@ -26,7 +26,7 @@ interface InFlightMeeple {
   isFalling: boolean;
 }
 
-export function Bridge({ compact, state, highlightedTile, getName, getPhotoURL, getMeepleColor, onAnimatingChange }: BridgeProps) {
+export function Bridge({ compact, state, highlightedTile, getName, photoURLs, getMeepleColor, onAnimatingChange }: BridgeProps) {
   const tileRefs = useRef<(HTMLDivElement | null)[]>(Array(11).fill(null));
   const prevStateRef = useRef<CiaoCiaoStateView | null>(null);
   const [inFlight, setInFlight] = useState<InFlightMeeple[]>([]);
@@ -178,13 +178,13 @@ export function Bridge({ compact, state, highlightedTile, getName, getPhotoURL, 
       }));
   }, [state.goalSlots, state.playerIds, goalFallingPids, goalArrivingPids, getMeepleColor]);
 
-  /** 橋の左上を基準に、コマが通る位置を返す。折り返す橋では数字の下を通る。 */
+  /** 橋の左上を基準に、各マスの数字の下を通るコマの中心を返す。 */
   function getTilePos(tileIndex: number): { x: number; y: number } | null {
     const el = tileRefs.current[tileIndex];
     if (!el) return null;
     return {
       x: el.offsetLeft + el.offsetWidth / 2,
-      y: el.offsetTop + (compact ? el.offsetHeight * .7 - 12 : 6),
+      y: el.offsetTop + el.offsetHeight * .7,
     };
   }
 
@@ -197,17 +197,18 @@ export function Bridge({ compact, state, highlightedTile, getName, getPhotoURL, 
     return (
       <div
         key={f.pid}
-        className="pointer-events-none"
+        className="ciao-moving pointer-events-none"
         style={{
           position: "absolute",
-          left: pos.x - 12,
+          left: pos.x,
           top: pos.y,
+          transform: "translate(-50%, -50%)",
           transition: f.step > 0 ? "left 0.13s ease-in-out, top 0.13s ease-in-out" : "none",
-          zIndex: 20,
         }}
       >
         <Meeple
           color={color}
+          wooden={!compact}
           size={24}
           falling={f.isFalling}
           className={atEnd && !f.isFalling ? "ciao-meeple-land" : ""}
@@ -218,16 +219,10 @@ export function Bridge({ compact, state, highlightedTile, getName, getPhotoURL, 
 
   return (
     <div
-      className={compact ? "ciao-path" : "relative flex items-start justify-center gap-1 px-4"}
+      className={compact ? "ciao-path" : "ciao-crossing"}
       aria-label="橋"
       role="group"
     >
-      {!compact && (
-        <>
-          <div className="ciao-rope" />
-          <div className="ciao-rope ciao-rope-bottom" />
-        </>
-      )}
       {Array.from({ length: 10 }, (_, tileIdx) => (
         <BridgeTile
           key={tileIdx}
@@ -237,7 +232,7 @@ export function Bridge({ compact, state, highlightedTile, getName, getPhotoURL, 
           meeples={tileMeeples[tileIdx]}
           isHighlighted={highlightedTile === tileIdx}
           getName={getName}
-          getPhotoURL={getPhotoURL}
+          photoURLs={photoURLs}
           getMeepleColor={getMeepleColor}
         />
       ))}

@@ -109,6 +109,40 @@ for (const [game, width, height, colorScheme] of [
   });
 }
 
+test("ciao-ciao PCの吊り橋で4人のコマを見ながら宣言し、移動先を確認できる", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/__dev/games/ciao-ciao/full?board=1");
+  const board = page.locator("[data-game-board]");
+  const bridge = board.getByRole("group", { name: "橋", exact: true });
+  const sign = board.locator(".ciao-sign");
+  await expect(sign).toContainText("あなたのターン");
+  await expect(sign).toContainText("ゴールまで あと 10 マス");
+  await expect(bridge.locator(".ciao-bubbles > div")).toHaveCount(4);
+  await board.locator(".ciao-jungle img").evaluate((img: HTMLImageElement) => img.decode());
+  await stabilizeFonts(page);
+  await board.getByRole("button", { name: "サイコロを振る" }).click();
+  await board.getByRole("button", { name: "4", exact: true }).click();
+  await expect(board.getByText("×は必ずウソになります")).toBeVisible();
+  await expect(page).toHaveScreenshot("ciao-ciao-full-1280.png", {
+    animations: "disabled", maxDiffPixelRatio: 0.002,
+  });
+
+  const declare = board.getByRole("button", { name: "「4」と宣言する" });
+  for (const [width, height] of [[1024, 600], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await expect(bridge).toBeInViewport({ ratio: 0.99 });
+    await expect(declare).toBeInViewport({ ratio: 0.99 });
+    const deck = (await bridge.boundingBox())!;
+    const panel = (await board.locator(".ciao-declare").boundingBox())!;
+    expect(deck.y + deck.height).toBeLessThan(panel.y);
+  }
+  await declare.click();
+  await expect(sign).toContainText("あなたの宣言「4」");
+  await expect(sign).toContainText(/スタート.*4マス目/);
+  await expect(bridge.getByRole("group", { name: "4 移動先" })).toBeVisible();
+  await expect(board.getByText("が判断しています")).toBeVisible();
+});
+
 test.describe("スマホの盤面と手札", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 

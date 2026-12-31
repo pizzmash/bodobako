@@ -15,7 +15,7 @@ export const GoalArea = forwardRef<HTMLDivElement, GoalAreaProps>(
     return (
       <div
         ref={ref}
-        className={compact ? "ciao-step" : "ciao-straight-step ml-2 shrink-0"}
+        className={compact ? "ciao-step" : "ciao-straight-step"}
         data-step={10}
         aria-label={isHighlighted ? "GOAL 移動先" : "GOAL"}
         role="group"
@@ -30,7 +30,7 @@ export const GoalArea = forwardRef<HTMLDivElement, GoalAreaProps>(
             <div className="ciao-pieces">
               {goalMeeples.map((m, i) => (
                 <span key={i} role="img" aria-label={getName(m.playerId)}>
-                  <Meeple color={m.color} size={14} />
+                  <Meeple color={m.color} size={14} wooden={!compact} />
                 </span>
               ))}
             </div>

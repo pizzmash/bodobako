@@ -74,6 +74,8 @@ test.describe("チャオチャオゲーム", () => {
     // サイコロを振る
     await turnPage!.getByRole("button", { name: "サイコロを振る" }).click();
     await expect(turnPage!.getByText("あなたの出目:")).toBeVisible({ timeout: 8_000 });
+    await expect(otherPage.getByText("数字を選んでいます")).toBeVisible();
+    await expect(otherPage.locator(".ciao-die")).toHaveCount(0);
 
     // 「1」を選択して宣言
     await turnPage!.getByRole("button", { name: "1" }).first().click();
@@ -84,6 +86,7 @@ test.describe("チャオチャオゲーム", () => {
       timeout: 10_000,
     });
     await expect(otherPage.getByRole("button", { name: "ウソだ！" })).toBeVisible();
+    await expect(otherPage.getByRole("group", { name: "1 移動先" })).toBeVisible();
 
     await contextA.close();
     await contextB.close();
@@ -164,12 +167,16 @@ test.describe("チャオチャオゲーム", () => {
     await expect(turnPage!.getByRole("button", { name: "OK" })).toBeVisible({ timeout: 10_000 });
     await turnPage!.getByRole("button", { name: "OK" }).click();
 
-    // 次のターンに戻る
-    await expect(async () => {
-      const aVisible = await pageA.getByRole("button", { name: "サイコロを振る" }).isVisible().catch(() => false);
-      const bVisible = await pageB.getByRole("button", { name: "サイコロを振る" }).isVisible().catch(() => false);
-      expect(aVisible || bVisible).toBe(true);
-    }).toPass({ timeout: 10_000 });
+    // 出目によらず一方が3マス進み、落下した側はスタートに補充される。
+    await expect(otherPage.getByRole("button", { name: "サイコロを振る" })).toBeVisible();
+    for (const page of [pageA, pageB]) {
+      const bridge = page.getByRole("group", { name: "橋", exact: true });
+      for (const name of ["START", "3"]) {
+        const step = bridge.getByRole("group", { name, exact: true });
+        await expect(step.locator(".ciao-pieces > span")).toHaveCount(1);
+        await expect(step.locator(".ciao-bubbles > div")).toHaveCount(1);
+      }
+    }
 
     await contextA.close();
     await contextB.close();
