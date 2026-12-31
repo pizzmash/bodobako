@@ -18,6 +18,8 @@ export interface BoardLayout {
 
 interface GameUI<K extends GameId> {
   Board: ComponentType<BoardLayout & { photoURLs: Record<string, string | undefined> }>;
+  /** 盤面にも共通の表示テーマと色変数を適用する。未指定ならゲーム固有の配色を維持。 */
+  supportsDarkMode?: boolean;
   PlayerSlot: ComponentType<PlayerSlotProps>;
   getPlayerColorMap?: (state: GamePlayerView<K>) => Record<string, string>;
   getSeatOrder?: (state: GamePlayerView<K>) => string[];
