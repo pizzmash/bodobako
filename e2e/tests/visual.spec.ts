@@ -104,7 +104,10 @@ for (const [game, width, height, colorScheme] of [
     await expect(page.locator("path.blk-piece")).toHaveCount(32);
     await stabilizeFonts(page);
     await expect(page).toHaveScreenshot(`${game}-midgame-${colorScheme}-${width}.png`, {
-      // 面全体の緩やかなグラデーションと、外周だけの面取りを区別する。
+      animations: "disabled", maxDiffPixelRatio: 0.002,
+    });
+    // 文字の描画環境に影響されない盤面だけ、細い面取りと表面の色むらを区別する。
+    await expect(page.locator(".blk-main-board")).toHaveScreenshot(`${game}-board-${colorScheme}-${width}.png`, {
       animations: "disabled", threshold: 0.05, maxDiffPixelRatio: 0.002,
     });
   });
