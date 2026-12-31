@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>タイムボム ｜ 対戦記録</title>
+<style>
+*{box-sizing:border-box}body{max-width:980px;margin:auto;background:#101628;color:#f4f2e9;padding:18px;font:17px/1.6 system-ui,sans-serif}
+h1{font-size:clamp(22px,5vw,34px)}h2{font-size:1.12em}h1,h2,p{margin:.36em 0}small{color:#b8c5df}
+header,nav,section,.seat{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,section,.seat{justify-content:space-between}
+nav{position:sticky;top:0;padding:12px 0;background:#101628}input{flex:1;min-width:90px;accent-color:#ffe474}
+button,select{font:inherit;background:#263354;color:inherit;border:1px solid #657091;padding:6px 12px;border-radius:9px}
+button:enabled,select{cursor:pointer}button:disabled{opacity:.35}article,section{padding:14px 20px;background:#1b2541;border-radius:14px;margin:10px 0}
+.seat{padding:.55em 0;border-bottom:1px solid #344265}.seat strong{width:9em}.seat span{flex:1;letter-spacing:.03em}.seat:last-child{border:none}
+b{color:#ffe474}em{color:#91e4ee;font-style:normal}#history button{margin:5px;font-size:.9em}#talk p,#notes p{padding:.3em .6em;border-left:3px solid #53678b}
+@media(max-width:640px){body{font-size:15px;padding:11px}nav{gap:7px}article,section{padding:10px}button,select{padding:5px 7px}.seat strong{width:auto}.seat small{width:100%}}
+</style>
+<header><h1>タイムボム <small>対戦記録</small></h1><select id="view" aria-label="視点"></select></header>
+<nav><button id="prev">← 前</button><input type="range" id="range" aria-label="局面" min="0" value="0"><b id="pos"></b><button id="next">次 →</button></nav>
+<section><b id="phase"></b><em id="status"></em></section>
+<article id="people"></article>
+<article><h2 id="event"></h2><div id="talk"></div><div id="notes"></div></article>
+<article><h2>切断履歴</h2><div id="history"></div></article>
+<small>左右キーで移動できます。同じ番号の発言は一斉回答です。伏せた導線の種類と位置の対応は、持ち主にも分かりません。</small>
+<script type="module">
+const $=id=>document.getElementById(id)
+const bytes=Uint8Array.from(atob("REPLAY_DATA"),c=>c.charCodeAt(0))
+const {names,rows,viewer}=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json()
+const view=$("view"),slider=$("range")
+const role={police:"時空警察",bomber:"ボマー団"}
+const wire={defuse:"解除",boom:"BOOM",silent:"し〜ん…"}
+const phase={talk:"相談",respond:"相談への返事",answer:"指名への返事",interview:"正体公開前の取材",salon:"感想戦"}
+const colors={RED:"#ff8d89",BLUE:"#75cfff",YELLOW:"#ffda43",GREEN:"#6aefac",PURPLE:"#cbacff"}
+for(const id of Object.keys(rows))view.add(new Option(names[id]|| (id==="*"?"編集者":"観戦者"),id))
+view.value=viewer
+slider.max=rows[viewer].length-1
+function add(parent,tag,text,color){
+ const el=document.createElement(tag)
+ el.textContent=text
+ if(color)el.style.color=color
+ parent.append(el)
+ return el
+}
+function show(t){
+ const list=rows[view.value]
+ slider.value=Math.min(+slider.max,Math.max(0,+t||0))
+ const i=+slider.value, s=list[i]
+ $("prev").disabled=i===0
+ $("next").disabled=i===+slider.max
+ $("pos").textContent=i+" / "+slider.max
+ $("phase").textContent="第"+s.round+"ラウンド　解除 "+s.defused+" / 5"
+ $("status").textContent=s.result?role[s.result.faction]+"の勝ち　"+s.reason:s.reason||"ニッパー係　"+names[s.cutter]
+ for(const id of ["people","talk","notes","history"])$(id).replaceChildren()
+ for(const p of s.rows){
+   const row=add($("people"),"div","")
+   row.className="seat"
+   add(row,"strong",names[p.id]+(p.role?"　"+role[p.role]:""),colors[p.id])
+   add(row,"span",p.wires.map((w,j)=>w?wire[w]:"〔"+(j+1)+"〕").join("　"))
+   const c=p.counts
+   if(c)add(row,"small","残り　解除 "+c.defuse+"　爆弾 "+c.boom+"　し〜ん "+c.silent)
+ }
+ const action=s.history.length>(list[i-1]?.history.length||0)
+ $("event").textContent=phase[s.stage]||(action?"切断":i?"質問":"最初の配札")
+ for(const a of s.talk)add($("talk"),"p",names[a.id]+(a.to?" → "+names[a.to]:"")+"　"+a.said,colors[a.id])
+ if(s.stage&&!s.talk.length)add($("talk"),"small","公開発言なし")
+ for(const n of s.notes||[])add($("notes"),"p",names[n.id]+(n.answers?"（個別取材）　"+n.answers.join("　"):"（本人コメント）　"+n.note))
+ for(const c of s.history){
+   const title=c.round+"－"+c.roundTurn+"　"+names[c.cutterId]+" → "+names[c.targetId]+"の"+c.position+"番　"+wire[c.wire]
+   if(c.turn===s.history.length&&action)add($("talk"),"b",title)
+   add($("history"),"button",title).onclick=()=>show(list.findIndex(row=>row.history.length===c.turn))
+ }
+}
+slider.oninput=view.onchange=()=>show(slider.value)
+$("next").onclick=()=>show(+slider.value+1)
+$("prev").onclick=()=>show(+slider.value-1)
+document.onkeydown=e=>{
+ if(e.target===view||e.target===slider)return
+ if(e.key==="ArrowLeft")$("prev").click()
+ if(e.key==="ArrowRight")$("next").click()
+}
+show(location.hash.slice(1))
+</script>
+</html>

@@ -1,3 +1,4 @@
+from importlib import import_module
 import json
 import os
 import re
@@ -17,6 +18,8 @@ def main(name):
     game = json.loads(path.read_text(encoding="utf-8")).get("game", "hellapagos")
     if game == "quacks":
         quacks(name)
+    elif game == "time-bomb":
+        import_module("games.time-bomb.pack").main(name)
     elif game == "nyamens":
         nyamens(name)
     elif game == "hellapagos":
