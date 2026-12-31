@@ -147,7 +147,9 @@ export const blokusDefinition: GameDefinition<BlokusState, BlokusMove> = {
       }
     }
 
-    const pieceSize = pieceId >= 0 ? (PIECES[pieceId]?.size ?? 0) : 0;
+    // 再接続などで同じ局面を受け取ったときは、新しい配置がない。
+    if (pieceId < 0) return [];
+    const pieceSize = PIECES[pieceId].size;
     return [{
       message: "を配置",
       playerId,
