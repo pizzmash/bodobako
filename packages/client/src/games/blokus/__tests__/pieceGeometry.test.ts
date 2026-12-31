@@ -1,6 +1,9 @@
 import { PIECES, TRIGON_PIECES } from "@bodobako/shared";
+import { createCanvas, Path2D } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
-import { pieceOutline, piecePath, placedPieces } from "../pieceGeometry";
+import { TRI_SIDE } from "../../blokus-trigon/constants";
+import { CELL_SIZE } from "../constants";
+import { pieceOutline, piecePath, placedPieces, placedPieceShape } from "../pieceGeometry";
 
 describe("ブロックスのピースの輪郭", () => {
   it("辺でつながる同色だけをまとめ、角で接する駒や辺で接する別の色は分ける", () => {
@@ -26,6 +29,34 @@ describe("ブロックスのピースの輪郭", () => {
   });
 
   for (const [name, pieces] of [["四角", PIECES], ["三角", TRIGON_PIECES]] as const) {
+    it(`${name}の全ピースで回転・反転後も左上の縁だけを明るく、右下の縁だけを暗くする`, () => {
+      const ctx = createCanvas(1, 1).getContext("2d");
+      for (const piece of pieces) {
+        for (const variant of piece.variants) {
+          const parity = "baseParity" in variant ? variant.baseParity : undefined;
+          const side = parity === undefined ? CELL_SIZE : TRI_SIDE;
+          const border = parity === undefined ? 1.5 : .85;
+          const { path, bevels } = placedPieceShape(variant.cells, side, border, parity);
+          expect(path).toBe(piecePath(variant.cells, side, parity));
+          const strips = Array.from(bevels, ([shade, d]) => ({ shade, shape: new Path2D(d) }));
+          const points = pieceOutline(variant.cells, parity).map(([x, y]) =>
+            parity === undefined ? [x, y] : [x / 2, y * Math.sqrt(3) / 2]);
+          for (const [i, [x, y]] of points.entries()) {
+            const [u, v] = points[(i + 1) % points.length];
+            const dx = u - x, dy = v - y;
+            // 辺の中点から内側に進み、縁には1色だけ、平らな面には陰影がないことを確認する。
+            const at = (depth: number) => strips.filter(({ shape }) =>
+              ctx.isPointInPath(shape, side * ((x + u) / 2 - dy * depth), side * ((y + v) / 2 + dx * depth)));
+            const rim = at(.05);
+            expect(rim).toHaveLength(1);
+            expect(Math.sign(rim[0].shade)).toBe(Math.sign(dx - dy));
+            expect(at(0)).toHaveLength(0);
+            expect(at(.15)).toHaveLength(0);
+          }
+        }
+      }
+    });
+
     it(`${name}の全ピースの全ての回転・反転で、内部の辺を含まない1つの閉じた輪郭を描く`, () => {
       for (const piece of pieces) {
         for (const variant of piece.variants) {

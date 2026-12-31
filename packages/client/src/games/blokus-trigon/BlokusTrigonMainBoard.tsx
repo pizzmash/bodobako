@@ -53,7 +53,7 @@ const TriangleGrid = memo(function TriangleGrid({ state, id }: { state: BlokusTr
         return <StartMark key={ci} x={cx} y={cy} radius={3.4}
           color={BLOKUS_COLORS[ci].fill} active={ci === state.currentColorIndex} />;
       })}
-      <PlacedPieces state={state} grid={grid} id={id} />
+      <PlacedPieces state={state} grid={grid} />
     </>
   );
 });

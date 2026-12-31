@@ -106,6 +106,10 @@ for (const [game, width, height, colorScheme] of [
     await expect(page).toHaveScreenshot(`${game}-midgame-${colorScheme}-${width}.png`, {
       animations: "disabled", maxDiffPixelRatio: 0.002,
     });
+    // 文字の描画環境に影響されない盤面だけ、細い面取りと表面の色むらを区別する。
+    await expect(page.locator(".blk-main-board")).toHaveScreenshot(`${game}-board-${colorScheme}-${width}.png`, {
+      animations: "disabled", threshold: 0.05, maxDiffPixelRatio: 0.002,
+    });
   });
 }
 

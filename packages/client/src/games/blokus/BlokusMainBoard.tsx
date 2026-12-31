@@ -35,7 +35,7 @@ const SquareGrid = memo(function SquareGrid({ state, id }: { state: BlokusState;
         <StartMark key={ci} x={axis(col + .5)} y={axis(row + .5)} radius={6.4}
           color={BLOKUS_COLORS[ci].fill} active={ci === state.currentColorIndex} />
       ))}
-      <PlacedPieces state={state} grid={grid} id={id} />
+      <PlacedPieces state={state} grid={grid} />
     </>
   );
 });
