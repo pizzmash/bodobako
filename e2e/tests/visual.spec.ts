@@ -104,7 +104,8 @@ for (const [game, width, height, colorScheme] of [
     await expect(page.locator("path.blk-piece")).toHaveCount(32);
     await stabilizeFonts(page);
     await expect(page).toHaveScreenshot(`${game}-midgame-${colorScheme}-${width}.png`, {
-      animations: "disabled", maxDiffPixelRatio: 0.002,
+      // 面全体の緩やかなグラデーションと、外周だけの面取りを区別する。
+      animations: "disabled", threshold: 0.05, maxDiffPixelRatio: 0.002,
     });
   });
 }

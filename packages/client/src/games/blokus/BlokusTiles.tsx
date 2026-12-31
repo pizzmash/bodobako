@@ -1,9 +1,9 @@
 import { BOARD_MARGIN, TRI_SIDE } from "../blokus-trigon/constants";
 import { BLOKUS_COLORS, BOARD_PADDING, CELL_SIZE, type TableState } from "./constants";
 import type { PlacementControls } from "./hooks/usePlacement";
-import { piecePath, placedPieces } from "./pieceGeometry";
+import { piecePath, placedPieces, placedPieceShape } from "./pieceGeometry";
 
-/** 左上から光が当たる盤とピース。地色だけをテーマに合わせ、色の対応は変えない。 */
+/** 盤の枠と空きマスの地色をテーマに合わせる。 */
 export function TileFinishes({ id }: { id: string }) {
   return (
     <defs>
@@ -15,13 +15,6 @@ export function TileFinishes({ id }: { id: string }) {
         <stop stopColor="var(--blk-cell-top)" />
         <stop offset="1" stopColor="var(--blk-cell)" />
       </linearGradient>
-      {BLOKUS_COLORS.map(({ fill }, ci) => (
-        <linearGradient key={ci} id={`${id}-tile-${ci}`} x2="0.35" y2="1">
-          <stop stopColor={`color-mix(in srgb, ${fill} 76%, white)`} />
-          <stop offset=".45" stopColor={fill} />
-          <stop offset="1" stopColor={`color-mix(in srgb, ${fill} 83%, black)`} />
-        </linearGradient>
-      ))}
     </defs>
   );
 }
@@ -43,20 +36,25 @@ export function StartMark({ x, y, color, active, radius }: {
 }
 
 /** 最後の手もピース本体と同じ1本のパスで強調する。 */
-export function PlacedPieces({ grid, state, id }: { grid: number[][]; state: TableState; id: string }) {
+export function PlacedPieces({ grid, state }: { grid: number[][]; state: TableState }) {
   const trigon = "numColors" in state;
   const margin = trigon ? BOARD_MARGIN : BOARD_PADDING;
+  const border = trigon ? .85 : 1.5;
+  const side = trigon ? TRI_SIDE : CELL_SIZE;
   const pieces = placedPieces(grid, trigon, state.lastMove);
   return (
     <g transform={`translate(${margin} ${margin})`} strokeLinejoin="round">
       {pieces.map(piece => {
         const latest = piece === state.lastMove;
-        const d = trigon ? piecePath(piece.cells, TRI_SIDE, 0) : piecePath(piece.cells, CELL_SIZE);
+        const { path, bevels } = placedPieceShape(piece.cells, side, border, trigon ? 0 : undefined);
         return (
           <g key={piece.cells[0].toString()}>
-            <path d={d} className="blk-piece" data-latest={latest || undefined}
-              fill={`url(#${id}-tile-${piece.colorIndex})`} stroke="var(--blk-grid)" strokeWidth={trigon ? .85 : 1.5} />
-            {latest && <path d={d} className={trigon ? "bkt-last-piece" : "blk-cell-last-piece"} />}
+            <path d={path} className="blk-piece" data-latest={latest || undefined}
+              fill={BLOKUS_COLORS[piece.colorIndex].fill} stroke="var(--blk-grid)" strokeWidth={border} />
+            {Array.from(bevels, ([shade, d]) => (
+              <path key={shade} d={d} fill={shade > 0 ? "white" : "black"} fillOpacity={Math.abs(shade)} />
+            ))}
+            {latest && <path d={path} className={trigon ? "bkt-last-piece" : "blk-cell-last-piece"} />}
           </g>
         );
       })}
