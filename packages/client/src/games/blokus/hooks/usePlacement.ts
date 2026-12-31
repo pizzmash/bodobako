@@ -48,14 +48,10 @@ export function usePlacement<
   const center = compact ? candidates[candidateIndex] : hover;
   const isGhostValid = !!center && validCenterSet.has(`${center.row},${center.col}`);
   const ghostCells = useMemo(() => {
-    const cells = new Set<string>();
-    if (!piece || !center) return cells;
+    if (!piece || !center) return [];
     const variant = piece.variants[variantIndex];
-    if ("baseParity" in variant && variant.baseParity !== (center.row + center.col) % 2) return cells;
-    for (const [dr, dc] of variant.cells) {
-      cells.add(`${center.row + dr},${center.col + dc}`);
-    }
-    return cells;
+    if ("baseParity" in variant && variant.baseParity !== (center.row + center.col) % 2) return [];
+    return variant.cells.map(([dr, dc]) => [center.row + dr, center.col + dc] as const);
   }, [piece, center, variantIndex]);
 
   const handleSelectPiece = useCallback((pieceId: number | null) => {

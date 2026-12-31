@@ -1,5 +1,5 @@
 import { startPair } from "../fixtures/room";
-import { test, expect, type Page, type BrowserContext } from "@playwright/test";
+import { test, expect, type BrowserContext } from "@playwright/test";
 
 // -------------------------------------------------------------------------
 // ブロックストライゴン ゲームフロー（2タブ使用）
@@ -43,8 +43,7 @@ test.describe("ブロックストライゴン", () => {
 
     // 2人プレイでは各プレイヤーが2色を担当するため、各色22個 × 2色 = 44個のピースボタン
     const pieceBtnsA = pageA.locator("button.blk-palette-item");
-    const countA = await pieceBtnsA.count();
-    expect(countA).toBeGreaterThanOrEqual(22);
+    await expect(pieceBtnsA).toHaveCount(44);
 
     // 「残り」テキストが表示される（2色分あるので .first() で取得）
     await expect(pageA.getByText(/残り \d+ 個/).first()).toBeVisible();
@@ -57,84 +56,25 @@ test.describe("ブロックストライゴン", () => {
     const { pageA, pageB, contextA, contextB } =
       await startBlokusTrigonGame(browser);
 
-    // 手番プレイヤーのページを特定（"▶ 手番" が表示されている方）
-    let currentPage: Page;
-    const turnMarkerA = pageA.getByText("▶ 手番");
-    if (await turnMarkerA.isVisible().catch(() => false)) {
-      currentPage = pageA;
-    } else {
-      currentPage = pageB;
-    }
+    const currentPage = await pageA.getByRole("status", { name: /^あなたの番/ }).isVisible() ? pageA : pageB;
+    const piece = currentPage.getByRole("button", { name: /^青のピース1・/ });
+    await piece.click();
+    await expect(piece).toHaveAttribute("aria-pressed", "true");
+    const controls = currentPage.getByRole("group", { name: "配置の調整" });
+    await expect(controls.getByText("向き 1 / 2")).toBeVisible();
 
-    // 有効な（disabledでない）ピースボタンをクリックして選択
-    const enabledPieceBtn = currentPage.locator(
-      "button.blk-palette-item:not([disabled])"
-    ).first();
-    await expect(enabledPieceBtn).toBeVisible({ timeout: 10_000 });
-    await enabledPieceBtn.click();
-
-    // 選択状態が反映される（blk-palette-selected クラスが付く）
-    await expect(
-      currentPage.locator("button.blk-palette-item.blk-palette-selected")
-    ).toBeVisible({ timeout: 5_000 });
-
-    // ピースコントロール（回転・反転ボタン）が表示される
-    await expect(
-      currentPage.locator(".blk-ctrl-btn").first()
-    ).toBeVisible();
-
-    // バリアント情報テキストが表示される
-    await expect(
-      currentPage.getByText(/バリアント \d+ \/ \d+/)
-    ).toBeVisible();
-
-    // 有効配置位置のドット（circle）がSVGボード上に表示される
-    // fill 属性値に括弧が含まれるためページ内で評価して座標を取得する
-    const svgBoard = currentPage.locator("svg.select-none");
-
-    // 有効配置ドット（fill="rgba(30,41,59,0.45)"）を探す
-    // 初期バリアントでドットがない場合は回転して再試行（パリティ不一致の対応）
-    const rotateBtn = currentPage.locator(".blk-ctrl-btn").first();
-    let dotPosition: { x: number; y: number } | null = null;
-
-    for (let variant = 0; variant < 6; variant++) {
-      dotPosition = await svgBoard.evaluate((svg) => {
-        const circles = svg.querySelectorAll("circle");
-        for (const c of circles) {
-          if (c.getAttribute("fill") === "rgba(30,41,59,0.45)") {
-            const rect = c.getBoundingClientRect();
-            const svgRect = svg.getBoundingClientRect();
-            return {
-              x: rect.x + rect.width / 2 - svgRect.x,
-              y: rect.y + rect.height / 2 - svgRect.y,
-            };
-          }
-        }
-        return null;
-      });
-      if (dotPosition !== null) break;
-      // バリアントを変えて再試行
-      if (await rotateBtn.isVisible().catch(() => false)) {
-        await rotateBtn.click();
-        await currentPage.waitForTimeout(200);
-      }
-    }
-
-    expect(dotPosition).not.toBeNull();
-
-    if (dotPosition) {
-      // 有効配置位置をクリックしてピースを配置
-      await svgBoard.click({ position: { x: dotPosition.x, y: dotPosition.y } });
-
-      // 配置後、選択状態が解除される
-      await expect(
-        currentPage.locator("button.blk-palette-item.blk-palette-selected")
-      ).not.toBeVisible({ timeout: 5_000 });
-
-      // 配置済みのセルがアニメーション表示される（bkt-last-piece クラス）
-      await expect(
-        currentPage.locator("svg.select-none polygon.bkt-last-piece").first()
-      ).toBeVisible({ timeout: 5_000 });
+    // 初手の開始マスは下向き。上向きのまま確定できず、回転すると候補が現れる。
+    const candidate = currentPage.getByRole("button", { name: /^配置候補/ });
+    await expect(candidate).toHaveCount(0);
+    await controls.getByRole("button", { name: "回転" }).click();
+    await expect(controls.getByText("向き 2 / 2")).toBeVisible();
+    await candidate.hover();
+    await expect(currentPage.locator(".blk-ghost")).toHaveCount(1);
+    await candidate.click();
+    await expect(piece).toBeDisabled();
+    await expect(piece).toHaveAttribute("aria-pressed", "false");
+    for (const page of [pageA, pageB]) {
+      await expect(page.locator(".bkt-last-piece")).toHaveCount(1);
     }
 
     await contextA.close();

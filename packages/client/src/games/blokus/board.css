@@ -1,120 +1,290 @@
-/* Blokus logo nub pseudo-element */
-@keyframes blk-banner-glow {
-  0%, 100% { text-shadow: 0 0 8px currentColor;  opacity: 1; }
-  50%       { text-shadow: 0 0 18px currentColor; opacity: 0.82; }
+/* 盤と手元は同じ照明で見せる。文字・操作・地色は共通テーマから継承する。 */
+.blk-table {
+  --blk-rim-top: light-dark(#fff, #505967);
+  --blk-rim: light-dark(#e3e6eb, #303742);
+  --blk-edge: light-dark(#c8cdd4, #616b78);
+  --blk-grid: light-dark(#c6ccd5, #15191f);
+  --blk-cell-top: light-dark(#fbfcfe, #39414e);
+  --blk-cell: light-dark(#edf0f5, #313844);
+  --blk-cell-edge: light-dark(#fff, #ffffff14);
+  --blk-pin-edge: light-dark(#0003, #fff4);
+  --blk-highlight: clamp(1.5px, .38cqw, 2.5px);
+  --blk-invalid: light-dark(#7c8594, #a7b1c1);
+  --blk-restricted: light-dark(#d2d7de, #20252c);
+  --blk-tray: light-dark(#f3f5f8, #232932);
+  height: var(--game-height);
+  display: grid;
+  container: blk / size;
+  background-color: var(--bb-canvas);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.blk-layout {
+  display: grid;
+  grid-template-areas: "heading heading" "field panel";
+  margin: auto;
+  min-height: 0;
+  min-width: 0;
+}
+.blk-heading {
+  grid-area: heading;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.blk-logo {
+  font: 740 min(2rem, 5.6cqw)/1.16 system-ui, sans-serif;
+  letter-spacing: -.055em;
+}
+.blk-logo svg { width: 1em; height: 1em; margin-right: .3em; }
+.blk-logo span {
+  font-weight: 450;
+  color: var(--muted);
+  margin-left: .23em;
+}
+.blk-turn {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  min-width: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.blk-swatch {
+  display: inline-block;
+  width: .78em;
+  height: .78em;
+  flex: none;
+  border-radius: 26%;
+  box-shadow: inset 0 0 0 1px var(--blk-pin-edge);
+}
+.blk-turn .blk-swatch { margin-right: 8px; }
+.blk-count b { color: var(--ink); }
+.blk-count[data-eliminated] { text-decoration: line-through; }
+.blk-field {
+  grid-area: field;
+  container-type: size;
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.blk-surface {
+  width: min(100cqw, 100cqh * var(--blk-ratio));
+  aspect-ratio: var(--blk-ratio);
+  flex: none;
+  position: relative;
+  margin: auto;
+  touch-action: manipulation;
+}
+.blk-main-board {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 2px 2px light-dark(#15233820, #0005));
+}
+.blk-ghost { fill-opacity: .54; stroke-width: 1.4; }
+/* 直前の1ピースは次の確定まで輪郭を保つ。黄や明るい空きマスの隣でも白線を読めるようにする。 */
+.blk-piece[data-latest] {
+  stroke: #122033;
+  stroke-width: calc(var(--blk-highlight) + 1.6px);
+  vector-effect: non-scaling-stroke;
+  paint-order: stroke fill;
+}
+.blk-cell-last-piece, .bkt-last-piece {
+  fill: white;
+  fill-opacity: 0;
+  stroke: white;
+  stroke-width: var(--blk-highlight);
+  vector-effect: non-scaling-stroke;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .blk-cell-last-piece, .bkt-last-piece { animation: blk-last-move 2s ease-in-out infinite; }
+}
+@keyframes blk-last-move {
+  0%, 100% { fill-opacity: .5; }
+  42%, 62% { fill-opacity: 0; }
+}
+.blk-candidate {
+  display: block;
+  position: absolute;
+  width: clamp(7px, 1.8cqw, 13px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background-color: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--bb-canvas);
+}
+.blk-target, .blk-candidate:focus-visible {
+  background-color: transparent;
+  box-shadow: 0 0 0 2px #182437, inset 0 0 0 1.5px white;
+}
+.blk-surface .blk-candidate:focus-visible { outline-offset: 5px; }
+.blk-panel {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  container: blk-tools / size;
+}
+.blk-toolbar {
+  display: grid;
+  align-items: center;
+  gap: 4px;
+}
+.blk-preview { grid-area: preview; display: grid; place-items: center; }
+.blk-rotate { grid-area: rotate; }
+.blk-flip { grid-area: flip; }
+.blk-cancel { grid-area: cancel; }
+.blk-reorient, .blk-help { grid-area: step; }
+.blk-racks {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  min-height: 0;
+}
+.blk-rack-title, .blk-rack-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.blk-rack-title { min-height: 44px; font-size: .875rem; }
+.blk-rack-title h2 { gap: 0; font-size: 1rem; font-weight: 650; }
+.blk-rack-title h2 .blk-swatch { margin-right: 8px; }
+.blk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  grid-auto-rows: clamp(44px, 13cqw, 62px);
+  gap: 4px;
+}
+/* 三角形は22個。7列だと最後の1個だけが次の行に残る。 */
+@container blk-tools (284px <= width < 380px) {
+  .blk-grid[data-trigon] { grid-template-columns: repeat(6, 1fr); }
+}
+@container blk-tools (380px <= width < 524px) {
+  .blk-grid[data-trigon] { grid-template-columns: repeat(8, 1fr); }
+}
+.blk-palette-item {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background-color: var(--blk-tray);
+  color: var(--piece-color);
+  transition: background-color var(--tap), border-color var(--tap);
+  touch-action: manipulation;
+}
+.blk-palette-item > svg:first-child { max-width: calc(100% - 4px); max-height: calc(100% - 4px); }
+.blk-palette-item:disabled { color: color-mix(in srgb, var(--piece-color) 70%, var(--blk-tray)); }
+.blk-palette-item[data-used] { color: color-mix(in srgb, var(--muted) 32%, var(--blk-tray)); }
+.blk-palette-item[data-blocked] { color: color-mix(in srgb, var(--muted) 52%, var(--blk-tray)); }
+.blk-blocked { position: absolute; color: var(--error); }
+@media (hover: hover) and (pointer: fine) {
+  button.blk-candidate:hover {
+    background-color: transparent;
+    box-shadow: 0 0 0 2px #182437, inset 0 0 0 1.5px white;
+  }
+  .blk-palette-item:enabled:hover { background-color: var(--soft); border-color: var(--muted); }
+}
+.blk-palette-item:enabled:active { background-color: var(--soft-hover); transition-duration: 80ms; }
+.blk-palette-item.blk-palette-selected:enabled {
+  border-color: var(--ink);
+  background-color: color-mix(in srgb, var(--piece-color) 15%, var(--bb-canvas));
+  color: var(--piece-color);
+  transition: none;
+}
+.blk-panel .blk-palette-item:focus-visible {
+  outline-offset: -5px;
+  outline-color: var(--focus);
 }
 
-/* Blokus */
-@keyframes blk-turn-pulse {
-  0%, 100% { transform: scale(1);   opacity: 1;   box-shadow: 0 0 0 0 currentColor; }
-  50%       { transform: scale(1.4); opacity: 0.7; box-shadow: 0 0 0 4px transparent; }
+/* 右サイドバーを除いた領域に、盤と全担当色の手元を並べる。 */
+.blk-wide .blk-layout {
+  --space: clamp(16px, 3cqh, 36px);
+  --tray-width: clamp(284px, 34cqw, 402px);
+  --gutter: clamp(24px, 4cqw, 56px);
+  --heading-height: max(44px, 2.4rem);
+  --field-height: min(760px, 100cqh - var(--heading-height) - 3 * var(--space));
+  width: min(1216px, 100cqw - 2 * var(--space), var(--field-height) * var(--blk-ratio) + var(--tray-width) + var(--gutter));
+  height: min(100cqh - 2 * var(--space), clamp(656px, var(--heading-height) + var(--space) + (100cqw - 2 * var(--space) - var(--tray-width) - var(--gutter)) / var(--blk-ratio), 848px));
+  grid-template-columns: minmax(0, 1fr) var(--tray-width);
+  grid-template-rows: var(--heading-height) minmax(0, 1fr);
+  gap: var(--space) var(--gutter);
 }
-@keyframes blk-last-piece-shine {
-  0%, 100% { background: rgba(255,255,255,0.52); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.95); }
-  50%       { background: rgba(255,255,255,0.06); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.15); }
+.blk-wide .blk-field { overflow: visible; }
+.blk-wide .blk-panel { justify-content: safe center; overflow-y: auto; }
+.blk-wide .blk-toolbar, .blk-instruction {
+  min-height: 110px;
+  padding-block: 0 10px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
 }
-
-@layer components {
-  /* ---- Blokus Logo Nub Effect ---- */
-  .blk-logo-letter { transition: transform 0.15s ease; }
-  .blk-logo-letter::after {
-    content: '';
-    position: absolute;
-    width: 0.22em;
-    height: 0.22em;
-    background: currentColor;
-    border-radius: 0.04em;
-    opacity: 0.85;
+.blk-instruction {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+.blk-instruction h2 { font-size: min(1.5rem, 11cqw); font-weight: 700; letter-spacing: -.025em; }
+.blk-instruction p, .blk-help { font-size: .875rem; color: var(--muted); }
+.blk-wide .blk-toolbar {
+  grid-template-areas: "preview orientation rotate flip cancel" "step step step step step";
+  grid-template-columns: 60px 1fr 72px 72px 44px;
+  grid-template-rows: minmax(60px, auto) minmax(44px, auto);
+  gap: 0 4px;
+  padding-bottom: 5px;
+}
+.blk-wide .blk-toolbar .bb-face { padding-inline: 0; }
+.blk-wide .blk-reorient { justify-self: start; }
+.blk-orientation { grid-area: orientation; display: grid; gap: 2px; padding-left: 4px; font-size: min(1rem, 8cqw); }
+.blk-orientation span, .blk-turn-label { font-size: .75rem; color: var(--muted); }
+.blk-wide .blk-rack { padding-block-start: 10px; }
+.blk-wide .blk-rack + .blk-rack { border-top: 1px solid var(--line); margin-top: 18px; }
+.blk-wide .blk-rack-title { margin-bottom: 4px; }
+.blk-wide .blk-grid { grid-auto-rows: clamp(44px, 13cqw, 52px); }
+@container blk-tools (width >= 332px) {
+  .blk-wide .blk-grid:not([data-trigon]) { grid-template-columns: repeat(7, 1fr); }
+}
+@container blk-tools (width < 340px) or (width < 21rem) {
+  .blk-wide .blk-toolbar { grid-template-columns: 60px 1fr 44px 44px 44px; }
+  .blk-wide .blk-ctrl-btn .bb-face { font-size: 0; gap: 0; }
+}
+@container blk-tools (width < 14rem) {
+  .blk-wide .blk-rack-title { font-size: .8125rem; gap: 5px; }
+  .blk-wide .blk-rack-title h2 span:last-child, .blk-turn-label { display: none; }
+  .blk-orientation span { font-size: min(.75rem, 6cqw); }
+}
+@container blk-tools (height < 665px) {
+  .blk-wide .blk-rack { padding-block-start: 4px; }
+  .blk-wide .blk-rack-title { margin-bottom: 0; min-height: 36px; }
+  .blk-wide .blk-grid { grid-auto-rows: 44px; }
+  .blk-wide .blk-rack + .blk-rack { margin-top: 8px; }
+}
+/* 高さ720pxのPCでも2色の最後の行まで見渡せるようにする。 */
+@container blk-tools (height < 575px) {
+  .blk-wide .blk-instruction, .blk-wide .blk-toolbar { min-height: 92px; padding-bottom: 2px; }
+  .blk-wide .blk-toolbar { grid-template-rows: minmax(50px, auto) minmax(36px, auto); }
+  .blk-wide .blk-preview svg { max-height: 48px; }
+  .blk-wide .blk-rack { padding-block-start: 2px; }
+  .blk-wide .blk-rack-title { min-height: 32px; }
+  .blk-wide .blk-rack + .blk-rack { margin-top: 6px; }
+}
+/* 1色だけの手元では、縦の余白を使って駒の形を大きく見せる。 */
+@container blk-tools (width >= 296px) and (height >= 444px) {
+  .blk-wide .blk-rack:only-child .blk-grid {
+    grid-template-columns: repeat(6, 1fr);
+    grid-auto-rows: clamp(44px, 15cqw, 60px);
+    gap: 6px;
   }
-  .blk-logo-b::after  { bottom: -0.08em; right:  0.28em; }
-  .blk-logo-l::after  { top:    0;        left:  -0.18em; }
-  .blk-logo-o::after  { top:   -0.08em;   left:  50%; transform: translateX(-50%); }
-  .blk-logo-k::after  { bottom: 0.28em;   left:  -0.12em; }
-  .blk-logo-u::after  { bottom:-0.08em;   left:   0.22em; }
-  .blk-logo-s::after  { top:    0.28em;   right: -0.12em; }
-
-  .blk-turn-dot { animation: blk-turn-pulse 1.6s ease-in-out infinite; display: inline-block; }
-  .blk-turn-banner-glow { animation: blk-banner-glow 2s ease-in-out infinite; }
-  .blk-cell-valid:hover { filter: brightness(1.25); }
-  .blk-palette-item {
-    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
-  }
-  .blk-palette-item:not(:disabled):hover {
-    transform: scale(1.15);
-    box-shadow: 0 4px 16px rgba(100,120,180,0.25);
-    z-index: 2;
-  }
-  .blk-palette-item.blk-palette-selected {
-    transform: scale(1.07);
-    box-shadow: 0 2px 10px rgba(100,120,180,0.2);
-  }
-  .blk-piece-controls-container {
-    background: rgba(255,255,255,0.88);
-    border-radius: 16px;
-    padding: 0.85rem 0.75rem;
-    border: 1px solid rgba(0,0,0,0.07);
-    backdrop-filter: blur(12px);
-    box-shadow: 0 4px 20px rgba(100,120,180,0.1), 0 1px 4px rgba(0,0,0,0.06);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.55rem;
-    min-height: 120px;
-    justify-content: center;
-  }
-  .blk-ctrl-btn { transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease; }
-  .blk-ctrl-btn-base {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.3rem;
-    padding: 0.4rem 0.5rem;
-    font-size: 0.8rem;
-    border-radius: 10px;
-    border: 1px solid;
-    cursor: pointer;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-  }
-  .blk-ctrl-btn:disabled { opacity: 0.3; cursor: default; }
-  .blk-ctrl-btn:not(:disabled):hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 14px rgba(100,120,180,0.22);
-  }
-  .blk-ctrl-btn:not(:disabled):active { transform: translateY(0); }
-  .blk-player-card { transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.2s ease; }
-  .blk-player-card-base {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.8rem;
-    border-radius: 12px;
-    backdrop-filter: blur(12px);
-    min-width: 130px;
-    transition: border-color 0.2s, opacity 0.3s, box-shadow 0.2s;
-  }
-  .blk-player-card:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 6px 24px rgba(100,120,180,0.18);
-  }
-  .blk-main-board {
-    background: rgba(255,255,255,0.35);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1.5px solid rgba(255,255,255,0.65);
-    border-radius: 14px;
-    box-shadow: 0 16px 56px rgba(100,120,180,0.22), 0 4px 16px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.8);
-  }
-  .blk-cell-last-piece {
-    position: absolute;
-    inset: 0;
-    border-radius: 4px;
-    animation: blk-last-piece-shine 0.65s ease-in-out infinite;
-    pointer-events: none;
-    z-index: 1;
-  }
-  @media (max-width: 620px) {
-    .blk-board-scale-wrap { overflow: hidden; width: 100%; }
-  }
+}
+@media (forced-colors: active) {
+  .blk-main-board, .blk-swatch, .blk-palette-item svg, .blk-preview, .blk-candidate { forced-color-adjust: none; }
+  .blk-palette-item { border-color: ButtonText; }
+  .blk-palette-item.blk-palette-selected:enabled { border-color: Highlight; }
+  .blk-panel .blk-palette-item:focus-visible { outline-color: Highlight; }
 }
