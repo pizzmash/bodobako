@@ -18,6 +18,7 @@ describe("ゲーム UI の共通契約", () => {
     await waitFor(() => {
       const board = container.querySelector(`[data-game-board="${scene.gameId}"]`);
       expect(board?.childElementCount ?? 0).toBeGreaterThan(0);
+      expect(board?.classList.contains("bb")).toBe(ui?.supportsDarkMode === true);
     }, { timeout: 3000 });
     expect(screen.getByText("ゲームログ")).toBeDefined();
     expect(screen.queryByText("ゲームの読み込みに失敗しました")).toBeNull();

@@ -61,8 +61,17 @@ for (const game of ["blokus", "blokus-trigon"]) {
       await expect(page.getByText("2 / 2", { exact: false })).toBeVisible();
       await button("前の候補").tap();
     }
+    // 仮置きからテーマを変えても駒を一続きのまま保ち、確定後は同じ外周を強調する。
+    const ghost = page.locator("path.blk-ghost");
+    const path = await ghost.getAttribute("d");
+    expect(path).toMatch(/^M[^MZ]+Z$/);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(ghost).toHaveAttribute("d", path!);
+    await expect(place).toBeEnabled();
     await place.tap();
-    await expect(page.locator(lastMove)).toHaveCount(trigon ? 5 : 4);
+    await expect(page.locator("path.blk-piece")).toHaveCount(1);
+    await expect(page.locator(lastMove)).toHaveCount(1);
+    await expect(page.locator(lastMove)).toHaveAttribute("d", path!);
     await expect(page.getByRole("status", { name: "かえで の番です" })).toBeVisible();
     await expect(page.locator(".blk-palette-item:enabled")).toHaveCount(0);
   });

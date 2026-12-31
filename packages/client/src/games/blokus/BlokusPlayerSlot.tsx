@@ -1,43 +1,34 @@
-import { computeRemainingCells } from "@bodobako/shared";
+import { computeRemainingCells, trigonComputeRemainingCells } from "@bodobako/shared";
 import type { PlayerSlotProps } from "../../components/GameSidebar/PlayerCard";
 import { useRoom } from "../../context/RoomContext";
-import { BLOKUS_COLORS } from "./constants";
+import { BLOKUS_COLORS, type TableState } from "./constants";
 
-export function BlokusPlayerSlot({ playerId: slotPlayerId }: PlayerSlotProps) {
-  const { gameState } = useRoom();
-  const state = gameState?.gameId === "blokus" ? gameState.state : null;
-  if (!state) return null;
-
-  const playerIndex = state.playerIds.indexOf(slotPlayerId);
-  if (playerIndex === -1) return null;
-
-  // このプレイヤーが所有するカラーインデックス（0-3）
-  const displayColors = ([0, 1, 2, 3] as const).filter(
-    (c) => state.colorOwner[c] === playerIndex,
-  );
-
-  if (displayColors.length === 0) return null;
-
+/** プレイヤー欄と狭い盤面で同じ色名と残りマスを表示する。 */
+export function BlokusCount({ state, ci }: { state: TableState; ci: number }) {
+  const trigon = "numColors" in state;
+  const count = trigon ? trigonComputeRemainingCells(state, ci) : computeRemainingCells(state, ci);
+  const { fill, label } = BLOKUS_COLORS[ci];
   return (
-    <div className="flex gap-1 flex-wrap items-center mt-0.5">
-      {displayColors.map((colorIndex) => {
-        const remaining = computeRemainingCells(state, colorIndex);
-        const isEliminated = state.eliminated[colorIndex];
-        const accentColor = BLOKUS_COLORS[colorIndex].fill;
-        return (
-          <span
-            key={colorIndex}
-            className="flex items-center gap-0.5"
-            style={{ opacity: isEliminated ? 0.4 : 1 }}
-          >
-            <span
-              className="inline-block w-2 h-2 rounded-sm shrink-0"
-              style={{ background: accentColor }}
-            />
-            <span className="text-[0.68rem] bb-seat-note">{remaining}マス</span>
-          </span>
-        );
-      })}
+    <span className="blk-count inline-flex items-center gap-0.5 whitespace-nowrap tabular-nums"
+      data-eliminated={state.eliminated[ci] || undefined}>
+      <svg width="14" height="14" viewBox="0 0 16 16" fill={fill} aria-hidden>
+        <path d={trigon ? "M8 1 0 15H16Z" : "M1 1H8V8H15V15H1Z"} />
+      </svg>
+      {label} <b>{count}</b><span>マス</span>
+      {state.eliminated[ci] && <span className="sr-only">配置終了</span>}
+    </span>
+  );
+}
+
+export function BlokusPlayerSlot({ playerId }: PlayerSlotProps) {
+  const { gameState } = useRoom();
+  if (gameState?.gameId !== "blokus" && gameState?.gameId !== "blokus-trigon") return null;
+  const { state } = gameState;
+  const index = state.playerIds.indexOf(playerId);
+  if (index < 0) return null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs">
+      {state.colorOwner.map((owner, ci) => owner === index && <BlokusCount key={ci} state={state} ci={ci} />)}
     </div>
   );
 }

@@ -320,3 +320,12 @@ describe("ゲームフロー統合", () => {
     }
   });
 });
+
+describe("getLogEntries", () => {
+  it("同じ局面を再表示したときに駒のない配置ログを追加しない", () => {
+    const prev = blokusDefinition.createInitialState(["p1", "p2"]);
+    const next = blokusDefinition.applyMove(prev, { pieceId: 0, variantIndex: 0, row: 0, col: 0 }, "p1");
+    expect(blokusDefinition.getLogEntries!(prev, next)[0].metadata?.pieceId).toBe(0);
+    expect(blokusDefinition.getLogEntries!(next, { ...next })).toEqual([]);
+  });
+});

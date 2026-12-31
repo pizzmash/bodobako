@@ -1,28 +1,21 @@
-import type { BlokusState, PieceVariant } from "@bodobako/shared";
-import { NUM_PIECES, PIECES } from "@bodobako/shared";
-import type { ReactNode } from "react";
+import { PIECES, TRIGON_PIECES } from "@bodobako/shared";
 import type { GameLogItem } from "../../hooks/useGameLog";
 import { BlokusPieceThumbnail } from "./BlokusPieceThumbnail";
-import { BLOKUS_COLORS } from "./constants";
+import { BLOKUS_COLORS, type TableState } from "./constants";
 
-export function getBlokusPlayerColorMap(state: BlokusState): Record<string, string> {
+export function getBlokusPlayerColorMap(state: TableState): Record<string, string> {
   const map: Record<string, string> = {};
-  for (let i = 0; i < state.playerIds.length; i++) {
-    const pid = state.playerIds[i];
-    const ownedColor = ([0, 1, 2, 3] as const).find((c) => state.colorOwner[c] === i);
-    if (ownedColor !== undefined) {
-      map[pid] = BLOKUS_COLORS[ownedColor].fill;
-    }
-  }
+  state.playerIds.forEach((id, index) => {
+    const ci = state.colorOwner.indexOf(index);
+    if (ci >= 0) map[id] = BLOKUS_COLORS[ci].fill;
+  });
   return map;
 }
 
-export function renderBlokusLogItemExtra(item: GameLogItem): ReactNode {
-  const pieceId = item.metadata?.pieceId;
-  const colorIndex = item.metadata?.colorIndex;
+export function renderBlokusLogItemExtra(item: GameLogItem, trigon = false) {
+  const { pieceId, colorIndex } = item.metadata ?? {};
   if (typeof pieceId !== "number" || typeof colorIndex !== "number") return null;
-  if (pieceId < 0 || pieceId >= NUM_PIECES) return null;
-  const variant: PieceVariant = PIECES[pieceId].variants[0];
-  const color = BLOKUS_COLORS[colorIndex as 0 | 1 | 2 | 3]?.fill ?? "#888";
-  return <BlokusPieceThumbnail variant={variant} color={color} />;
+  const variant = (trigon ? TRIGON_PIECES : PIECES)[pieceId]?.variants[0];
+  if (!variant) return null;
+  return <BlokusPieceThumbnail variant={variant} color={BLOKUS_COLORS[colorIndex]?.fill ?? "#888"} />;
 }

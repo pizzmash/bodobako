@@ -286,6 +286,13 @@ describe("getCurrentPlayerId", () => {
 // ---------------------------------------------------------------------------
 
 describe("getLogEntries", () => {
+  it("同じ局面を再表示したときに駒のない配置ログを追加しない", () => {
+    const prev = blokusTrigonDefinition.createInitialState(["p1", "p2"]);
+    const next = blokusTrigonDefinition.applyMove(prev, { pieceId: 0, variantIndex: vi0(6, 9), row: 6, col: 9 }, "p1");
+    expect(blokusTrigonDefinition.getLogEntries!(prev, next)[0].metadata?.pieceId).toBe(0);
+    expect(blokusTrigonDefinition.getLogEntries!(next, { ...next })).toEqual([]);
+  });
+
   it("配置後にログエントリが生成される", () => {
     const prev = blokusTrigonDefinition.createInitialState(["p1", "p2", "p3", "p4"]);
     const move: BlokusTrigonMove = { pieceId: 0, variantIndex: vi0(6, 9), row: 6, col: 9 };

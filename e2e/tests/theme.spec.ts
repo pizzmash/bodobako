@@ -144,3 +144,47 @@ test("カード内の操作ボタンはテーマに合わせ、盤面側の手�
   await button.click();
   await expect(board.getByRole("group", { name: "今ターンのカード" })).toContainText("2");
 });
+
+for (const game of ["blokus", "blokus-trigon"]) {
+  test(`${game} 盤・ピース一覧・操作部がテーマに追従し、選択と向きを保つ`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await page.goto(`/__dev/games/${game}/initial?board=1`);
+    const board = page.locator("[data-game-board]");
+    const surface = board.locator(".blk-surface");
+    const piece = board.getByRole("button", { name: /^青のピース8・/ });
+    await piece.click();
+    const rotate = board.getByRole("button", { name: "回転", exact: true });
+    const preview = board.getByRole("img", { name: /^ピース8の向き/ });
+    await rotate.press("Enter");
+    const orientation = await preview.getAttribute("aria-label");
+    const bounds = await surface.boundingBox();
+    const colors = () => board.evaluate(el => {
+      const style = (selector: string) => getComputedStyle(el.querySelector(selector)!);
+      return {
+        cell: style('linearGradient[id$="-cell"] stop').stopColor,
+        tray: style(".blk-palette-item").backgroundColor,
+        button: style(".blk-rotate .bb-face").backgroundColor,
+        piece: style(".blk-preview").color,
+      };
+    });
+    const light = await colors();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(board).toHaveCSS("background-color", canvas);
+    const dark = await colors();
+    expect(dark.cell).not.toBe(light.cell);
+    expect(dark.tray).not.toBe(light.tray);
+    expect(dark.button).not.toBe(light.button);
+    expect(dark.piece).toBe(light.piece);
+
+    await selectTheme(page, "ライト");
+    await expect(board).toHaveCSS("background-color", white);
+    await expect.poll(colors).toEqual(light);
+    await selectTheme(page, "ダーク");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect.poll(colors).toEqual(dark);
+    await expect(piece).toHaveAttribute("aria-pressed", "true");
+    await expect(preview).toHaveAttribute("aria-label", orientation!);
+    expect(await surface.boundingBox()).toEqual(bounds);
+  });
+}
