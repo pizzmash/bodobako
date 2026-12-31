@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>タイムボム ｜ 編集用プレイヤー</title>
+<style>
+*{box-sizing:border-box}body{color:#fcf6e5;background:#0b172b;font:16px/1.55 system-ui,sans-serif;margin:0 auto;padding:20px;max-width:1480px}
+header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{margin-bottom:16px}h1{font-size:24px;margin:0 auto 0 0}h2{font-size:18px;margin:14px 0 8px}
+a{color:#8ee8ff;text-underline-offset:3px}strong{color:#ffce46}small{color:#bbcde0}
+main{display:grid;grid-template-columns:minmax(0,2fr) minmax(265px,1fr);gap:22px}
+video{width:100%;aspect-ratio:16/9;background:#020a18;border-radius:12px;display:block}
+button,select,input{border:1px solid #476380;border-radius:10px;font:inherit;background:#1b344d;color:inherit;padding:7px 12px;cursor:pointer}
+button:hover,button:focus-visible,button.on{background:#ffe180;color:#11203a}
+input{width:120px;flex:1;cursor:text}
+nav{gap:7px}#text{margin:14px 0;overflow:auto;height:min(70vh,820px)}
+#text button{display:block;text-align:left;margin-bottom:6px;width:100%;padding:11px 15px}
+#text button[hidden]{display:none}#text button span{font-size:14px;font-weight:bold;display:block;opacity:.8}
+#now{padding:16px 22px;background:#132b44;border-radius:12px;margin:14px 0;min-height:94px}
+#quote{margin:0 0 5px}
+@media(max-width:820px){main{display:block}body{padding:12px}aside{margin-top:20px}#text{height:45vh}}
+</style>
+<header><h1>タイムボム　<small>非公開・編集用</small></h1>
+<a href="film/movie.mp4">本編</a><a href="film/subtitles.srt">字幕</a><nav id="replays"></nav>
+<a href="qc/report.json">検査記録</a></header>
+<main><section>
+<video id="video" controls playsinline preload="metadata" src="film/movie.mp4" poster="thumbnail.jpg"></video>
+<div id="now"><p id="quote"></p><a id="scene" target="_blank">この場面の記録を開く</a></div>
+<h2>章から再生</h2><nav id="chapters"></nav><h2>切断を確認</h2><nav id="cuts"></nav>
+</section><aside><nav><select id="person" aria-label="話者"><option value="">全員</option></select>
+<input id="query" aria-label="発言検索" placeholder="発言を検索"></nav><div id="text"></div></aside></main>
+<script>
+const {clips,players,first}=__DATA__
+const get=id=>document.getElementById(id)
+const video=get("video"),person=get("person"),query=get("query")
+const buttons=[]
+const clock=time=>new Date(Math.floor(time)*1000).toISOString().slice(14,19)
+function seek(at){video.currentTime=at;video.play().catch(()=>{})}
+function jump(parent,text,at){
+ const el=document.createElement("button")
+ el.textContent=text
+ el.onclick=()=>seek(at)
+ get(parent).append(el)
+ return el
+}
+for(const [id,label] of Object.entries(players)) person.add(new Option(label,id))
+for(const [prefix,root] of first?[["第１戦",first],["第２戦",""]]:[["",""]]){
+ for(const [file,label] of [["editor","全視点"],["spectator","観戦者"]]){
+  const link=document.createElement("a")
+  link.textContent=prefix+label
+  link.href=root+"replay/"+file+".html"
+  link.target="_blank"
+  get("replays").append(link)
+ }
+}
+let n=0,prev=-1
+for(const [i,c] of clips.entries()){
+ if(!i || c.chapter)jump("chapters",clock(c.at)+"　"+(c.chapter||"冒頭"),c.at)
+ if(c.game && c.game!==clips[i-1]?.game){
+  n=0
+  const label=document.createElement("strong")
+  label.style.flexBasis="100%"
+  label.textContent="第"+c.game+"戦"
+  get("cuts").append(label)
+ }
+ if(c.cut)jump("cuts",String(++n),c.at)
+ const b=jump("text",c.text||(c.cut?"切断 "+n:"（映像）"),c.at)
+ const tag=document.createElement("span")
+ tag.textContent=clock(c.at)+"　"+(c.game?"第"+c.game+"戦　":"")+(c.text?players[c.speaker]:"")
+ b.prepend(tag)
+ buttons.push(b)
+}
+function filter(){clips.forEach((c,i)=>buttons[i].hidden=!!((person.value && c.speaker!==person.value)||!(c.text+c.original).includes(query.value)))}
+person.onchange=query.oninput=filter
+function show(){
+ const i=Math.max(0,clips.findLastIndex(c=>c.at<=video.currentTime+.001))
+ if(prev===i)return
+ if(prev>=0)buttons[prev].classList.remove("on")
+ buttons[i].classList.add("on")
+ const c=clips[i]
+ get("quote").textContent=c.original?"発言原文　"+c.original:c.text||"映像のみ"
+ get("scene").href=(c.game===1?first:"")+"replay/editor.html#"+(c.original?c.turn:c.position)
+ prev=i
+}
+video.ontimeupdate=video.onseeked=show
+show()
+</script>
+</html>

@@ -15,3 +15,34 @@ export function splitSubtitle(line: string, maxUnits = 23) {
   }
   return [glyphs.slice(0, split).join(""), glyphs.slice(split).join("")];
 }
+
+// 発話の長さを実測し、分かち目に近い無音部で次の字幕へ送る。
+export function timedCues(text: string, lead: number, amplitude: number[], cuts?: number[], width = 20) {
+  if (!text) return [];
+  const parts = text.split("|");
+  if (cuts && cuts.length + 1 !== parts.length) throw Error("字幕の区切りが発声と合いません");
+  const weight = (s: string) => [...s.replaceAll("\n", "")].reduce((n, c) => n + (/[0-9一-龠]/u.test(c) ? 1.7 : 1), 0);
+  const total = weight(parts.join(""));
+  let begin = 0, used = 0;
+  return parts.map((part, i) => {
+    used += weight(part);
+    let end = amplitude.length;
+    if (i + 1 < parts.length) {
+      const expected = Math.round(used / total * amplitude.length);
+      if (cuts) end = cuts[i];
+      else {
+        let best = Infinity;
+        for (let j = Math.max(begin + 19, expected - 17); j <= Math.min(expected + 17, amplitude.length - 19); j++) {
+          const cost = amplitude[j - 1] + amplitude[j] + amplitude[j + 1] + Math.abs(j - expected) * .04;
+          if (cost < best) { best = cost; end = j; }
+        }
+      }
+    }
+    const lines = part.includes("\n") ? part.split("\n") : splitSubtitle(part, width);
+    if (!Number.isInteger(end) || end <= begin || end > amplitude.length || (parts.length > 1 && end - begin < 15) ||
+        lines.length > 2 || lines.some(l => !l.trim() || l.length > 28)) throw Error("字幕の区切りを確認してください " + part);
+    const cue = { begin: lead + begin, end: lead + end, lines };
+    begin = end;
+    return cue;
+  });
+}

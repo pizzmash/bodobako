@@ -174,6 +174,98 @@ class PackTest(unittest.TestCase):
                 self.assertIn("faces/" + k + ".png", start)
                 self.assertIn(".studio/mock/faces/" + k + ".png", private.namelist())
 
+    def test_time_bomb_movie_and_private_replay(self):
+        from importlib import import_module
+        game = import_module("games.time-bomb.pack")
+        quote = "隠していた言葉</script>"
+        record = dict(game="time-bomb", cast={pid: {"name": pid} for pid in game.SEATS},
+                      rounds=[{"replies": [{"id": "BLUE", "review": ["本人", quote]}]}])
+        (self.root/"record.json").write_text(json.dumps(record))
+        (self.root/"replay/replay.json").write_text(json.dumps({"ids": sorted(game.SEATS)}))
+        (self.root/"description.txt").write_text("概要\nchapters.txt\nVOICEVOX Nemo")
+        audio = ".studio/voice/" + "a"*32 + ".wav"
+        timeline = [dict(start=0, frames=123, audio=audio, music="fuse", sounds=[dict(effect="card")], turn=1,
+                         position=0, source="review", answer=1, scene="secret", speaker="BLUE", text="言葉")]
+        self.timeline.write_text(json.dumps(timeline))
+        (self.root/"film/sounds.json").write_text(json.dumps([".studio/mock/sound/fuse.wav", ".studio/sound/card.wav"]))
+        for path in [*(self.root/f for f in (*game.AUDITED, *game.PRIVATE)),
+                     *(self.root/"replay"/(key+".html") for key in game.SEATS), *(Path(f) for f in game.DOCS),
+                     self.root/"sound/fuse.wav", self.root/"sound/fuse.dat", Path(".studio/sound/card.wav"), Path(audio+".kana")]:
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(path.name)
+        checks = {key: hashlib.sha256((self.root/key).read_bytes()).hexdigest() for key in game.AUDITED}
+        (self.root/"qc/report.json").write_text(json.dumps(dict(ok=True, summary=dict(frames=123, shots=1), files=checks)))
+        main("mock")
+        with zipfile.ZipFile(self.output/"youtube.zip") as public:
+            self.assertEqual(set(public.namelist()), {"movie.mp4", "thumbnail.jpg", "subtitles.srt", "credits.txt",
+                                                     "titles.txt", "description.txt", "chapters.txt", "SHA256SUMS.txt"})
+        with zipfile.ZipFile(self.output/"production-private.zip") as private:
+            names = private.namelist()
+            self.assertTrue(all(f".studio/mock/replay/{key}.html" in names for key in game.SEATS))
+            for name in [audio, audio+".kana", ".studio/mock/sound/fuse.wav", ".studio/sound/card.wav"]:
+                self.assertIn(name, names)
+            self.assertFalse(any(f.endswith((".env", "table.bin", ".dat", "unrelated.wav")) for f in names))
+            start = private.read("START.html").decode()
+            self.assertIn('<base href=".studio/mock/">', start)
+            self.assertIn(json.dumps(quote).replace("<", r"\u003c").replace(">", r"\u003e"), start)
+            self.assertNotIn("<base ", private.read(".studio/mock/index.html").decode())
+        (self.root/"description.txt").write_text("時刻の違う章\nVOICEVOX Nemo")
+        with self.assertRaisesRegex(ValueError, "概要欄"):
+            main("mock")
+        (self.root/"description.txt").write_text("概要\nchapters.txt\nVOICEVOX Nemo")
+        (self.root/"film/movie.mp4").write_text("差し替え")
+        with self.assertRaisesRegex(ValueError, "studio:audit"):
+            main("mock")
+
+    def test_time_bomb_rematch_keeps_separate_quotes_and_records(self):
+        from importlib import import_module
+        game = import_module("games.time-bomb.pack")
+        order = sorted(game.SEATS)
+        first = self.root.parent/"first"
+        def source(folder, quote):
+            data = dict(game="time-bomb", cast={pid: {"name": pid} for pid in order},
+                        rounds=[{"replies": [{"id": "RED", "publicSpeech": quote}]}])
+            (folder/"replay").mkdir(parents=True, exist_ok=True)
+            (folder/"record.json").write_text(json.dumps(data))
+            (folder/"replay/replay.json").write_text(json.dumps({"ids": order}))
+            for leaf in ["editor.html", "spectator.html", "verification.json", *(p+".html" for p in order)]:
+                (folder/"replay"/leaf).write_text(leaf)
+            (folder/"table.bin").write_text("private")
+            return data
+        source(first, "FIRST-QUOTE")
+        source(self.root, "SECOND-QUOTE")
+        (self.root/"description.txt").write_text("概要\nchapters.txt\nVOICEVOX Nemo")
+        (self.root/"film/sounds.json").write_text("[]")
+        (self.root/"edit.json").write_text(json.dumps(dict(firstRecording="first", first=[{}], second=[{}])))
+        timeline = [dict(start=(i-1)*120, frames=120, gameNo=i, turn=1, position=0, speaker="RED",
+                         source="publicSpeech", scene="talk", text="QUOTE", music="none", audio="", sounds=[]) for i in (1, 2)]
+        self.timeline.write_text(json.dumps(timeline))
+        for path in [*(self.root/f for f in (*game.AUDITED, *game.PRIVATE)), *(Path(f) for f in game.DOCS)]:
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(path.name)
+        sums = {k: hashlib.sha256((self.root/k).read_bytes()).hexdigest() for k in game.AUDITED}
+        for path in [first/"record.json", first/"replay/replay.json"]:
+            sums[path.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+        report = dict(ok=True, summary=dict(shots=2, frames=240), files=sums)
+        (self.root/"qc/report.json").write_text(json.dumps(report))
+        main("mock")
+        with zipfile.ZipFile(self.output/"production-private.zip") as private:
+            self.assertIn(".studio/first/replay/editor.html", private.namelist())
+            self.assertIn(".studio/first/record.json", private.namelist())
+            self.assertFalse(any(f.endswith("table.bin") for f in private.namelist()))
+            page = private.read("START.html").decode()
+            self.assertIn("../first/", page)
+            self.assertLess(page.index("FIRST-QUOTE"), page.index("SECOND-QUOTE"))
+        with zipfile.ZipFile(self.output/"youtube.zip") as public:
+            self.assertEqual(set(public.namelist()), {Path(f).name for f in game.PUBLIC} | {"SHA256SUMS.txt"})
+        with self.assertRaisesRegex(ValueError, "順序"):
+            game.previous_match(self.root, timeline[::-1], report, [])
+        (first/"record.json").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "studio:audit"):
+            main("mock")
+
     def test_nyamens_compare_without_a_placement(self):
         from games.nyamens.pack import COLORS, library
         record = {"cast": {key: {"name": key} for key in COLORS}}

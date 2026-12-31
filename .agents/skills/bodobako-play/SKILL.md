@@ -8,7 +8,7 @@ description: ボド箱の既存ルールで独立したサブエージェント�
 ## 対戦を始める前に
 
 1. 新規収録、再開、検算のどれかを確認する。再開や検算は元の収録名を使い、新規対戦には未使用の名前を付ける。
-2. [設計と対応範囲](../../../docs/studio/design.md) を確認し、依頼されたゲームの資料だけを読む。収録できるのは[クアックサルバー（quacks、2〜4人）](references/quacks.md)、[ニャーメンズ（nyamens、5人）](references/nyamens.md)と[ヘルパゴス（hellapagos）](references/hellapagos.md)。未対応のゲームで既存の卓を起動しない。[追加手順](../../../docs/studio/README.md#ゲームを追加するとき) に沿って必要な実装を特定する。
+2. [設計と対応範囲](../../../docs/studio/design.md) を確認し、依頼されたゲームの資料だけを読む。収録できるのは[クアックサルバー（quacks、2〜4人）](references/quacks.md)、[タイムボム（time-bomb、基本5人）](references/time-bomb.md)、[ニャーメンズ（nyamens、5人）](references/nyamens.md)と[ヘルパゴス（hellapagos）](references/hellapagos.md)。未対応のゲームで既存の卓を起動しない。[追加手順](../../../docs/studio/README.md#ゲームを追加するとき) に沿って必要な実装を特定する。
 3. ゲーム別資料で人数、勝利条件、合法手、情報の公開範囲を確認する。配役、モデル、推論設定、独立した席を維持できる空き枠を確認してから、資料の手順で検査と収録を行う。
 
 ## 全ゲームで守ること
