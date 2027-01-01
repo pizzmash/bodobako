@@ -70,6 +70,36 @@ test("複数ページのバックアップは非公開。再取得時は変更�
   await assert.rejects(checkSource(api, frozen.db), /変更/);
 });
 
+test("R2 の最終ページでは result_info の省略と明示的な終了だけを許可する", async t => {
+  const root = directory(t);
+  const data = new Map([["test", Buffer.from("test")]]);
+  const api = mockR2(data);
+  const page = (info: object | undefined): RequestApi => async route => {
+    const response = await api(route);
+    if (route.includes("/objects/")) return response;
+    assert.ok(route.endsWith("?per_page=1000"));
+    return Response.json({ ...await response.json(), result_info: info });
+  };
+  for (const info of [undefined, { is_truncated: false }]) {
+    assert.equal((await backup(page(info), join(root, String(!!info)))).objects, 1);
+  }
+  await assert.rejects(backup(page({ cursor: "next" }), join(root, "missing")), /一覧/);
+});
+
+test("圧縮で変化する ETag は単一パートの本文と一覧の照合が必要", async t => {
+  const root = directory(t);
+  const tag = "098f6bcd4621d373cade4e832627b4f6"; // MD5("test")
+  const api = (etag: string, body: string): RequestApi => async route => {
+    if (route.includes("/objects/")) return new Response(body, { headers: { ETag: etag } });
+    return Response.json({ success: true, result: [{ key: "a", size: 4, etag: tag, last_modified: "2027-01-01" }] });
+  };
+  for (const etag of [`W/"${tag}"`, `"${tag}-gzip"`, `W/"${tag}-gzip"`]) {
+    assert.equal((await backup(api(etag, "test"), join(directory(t), "ok"))).objects, 1);
+  }
+  await assert.rejects(backup(api(`W/"${tag}"`, "diff"), join(root, "wrong")), /変更/);
+  await assert.rejects(backup(api('"different"', "test"), join(root, "wrong-tag")), /変更/);
+});
+
 test("取得中の更新と不完全なページ送りは停止し、未完のファイルは使わない", async t => {
   const root = directory(t);
   const data = objects();

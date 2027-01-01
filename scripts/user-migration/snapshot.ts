@@ -19,11 +19,21 @@ interface ObjectInfo {
 type Listing = {
   success: boolean;
   result: ObjectInfo[];
-  result_info: { is_truncated: boolean; cursor?: string };
+  result_info?: { is_truncated: boolean; cursor?: string };
 };
 
 function etag(value: string) {
   return value.replace(/^"|"$/g, "");
+}
+
+function checkObjectTag(header: string, listed: string, data: Uint8Array) {
+  // API の圧縮で W/ や -gzip が付く場合がある。単一パートなら展開後の本文も照合する。
+  if (/^[a-f0-9]{32}$/i.test(listed)) {
+    const value = etag(header.replace(/^W\//, "")).replace(/-(gzip|br)$/, "");
+    check(value === listed && createHash("md5").update(data).digest("hex") === listed.toLowerCase(), changed);
+  } else {
+    check(etag(header) === listed, changed);
+  }
 }
 
 async function list(api: RequestApi) {
@@ -31,16 +41,18 @@ async function list(api: RequestApi) {
   const seen = new Set<string>();
   let cursor = "";
   do {
-    const url = objectsRoute + (cursor ? "?cursor=" + encodeURIComponent(cursor) : "");
+    const url = objectsRoute + "?per_page=1000" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
     const { success, result, result_info: info } = await (await api(url)).json() as Listing;
-    check(success && Array.isArray(result) && typeof info?.is_truncated === "boolean", "R2 一覧の取得に失敗しました");
+    // R2 の REST API は最終ページで result_info 自体を省略する。
+    check(success && Array.isArray(result) && (info === undefined || typeof info?.is_truncated === "boolean"),
+      "R2 一覧の取得に失敗しました");
     for (const item of result) {
       check(item.key && item.etag && item.last_modified && Number.isSafeInteger(item.size) && !items.has(item.key),
         "R2 一覧の項目が不正です");
       items.set(item.key, { ...item, etag: etag(item.etag) });
     }
-    cursor = info.is_truncated ? info.cursor ?? "" : "";
-    check(!info.is_truncated || (cursor && !seen.has(cursor)), "R2 一覧のページが不完全です");
+    cursor = info?.is_truncated ? info.cursor ?? "" : "";
+    check(!info?.is_truncated || (cursor && !seen.has(cursor)), "R2 一覧のページが不完全です");
     seen.add(cursor);
   } while (cursor);
   check(items.size > 0, "R2 の対象が空です");
@@ -134,8 +146,8 @@ export async function backup(api: RequestApi, path: string, base?: Pick<Snapshot
         } else {
           check(key !== "." && key !== "..", "R2 のキー形式が不正です");
           const response = await api(objectsRoute + "/" + encodeURIComponent(key));
-          check(etag(response.headers.get("ETag") ?? "") === item.etag, changed);
           data = new Uint8Array(await response.arrayBuffer());
+          checkObjectTag(response.headers.get("ETag") ?? "", item.etag, data);
           type = item.http_metadata?.contentType ?? response.headers.get("Content-Type");
         }
         check(data.byteLength === size, changed);

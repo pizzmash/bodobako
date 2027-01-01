@@ -54,7 +54,7 @@ export function mockR2(data: Map<string, Buffer>): RequestApi {
     }));
     return Response.json({
       success: true, result,
-      result_info: { is_truncated: next < data.size, cursor: `${next}+/=` },
+      result_info: next < data.size ? { is_truncated: true, cursor: `${next}+/=` } : undefined,
     });
   };
 }
