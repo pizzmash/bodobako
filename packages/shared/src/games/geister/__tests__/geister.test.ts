@@ -56,7 +56,7 @@ describe("秘密配置と対局", () => {
     const after = play(before, 19, 13);
     const view = game.getPlayerView(JSON.parse(JSON.stringify(after)), "a");
     expect(view.pieces.filter(p => p.owner === "b" && p.color)).toEqual([
-      { owner: "b", color: "blue", pos: null, moves: 1 },
+      { owner: "b", color: "blue", pos: null, moves: 1, capturedAt: { from: 19, to: 13, ply: 3 } },
     ]);
     expect(view.pieces[0].moves).toBe(2);
     expect(game.getLogEntries!(game.getPlayerView(before, "a"), view))

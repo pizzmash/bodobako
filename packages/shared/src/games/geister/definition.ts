@@ -9,6 +9,7 @@ interface Piece {
   pos: number | null;
   color: Color;
   moves: number;
+  capturedAt?: Step & { ply: number };
 }
 interface Step { from: number; to: number }
 export type Move =
@@ -123,7 +124,7 @@ function applyMove(state: State, move: Move, id: string): State {
     const capture = s.pieces.find(p => p.pos === to)?.color ?? null;
     s.pieces = s.pieces.map(p => {
       if (p.pos === from) return { ...p, pos: to, moves: p.moves + 1 };
-      if (p.pos === to) return { ...p, pos: null };
+      if (p.pos === to) return { ...p, pos: null, capturedAt: { from, to, ply: s.ply + 1 } };
       return p;
     });
     s.last = { from, to };
