@@ -20,6 +20,7 @@ interface Env {
   ROOM_SESSION: DurableObjectNamespace;
   USER_DATA: R2Bucket;
   FIREBASE_PROJECT_ID: string;
+  USER_WRITES_DISABLED?: string;
 }
 
 const app = new Hono<{ Bindings: Env }>();
@@ -128,6 +129,17 @@ app.get("/rooms/:code/ws", async (c) => {
 // ---------------------------------------------------------------------------
 // ユーザープロフィール API（Firebase 認証必須）
 // ---------------------------------------------------------------------------
+
+// 移行時は旧版と新版の両方で更新を停止する。ルーム作成・WebSocket は対象外。
+for (const path of ["/users/*", "/rooms/:code/invites"]) {
+  app.use(path, async (c, next) => {
+    if (c.env.USER_WRITES_DISABLED === "1" && !["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ error: "メンテナンス中のためユーザー情報を更新できません" }, 503);
+    }
+    await next();
+  });
+}
 
 app.get("/users/me", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
