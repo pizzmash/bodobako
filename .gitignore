@@ -15,3 +15,7 @@ blob-report/
 # 実体と別の Worktree からのシンボリックリンクを両方除外する
 /.studio
 /scripts/studio/**/__pycache__/
+
+# 移行用バックアップは Git 管理外で作成する。誤ってコピーした場合にも追跡させない
+*.sqlite
+*.sqlite-*

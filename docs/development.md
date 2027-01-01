@@ -62,8 +62,14 @@ Google ログインの確認時のみ `.env.development.example` をコピーし
 
 ## デプロイ（Cloudflare）
 
+**R2 からの初回切替では [ユーザーデータ移行・ロールバック](user-migration.md) の順序を守る。** 空の D1 に接続した Worker を先に公開すると、既存ユーザーの再登録や別コードの発行につながる。ゼロ UUID は本番では使えない。[無料枠と運用の目安](d1-usage.md)も確認する。
+
+以下は移行後の通常更新用。対象アカウント・D1 の ID とスキーマを確認し、DB 変更前にバックアップと復旧点を確保する。適用済みの SQL を書き換えず、旧 Worker と共存できるマイグレーションを先に適用する。破壊的変更は別のリリースに分ける。
+
 ```bash
-# 1. Workerをデプロイ（初回はDurable Objectのマイグレーションも自動適用）
+# 1. D1 の履歴を確認し、承認済みの変更を適用してから Worker を更新する
+npx wrangler d1 migrations list USER_DB --remote --config packages/worker/wrangler.toml
+npx wrangler d1 migrations apply USER_DB --remote --config packages/worker/wrangler.toml
 npx wrangler deploy --config packages/worker/wrangler.toml
 
 # 2. フロントエンドをCloudflare Pagesにデプロイ

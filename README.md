@@ -27,6 +27,7 @@ npm run dev
 - [環境構築・並行開発・デプロイ](docs/development.md)
 - [アーキテクチャと通信](docs/architecture.md)
 - [D1 の無料枠・運用の目安](docs/d1-usage.md)
+- [R2 から D1 への移行・復旧手順](docs/user-migration.md)
 - [テストと不具合調査](docs/testing.md)
 - [ゲーム仕様・追加方法](docs/games/index.md)
 - [エージェント向けの作業手順](AGENTS.md)
