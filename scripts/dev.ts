@@ -27,7 +27,7 @@ function stop(code: number) {
 }
 
 // npm のシェルを介さず各 workspace のロック済み CLI を直接起動する。
-function run(workspace: string, bin: string, args: string[], env = {}) {
+function run(workspace: string, bin: string, args: string[], env = {}, once = false) {
   const cwd = resolve("packages", workspace);
   const require = createRequire(join(cwd, "package.json"));
   const file = require.resolve(`${bin}/package.json`);
@@ -40,11 +40,12 @@ function run(workspace: string, bin: string, args: string[], env = {}) {
   child.once("error", (err) => { console.error(err); stop(1); });
   child.once("exit", (code) => {
     children.delete(child);
-    if (!stopping) {
+    if (!stopping && (!once || code !== 0)) {
       console.error(`${bin} が終了しました`);
       stop(code || 1);
     }
   });
+  return child;
 }
 
 async function main() {
@@ -61,12 +62,19 @@ async function main() {
   if (!e2e) console.log(`Game Lab ${clientURL}/__dev/games`);
   if (e2e) storage = mkdtempSync(join(tmpdir(), "bodobako-e2e-"));
 
+  const persistence = storage ? ["--persist-to", storage] : [];
+  const migration = run("worker", "wrangler", [
+    "d1", "migrations", "apply", "USER_DB", "--local", ...persistence,
+  ], {}, true);
+  await new Promise<void>((done) => migration.once("close", () => done()));
+  if (stopping) return;
+
   run("worker", "wrangler", [
     "dev", "--local", "--ip", "127.0.0.1", "--port", String(worker),
     // Wrangler 3 の dev は CLI の --alias を適用しない。ビルド前でも shared の変更を監視する。
     "--tsconfig", "tsconfig.dev.json",
     "--inspector-port", String(inspector), "--log-level", "warn",
-    ...(storage ? ["--persist-to", storage] : []),
+    ...persistence,
   ]);
   // Playwright が Vite に到達した時点で Worker も使えることを保証する。
   const deadline = Date.now() + 45_000;

@@ -7,10 +7,12 @@ compatibility_flags = ["nodejs_compat"]
 name = "ROOM_SESSION"
 class_name = "RoomSession"
 
-# R2: ユーザーデータストレージ（UserRegistry DO の移行先）
-[[r2_buckets]]
-binding = "USER_DATA"
-bucket_name = "bodobako-user-data"
+# ローカル開発用。デプロイ前に承認済みの D1 の ID を設定する（docs/user-migration.md）。
+[[d1_databases]]
+binding = "USER_DB"
+database_name = "bodobako-users"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
 
 [[migrations]]
 tag = "v1"

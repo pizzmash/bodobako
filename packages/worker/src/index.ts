@@ -1,9 +1,12 @@
 import type { PlayerCardStyle } from "@bodobako/shared";
 import { BG_PATTERNS, PRESET_ACCENT_COLORS, getAllGames, getGameDefinition } from "@bodobako/shared";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { RoomSession } from "./RoomSession.js";
-import * as r2UserStorage from "./lib/r2UserStorage.js";
+import { MAX_AVATAR_BYTES, validAvatar } from "./lib/avatar.js";
+import * as invitesStore from "./lib/d1Invites.js";
+import * as users from "./lib/d1UserStorage.js";
 import { ROOM_AUTH_ERROR, verifyFirebaseToken } from "./lib/verifyFirebaseToken.js";
 
 export { RoomSession };
@@ -18,7 +21,7 @@ function generateCode(): string {
 
 interface Env {
   ROOM_SESSION: DurableObjectNamespace;
-  USER_DATA: R2Bucket;
+  USER_DB: D1Database;
   FIREBASE_PROJECT_ID: string;
   USER_WRITES_DISABLED?: string;
 }
@@ -130,9 +133,20 @@ app.get("/rooms/:code/ws", async (c) => {
 // ユーザープロフィール API（Firebase 認証必須）
 // ---------------------------------------------------------------------------
 
+const userApi = new Hono<{ Bindings: Env }>();
+userApi.onError((_error, c) => {
+  // 未登録 (404) と区別する。D1 のエラー本文や個人情報をログ・応答に含めない。
+  c.header("Cache-Control", "no-store");
+  return c.json({ error: "ユーザー情報を現在利用できません" }, 503);
+});
+
 // 移行時は旧版と新版の両方で更新を停止する。ルーム作成・WebSocket は対象外。
 for (const path of ["/users/*", "/rooms/:code/invites"]) {
-  app.use(path, async (c, next) => {
+  userApi.use(path, bodyLimit({
+    maxSize: MAX_AVATAR_BYTES + 8192, // multipart のヘッダー用に余裕を持たせる
+    onError: c => c.json({ error: "リクエストが大きすぎます" }, 413),
+  }));
+  userApi.use(path, async (c, next) => {
     if (c.env.USER_WRITES_DISABLED === "1" && !["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
       c.header("Cache-Control", "no-store");
       return c.json({ error: "メンテナンス中のためユーザー情報を更新できません" }, 503);
@@ -141,7 +155,7 @@ for (const path of ["/users/*", "/rooms/:code/invites"]) {
   });
 }
 
-app.get("/users/me", async (c) => {
+userApi.get("/users/me", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -149,12 +163,12 @@ app.get("/users/me", async (c) => {
   const verified = await verifyFirebaseToken(token, c.env.FIREBASE_PROJECT_ID);
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
-  const profile = await r2UserStorage.getProfile(c.env.USER_DATA, verified.uid);
+  const profile = await users.getProfile(c.env.USER_DB, verified.uid);
   if (!profile) return c.json({ error: "ユーザーが見つかりません" }, 404);
   return c.json(profile);
 });
 
-app.put("/users/me/avatar", async (c) => {
+userApi.put("/users/me/avatar", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -162,42 +176,31 @@ app.put("/users/me/avatar", async (c) => {
   const verified = await verifyFirebaseToken(token, c.env.FIREBASE_PROJECT_ID);
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
-  const bucket = c.env.USER_DATA;
-  const contentType = c.req.header("Content-Type") ?? "";
-  if (!contentType.includes("multipart/form-data")) {
+  if (!c.req.header("Content-Type")?.toLowerCase().startsWith("multipart/form-data")) {
     return c.json({ error: "multipart/form-data で送信してください" }, 400);
   }
 
-  const formData = await c.req.raw.formData();
-  const file = formData.get("avatar") as unknown;
-
-  if (!file || typeof file === "string" || !(file instanceof Blob)) {
-    return c.json({ error: "avatar フィールドが必要です" }, 400);
+  const form = await c.req.raw.formData().catch(() => null);
+  const file: unknown = form?.get("avatar");
+  if (!(file instanceof Blob) || form?.getAll("avatar").length !== 1) {
+    return c.json({ error: "avatar フィールドに画像を1枚指定してください" }, 400);
   }
-
-  const blob = file as Blob & { name?: string; type: string };
-  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-  if (!allowedTypes.includes(blob.type)) {
-    return c.json({ error: "JPEG、PNG、WebP のみ対応しています" }, 400);
+  if (file.size > MAX_AVATAR_BYTES) {
+    return c.json({ error: "画像は64KB以下にしてください" }, 400);
   }
-
-  const MAX_SIZE = 2 * 1024 * 1024; // 2MB
-  if (blob.size > MAX_SIZE) {
-    return c.json({ error: "ファイルサイズは 2MB 以下にしてください" }, 400);
+  const data = await file.arrayBuffer();
+  if (!validAvatar(new Uint8Array(data), file.type)) {
+    return c.json({ error: "有効な JPEG、PNG、WebP を指定してください" }, 400);
   }
-
-  const data = await blob.arrayBuffer();
-  await r2UserStorage.putAvatar(bucket, verified.uid, data, blob.type);
 
   const origin = new URL(c.req.url).origin;
-  // ?v= タイムスタンプを付与してブラウザキャッシュをバスト（他プレイヤーにも最新画像が届く）
-  const avatarUrl = `${origin}/users/${verified.uid}/avatar?v=${Date.now()}`;
-  await r2UserStorage.updateProfilePhotoURL(bucket, verified.uid, avatarUrl);
-
+  const avatarUrl = `${origin}/users/${encodeURIComponent(verified.uid)}/avatar?v=${crypto.randomUUID()}`;
+  const saved = await users.putAvatar(c.env.USER_DB, verified.uid, data, file.type, avatarUrl);
+  if (!saved) return c.json({ error: "ユーザーが見つかりません" }, 404);
   return c.json({ photoURL: avatarUrl });
 });
 
-app.delete("/users/me/avatar", async (c) => {
+userApi.delete("/users/me/avatar", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -205,35 +208,26 @@ app.delete("/users/me/avatar", async (c) => {
   const verified = await verifyFirebaseToken(token, c.env.FIREBASE_PROJECT_ID);
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
-  const bucket = c.env.USER_DATA;
-  // アバター削除後は Google プロフィール画像（JWT の picture クレーム）をフォールバックとして保存
-  // これにより他プレイヤーにもデフォルト（Google）画像が表示される
-  const fallbackPhotoURL = verified.picture ?? "";
-  await Promise.all([
-    bucket.delete(`users/${verified.uid}/avatar`),
-    r2UserStorage.updateProfileFields(bucket, verified.uid, { photoURL: fallbackPhotoURL }),
-  ]);
-
+  // 削除後は検証済みの Google プロフィール画像に戻す。
+  await users.deleteAvatar(c.env.USER_DB, verified.uid, verified.picture ?? "");
   return c.json({ ok: true });
 });
 
-app.get("/users/:uid/avatar", async (c) => {
+userApi.get("/users/:uid/avatar", async (c) => {
   const uid = c.req.param("uid");
-  const bucket = c.env.USER_DATA;
-  const obj = await r2UserStorage.getAvatar(bucket, uid);
+  const avatar = await users.getAvatar(c.env.USER_DB, uid);
+  if (!avatar) return c.notFound();
 
-  if (!obj) return c.notFound();
-
-  const contentType = obj.httpMetadata?.contentType ?? "image/jpeg";
-  return new Response(obj.body, {
+  return new Response(avatar.data, {
     headers: {
-      "Content-Type": contentType,
+      "Content-Type": avatar.contentType,
+      "X-Content-Type-Options": "nosniff",
       "Cache-Control": "public, max-age=3600",
     },
   });
 });
 
-app.put("/users/me", async (c) => {
+userApi.put("/users/me", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -248,33 +242,25 @@ app.put("/users/me", async (c) => {
     return c.json({ error: "リクエストボディが不正です" }, 400);
   }
 
+  if (typeof body !== "object" || !body || Array.isArray(body)) {
+    return c.json({ error: "リクエストボディが不正です" }, 400);
+  }
   const { displayName, photoURL } = body as Record<string, unknown>;
   if (typeof displayName !== "string" || !displayName.trim() || displayName.trim().length > 20) {
     return c.json({ error: "displayName は1〜20文字で入力してください" }, 400);
   }
 
-  const existingProfile = await r2UserStorage.getProfile(c.env.USER_DATA, verified.uid);
-  let profile;
-  if (existingProfile) {
-    // displayName は常に更新。photoURL はまだ未設定（""）の場合のみ上書き（カスタムアバターを保護）
-    const fields: { displayName: string; photoURL?: string } = { displayName: displayName.trim() };
-    if (!existingProfile.photoURL && typeof photoURL === "string" && photoURL) {
-      fields.photoURL = photoURL;
-    }
-    profile = await r2UserStorage.updateProfileFields(c.env.USER_DATA, verified.uid, fields);
-  } else {
-    profile = await r2UserStorage.upsertProfile(
-      c.env.USER_DATA,
-      verified.uid,
-      displayName.trim(),
-      typeof photoURL === "string" ? photoURL : "",
-    );
+  if (photoURL !== undefined && (typeof photoURL !== "string" || photoURL.length > 2048 ||
+      (photoURL && !/^(https?:\/\/|\/(?!\/))/.test(photoURL)))) {
+    return c.json({ error: "photoURL が不正な値です" }, 400);
   }
+
+  const profile = await users.upsertProfile(c.env.USER_DB, verified.uid, displayName.trim(), photoURL ?? "");
   return c.json(profile);
 });
 
 // カードスタイル更新
-app.put("/users/me/card-style", async (c) => {
+userApi.put("/users/me/card-style", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -289,6 +275,9 @@ app.put("/users/me/card-style", async (c) => {
     return c.json({ error: "リクエストボディが不正です" }, 400);
   }
 
+  if (typeof body !== "object" || !body || Array.isArray(body)) {
+    return c.json({ error: "リクエストボディが不正です" }, 400);
+  }
   const { accentColor, bgPattern } = body as Record<string, unknown>;
 
   if (accentColor !== undefined) {
@@ -307,13 +296,13 @@ app.put("/users/me/card-style", async (c) => {
     ...(bgPattern !== undefined ? { bgPattern: bgPattern as import("@bodobako/shared").BgPattern } : {}),
   };
 
-  const profile = await r2UserStorage.updateProfileFields(c.env.USER_DATA, verified.uid, { cardStyle });
+  const profile = await users.updateSetting(c.env.USER_DB, verified.uid, "card_style", cardStyle);
   if (!profile) return c.json({ error: "ユーザーが見つかりません" }, 404);
   return c.json({ cardStyle: profile.cardStyle });
 });
 
 // お気に入りゲーム更新
-app.put("/users/me/favorites", async (c) => {
+userApi.put("/users/me/favorites", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -328,6 +317,9 @@ app.put("/users/me/favorites", async (c) => {
     return c.json({ error: "リクエストボディが不正です" }, 400);
   }
 
+  if (typeof body !== "object" || !body || Array.isArray(body)) {
+    return c.json({ error: "リクエストボディが不正です" }, 400);
+  }
   const { gameIds } = body as Record<string, unknown>;
   if (!Array.isArray(gameIds) || !gameIds.every((id) => typeof id === "string")) {
     return c.json({ error: "gameIds は文字列の配列で指定してください" }, 400);
@@ -338,9 +330,7 @@ app.put("/users/me/favorites", async (c) => {
     return c.json({ error: "無効なゲームIDが含まれています" }, 400);
   }
 
-  const profile = await r2UserStorage.updateProfileFields(c.env.USER_DATA, verified.uid, {
-    favoriteGames: gameIds as string[],
-  });
+  const profile = await users.updateSetting(c.env.USER_DB, verified.uid, "favorite_games", [...new Set(gameIds)]);
   if (!profile) return c.json({ error: "ユーザーが見つかりません" }, 404);
   return c.json({ favoriteGames: profile.favoriteGames ?? [] });
 });
@@ -350,17 +340,17 @@ app.put("/users/me/favorites", async (c) => {
 // ---------------------------------------------------------------------------
 
 // ユーザープロフィール取得（公開情報）
-app.get("/users/:uid/profile", async (c) => {
+userApi.get("/users/:uid/profile", async (c) => {
   const uid = c.req.param("uid");
   if (!uid) return c.json({ error: "uid は必須です" }, 400);
 
-  const profile = await r2UserStorage.getProfile(c.env.USER_DATA, uid);
+  const profile = await users.getPublicProfile(c.env.USER_DB, uid);
   if (!profile) return c.json({ error: "ユーザーが見つかりません" }, 404);
-  return c.json({ uid: profile.uid, displayName: profile.displayName, photoURL: profile.photoURL, cardStyle: profile.cardStyle });
+  return c.json(profile);
 });
 
 // フレンドコードでユーザー検索
-app.get("/users/search", async (c) => {
+userApi.get("/users/search", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -369,15 +359,15 @@ app.get("/users/search", async (c) => {
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
   const rawCode = (c.req.query("friendCode") ?? "").replace(/-/g, "").toUpperCase();
-  if (rawCode.length !== 8) return c.json({ error: "フレンドコードは8文字で入力してください" }, 400);
+  if (!/^[A-Z0-9]{8}$/.test(rawCode)) return c.json({ error: "フレンドコードは8文字で入力してください" }, 400);
 
-  const profile = await r2UserStorage.getProfileByFriendCode(c.env.USER_DATA, rawCode);
+  const profile = await users.getProfileByFriendCode(c.env.USER_DB, rawCode);
   if (!profile) return c.json({ error: "ユーザーが見つかりません" }, 404);
   return c.json(profile);
 });
 
 // フレンド追加
-app.post("/users/me/friends", async (c) => {
+userApi.post("/users/me/friends", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -391,23 +381,27 @@ app.post("/users/me/friends", async (c) => {
   } catch {
     return c.json({ error: "リクエストボディが不正です" }, 400);
   }
+  if (typeof body !== "object" || !body || Array.isArray(body)) {
+    return c.json({ error: "リクエストボディが不正です" }, 400);
+  }
   const { friendCode } = body as Record<string, unknown>;
   if (typeof friendCode !== "string") return c.json({ error: "friendCode は必須です" }, 400);
 
   const rawCode = friendCode.replace(/-/g, "").toUpperCase();
-  if (rawCode.length !== 8) return c.json({ error: "フレンドコードは8文字で入力してください" }, 400);
+  if (!/^[A-Z0-9]{8}$/.test(rawCode)) return c.json({ error: "フレンドコードは8文字で入力してください" }, 400);
 
-  const friend = await r2UserStorage.getProfileByFriendCode(c.env.USER_DATA, rawCode);
+  const friend = await users.getProfileByFriendCode(c.env.USER_DB, rawCode);
   if (!friend) return c.json({ error: "ユーザーが見つかりません" }, 404);
   if (friend.uid === verified.uid) return c.json({ error: "自分自身をフレンドに追加できません" }, 400);
 
-  const { alreadyExists } = await r2UserStorage.addFollow(c.env.USER_DATA, verified.uid, friend.uid);
-  if (alreadyExists) return c.json({ error: "すでにフレンドです" }, 409);
+  const result = await users.addFollow(c.env.USER_DB, verified.uid, friend.uid);
+  if (result === "missing") return c.json({ error: "ユーザーが見つかりません" }, 404);
+  if (result === "exists") return c.json({ error: "すでにフレンドです" }, 409);
   return c.json(friend);
 });
 
 // UID指定でフレンド申請（自分 -> 相手）
-app.post("/users/me/friend-requests/:uid", async (c) => {
+userApi.post("/users/me/friend-requests/:uid", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -419,16 +413,17 @@ app.post("/users/me/friend-requests/:uid", async (c) => {
   if (!friendUid) return c.json({ error: "uid は必須です" }, 400);
   if (friendUid === verified.uid) return c.json({ error: "自分自身には申請できません" }, 400);
 
-  const friendProfile = await r2UserStorage.getProfile(c.env.USER_DATA, friendUid);
+  const friendProfile = await users.getProfile(c.env.USER_DB, friendUid);
   if (!friendProfile) return c.json({ error: "ユーザーが見つかりません" }, 404);
 
-  const { alreadyExists } = await r2UserStorage.addFollow(c.env.USER_DATA, verified.uid, friendUid);
-  if (alreadyExists) return c.json({ ok: true });
+  const result = await users.addFollow(c.env.USER_DB, verified.uid, friendUid);
+  if (result === "missing") return c.json({ error: "ユーザーが見つかりません" }, 404);
+  if (result === "exists") return c.json({ ok: true });
   return c.json(friendProfile);
 });
 
 // フレンド一覧取得
-app.get("/users/me/friends", async (c) => {
+userApi.get("/users/me/friends", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -436,12 +431,12 @@ app.get("/users/me/friends", async (c) => {
   const verified = await verifyFirebaseToken(token, c.env.FIREBASE_PROJECT_ID);
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
-  const friends = await r2UserStorage.getFollowing(c.env.USER_DATA, verified.uid);
+  const friends = await users.getFollowing(c.env.USER_DB, verified.uid);
   return c.json(friends);
 });
 
 // 招待一覧取得（既定: unread）
-app.get("/users/me/invites", async (c) => {
+userApi.get("/users/me/invites", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -451,24 +446,28 @@ app.get("/users/me/invites", async (c) => {
 
   const statusParam = c.req.query("status") ?? "unread";
   const statusFilter = statusParam === "all" ? "all" : "unread";
-  const invites = await r2UserStorage.getInvites(c.env.USER_DATA, verified.uid, statusFilter);
+  const invites = await invitesStore.getInvites(c.env.USER_DB, verified.uid, statusFilter);
 
-  const activeInvites = await Promise.all(invites.map(async (invite) => {
-    try {
-      const roomStub = c.env.ROOM_SESSION.get(c.env.ROOM_SESSION.idFromName(invite.roomCode));
-      const infoRes = await roomStub.fetch(new Request("http://do/info"));
-      if (!infoRes.ok) return null;
-      return invite;
-    } catch {
-      return null;
-    }
-  }));
-
-  return c.json(activeInvites.filter((invite) => invite !== null));
+  // ルームの生存確認は同じコードにつき一度。全件同時に接続しない。
+  const codes = [...new Set(invites.map(invite => invite.roomCode))];
+  const active = new Set<string>();
+  for (let i = 0; i < codes.length; i += 6) {
+    await Promise.all(codes.slice(i, i + 6).map(async code => {
+      try {
+        const roomStub = c.env.ROOM_SESSION.get(c.env.ROOM_SESSION.idFromName(code));
+        const response = await roomStub.fetch(new Request("http://do/info"));
+        await response.body?.cancel();
+        if (response.ok) active.add(code);
+      } catch {
+        // 取得できなかったルームの招待だけを表示対象から外す。
+      }
+    }));
+  }
+  return c.json(invites.filter(invite => active.has(invite.roomCode)));
 });
 
 // 招待既読化
-app.post("/users/me/invites/:inviteId/read", async (c) => {
+userApi.post("/users/me/invites/:inviteId/read", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -479,12 +478,12 @@ app.post("/users/me/invites/:inviteId/read", async (c) => {
   const inviteId = c.req.param("inviteId");
   if (!inviteId) return c.json({ error: "inviteId は必須です" }, 400);
 
-  await r2UserStorage.markInviteRead(c.env.USER_DATA, verified.uid, inviteId);
+  await invitesStore.markInviteRead(c.env.USER_DB, verified.uid, inviteId);
   return c.json({ ok: true });
 });
 
 // ルーム作成後のフレンド招待（Firebase 認証必須）
-app.post("/rooms/:code/invites", async (c) => {
+userApi.post("/rooms/:code/invites", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -532,8 +531,8 @@ app.post("/rooms/:code/invites", async (c) => {
     return c.json({ error: "待機中のルームでのみ招待できます" }, 409);
   }
 
-  const result = await r2UserStorage.addInvites(
-    c.env.USER_DATA,
+  const result = await invitesStore.addInvites(
+    c.env.USER_DB,
     verified.uid,
     roomMeta.inviterName,
     code,
@@ -544,7 +543,7 @@ app.post("/rooms/:code/invites", async (c) => {
 });
 
 // フォロワー一覧取得
-app.get("/users/me/followers", async (c) => {
+userApi.get("/users/me/followers", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -552,12 +551,12 @@ app.get("/users/me/followers", async (c) => {
   const verified = await verifyFirebaseToken(token, c.env.FIREBASE_PROJECT_ID);
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
-  const followers = await r2UserStorage.getFollowers(c.env.USER_DATA, verified.uid);
+  const followers = await users.getFollowers(c.env.USER_DB, verified.uid);
   return c.json(followers);
 });
 
 // フレンド削除
-app.delete("/users/me/friends/:uid", async (c) => {
+userApi.delete("/users/me/friends/:uid", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -566,12 +565,12 @@ app.delete("/users/me/friends/:uid", async (c) => {
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
   const friendUid = c.req.param("uid");
-  await r2UserStorage.removeFollow(c.env.USER_DATA, verified.uid, friendUid);
+  await users.removeFollow(c.env.USER_DB, verified.uid, friendUid);
   return c.json({ ok: true });
 });
 
 // フレンド削除（相互）
-app.delete("/users/me/friends/:uid/mutual", async (c) => {
+userApi.delete("/users/me/friends/:uid/mutual", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -580,15 +579,12 @@ app.delete("/users/me/friends/:uid/mutual", async (c) => {
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
   const friendUid = c.req.param("uid");
-  await Promise.all([
-    r2UserStorage.removeFollow(c.env.USER_DATA, verified.uid, friendUid),
-    r2UserStorage.removeFollow(c.env.USER_DATA, friendUid, verified.uid),
-  ]);
+  await users.removeFollow(c.env.USER_DB, verified.uid, friendUid, true);
   return c.json({ ok: true });
 });
 
 // 申請取り下げ（自分 -> 相手 の一方向解除）
-app.delete("/users/me/friend-requests/:uid", async (c) => {
+userApi.delete("/users/me/friend-requests/:uid", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -597,12 +593,12 @@ app.delete("/users/me/friend-requests/:uid", async (c) => {
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
   const targetUid = c.req.param("uid");
-  await r2UserStorage.removeFollow(c.env.USER_DATA, verified.uid, targetUid);
+  await users.removeFollow(c.env.USER_DB, verified.uid, targetUid);
   return c.json({ ok: true });
 });
 
 // 申請承認（自分 -> 申請者 を追加して相互化）
-app.post("/users/me/friend-requests/:uid/approve", async (c) => {
+userApi.post("/users/me/friend-requests/:uid/approve", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -611,16 +607,18 @@ app.post("/users/me/friend-requests/:uid/approve", async (c) => {
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
   const requesterUid = c.req.param("uid");
-  const requesterProfile = await r2UserStorage.getProfile(c.env.USER_DATA, requesterUid);
+  if (requesterUid === verified.uid) return c.json({ error: "自分自身には申請できません" }, 400);
+  const requesterProfile = await users.getProfile(c.env.USER_DB, requesterUid);
   if (!requesterProfile) return c.json({ error: "ユーザーが見つかりません" }, 404);
 
-  const { alreadyExists } = await r2UserStorage.addFollow(c.env.USER_DATA, verified.uid, requesterUid);
-  if (alreadyExists) return c.json({ ok: true });
+  const result = await users.addFollow(c.env.USER_DB, verified.uid, requesterUid, true);
+  if (result === "missing") return c.json({ error: "申請が見つかりません" }, 404);
+  if (result === "exists") return c.json({ ok: true });
   return c.json(requesterProfile);
 });
 
 // 申請拒否（申請者 -> 自分 の一方向解除）
-app.post("/users/me/friend-requests/:uid/reject", async (c) => {
+userApi.post("/users/me/friend-requests/:uid/reject", async (c) => {
   const authHeader = c.req.header("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) return c.json({ error: "認証が必要です" }, 401);
@@ -629,9 +627,11 @@ app.post("/users/me/friend-requests/:uid/reject", async (c) => {
   if (!verified) return c.json({ error: "認証トークンが無効です" }, 401);
 
   const requesterUid = c.req.param("uid");
-  await r2UserStorage.removeFollow(c.env.USER_DATA, requesterUid, verified.uid);
+  await users.removeFollow(c.env.USER_DB, requesterUid, verified.uid);
   return c.json({ ok: true });
 });
+
+app.route("/", userApi);
 
 // ---------------------------------------------------------------------------
 // 管理API

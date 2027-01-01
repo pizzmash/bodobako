@@ -18,6 +18,10 @@
 - 2人対戦が繰り返し必要なら [ナナの例](../e2e/tests/game-nana.spec.ts) のように `pairTest("ゲーム名")` を使う。ランダムな結果は [音速飯点](../e2e/tests/game-sonicrestaurant.spec.ts) のように配られた札を見て操作し、必ず期待した結果を検査する。特定の出目や手札が必要な検査には [ニャーメンズの例](../e2e/tests/game-nyamens.spec.ts) のように Game Lab の固定局面を併用する。
 - CI は check、ビルド、ゲスト E2E を実行。表示文言だけの変更でも accessible name を使うテストを確認する。
 
+## ユーザーデータ
+
+`npm run build:shared && npm test -w packages/worker -- userApi avatar inviteRules userMaintenance roomProfile` で、SQL マイグレーションを適用したローカル D1 とルーム別 DO を使う。テスト用の Firebase 検証結果を使い、同時登録・更新、画像の差し替えと復帰、フォローと承認、招待制限・既読、メンテナンスと D1 障害中の対戦を検査する。Worker のテスト間でストレージを共有するため各テストで新しい UID を用意する。
+
 ## ロビーと共通画面
 
 画面の仕様は[ロビー・マイページ・待機室](main-ui.md)を参照。`npm run test:e2e -- lobby.spec room-flow.spec` で、初回の名前入力、一覧から先にゲームを選ぶ手順、検索とページ移動、名前の再編集、招待URLからの参加、退出確認を検証する。

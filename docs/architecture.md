@@ -16,10 +16,29 @@
 
 ## 認証とプロフィール
 
-ゲスト対戦では Firebase は不要。設定時は [AuthContext](../packages/client/src/context/AuthContext.tsx) で Google ログインと ID トークンを管理し、Worker が jose で検証する。プロフィール、フレンド、招待は [R2 の保存処理](../packages/worker/src/lib/r2UserStorage.ts) が担当する。ローカルのゲスト E2E は実際の Google ログインを検証しない。
+ゲスト対戦では Firebase は不要。設定時は [AuthContext](../packages/client/src/context/AuthContext.tsx) で Google ログインと ID トークンを管理し、Worker が jose で検証する。[プロフィール・画像・フレンド](../packages/worker/src/lib/d1UserStorage.ts)と[招待](../packages/worker/src/lib/d1Invites.ts)を D1 に保存する。ローカルのゲスト E2E は実際の Google ログインを検証しない。
 
 - 新しい席を作る `POST /rooms` と `room:join` は認証とプロフィールの復元を待つ。ゲストは ID トークンを省略する。トークンが届いた場合は検証した UID を席の `userId` に使い、検証失敗時には席を作らない。既存の席はセッションで復帰でき、その際に席のアカウントは変更しない。
 - [RoomPage](../packages/client/src/components/RoomPage.tsx) は入室から退出まで、[公開プロフィール](../packages/client/src/components/AppHeader/hooks/useParticipantProfiles.ts)を UID ごとに取得して共有する。参加応答と `room:updated` が続いても同じ取得を使い、通信エラーとサーバーエラー時は一度再試行する。表示対象から外れた人の取得は取り消す。
+
+## ユーザーデータ
+
+```mermaid
+flowchart LR
+  Client[ブラウザ] -->|ルーム作成・WebSocket| Room[Worker /rooms]
+  Room --> Session[RoomSession / ルーム別 DO]
+  Client -->|プロフィール・フレンド・招待| User[Worker ユーザー API]
+  User -->|招待権限・部屋の有無| Session
+  User -->|USER_DB| D1[(D1)]
+  Client -->|Google ログイン| Auth[Firebase Auth]
+  Auth -->|ID トークン| Client
+```
+
+- [DDL](../packages/worker/migrations/0001_user_data.sql) の `users` は Firebase UID を主キーに、フレンドコードを大文字小文字を区別しない一意キーにする。表示名の変更と初回登録を同じ UPSERT で処理する。登録の再送で写真や作成日時を失わない。色・背景とお気に入りは別々の JSON 列に入れ、対応する列だけを更新する。ゲーム単位の検索は不要で、配列の順序も維持できる。
+- 公開プロフィールは UID・表示名・写真 URL・カード装飾の4項目だけを返す。`avatars` の BLOB は画像取得時にのみ読み、画像と URL の更新・削除は D1 の batch でまとめて確定する。削除時には検証済みトークンの Google 画像か空文字列に戻す。
+- `follows` の1行が一方向の申請を表す。両方向があれば相互フレンド。所有者と相手の組を一意にし、逆引きは相手の索引を使う。各一覧はプロフィールを JOIN して1回で取得する。承認は相手からの申請がある場合に限り、相互解除は一括で行う。
+- `invites` は待機中のホストから相互フレンドへ一度に100人まで。送信先を重複排除し、相互関係を SQL 内で判定する。同じ受信者・送信者・部屋の未読は部分一意索引で最新1件に集約し、既読化は受信者だけが行える。受信から1時間以内かつ新着50件までを取り出し、存在する部屋の招待を表示する。受信時にその人の期限切れと200件を超えた分を削除する。参照だけでは削除しない。
+- ユーザー API の障害は 503、未登録は 404 で区別する。ルーム作成・参加の認証、セッション復帰、対戦の進行は D1 を参照しない。画像取得の失敗時は人物アイコンを表示する。
 
 ## 状態の復元
 

@@ -25,6 +25,18 @@ Playwright は同じ checkout でも別ポート、実行ごとの一時スト�
 
 Codex の [ローカル環境設定](../.codex/environments/environment.toml) からも同じセットアップと検証を呼び出せる。Node の指定バージョンは事前にインストールしておく。
 
+## ローカル D1
+
+`npm run dev` と Playwright はそれぞれのストレージに [SQL](../packages/worker/migrations/0001_user_data.sql) を適用してから Worker を起動する。ローカル用の `database_id` はゼロの UUID のままでよい。テーブルの作成・変更は新しい連番ファイルにする。
+
+```bash
+cd packages/worker
+npx wrangler d1 migrations create USER_DB change_name
+npx wrangler d1 migrations list USER_DB --local
+npx wrangler d1 migrations apply USER_DB --local
+npx wrangler d1 execute USER_DB --local --command 'SELECT COUNT(*) FROM users'
+```
+
 ## 環境変数
 
 **クライアント（`.env.development` / Cloudflare Pages の環境変数）:**
