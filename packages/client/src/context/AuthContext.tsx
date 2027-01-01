@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -50,12 +51,23 @@ function readFavorites(ids: string[]) {
   return [...new Set(ids.map(resolveStoredGameId))];
 }
 
+function cacheFavorites(ids: string[] | null) {
+  try {
+    if (ids) localStorage.setItem("favoriteGames", JSON.stringify(ids));
+    else localStorage.removeItem("favoriteGames");
+  } catch {
+    // 保存を許可していないブラウザでもプロフィールの復元と入室を続ける。
+  }
+}
+
 export function useAuth() {
   return useContext(AuthContext);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const currentUid = useRef<string | undefined>(undefined);
+  const uid = firebaseUser?.uid;
   const [idToken, setIdToken] = useState<string | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [appDisplayName, setAppDisplayName] = useState<string | null>(null);
@@ -78,7 +90,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCardStyle(profile.cardStyle ?? null);
     const favs = readFavorites(profile.favoriteGames ?? []);
     setFavoriteGames(favs);
-    localStorage.setItem("favoriteGames", JSON.stringify(favs));
+    cacheFavorites(favs);
+    return favs;
   }
 
   // Firebase トークンの自動更新に対応するため onIdTokenChanged を使う
@@ -90,6 +103,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let revision = 0;
     const unsubscribe = onIdTokenChanged(auth, async (user) => {
       const current = ++revision;
+      // 直接アカウントを切り替えて取得に失敗しても、前の人の設定やトークンを使わない。
+      if (!user || user.uid !== currentUid.current) {
+        setIdToken(null);
+        setAppDisplayName(null);
+        setFriendCode(null);
+        setProfilePhotoURL(null);
+        setCardStyle(null);
+        setFavoriteGames([]);
+        cacheFavorites(null);
+      }
+      currentUid.current = user?.uid;
       setFirebaseUser(user);
       if (user) {
         // 初回の復元後にサインインした場合も、トークンの取得中から入室を待たせる。
@@ -124,14 +148,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // プロフィールだけの取得失敗では、取得済みの本人のトークンを維持する。
           if (!token && current === revision) setIdToken(null);
         }
-      } else {
-        setIdToken(null);
-        setAppDisplayName(null);
-        setFriendCode(null);
-        setProfilePhotoURL(null);
-        setCardStyle(null);
-        setFavoriteGames([]);
-        localStorage.removeItem("favoriteGames");
       }
       // 更新中に別の認証通知が来た場合は、最新の処理だけが入室待ちを解除する。
       if (current === revision) {
@@ -168,8 +184,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(err.error ?? "表示名の更新に失敗しました");
     }
     const data = await res.json() as UserProfile;
-    applyProfile(data);
-  }, [idToken]);
+    if (currentUid.current === uid) applyProfile(data);
+  }, [idToken, uid]);
 
   const updateAvatar = useCallback(async (file: File) => {
     if (!idToken) throw new Error("ログインが必要です");
@@ -186,8 +202,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const data = await res.json() as { photoURL: string };
     // サーバーが ?v= 付きURLを返すのでそのまま使用（二重付与を防ぐ）
-    setProfilePhotoURL(data.photoURL);
-  }, [idToken]);
+    if (currentUid.current === uid) setProfilePhotoURL(data.photoURL);
+  }, [idToken, uid]);
 
   const deleteAvatar = useCallback(async () => {
     if (!idToken) throw new Error("ログインが必要です");
@@ -199,8 +215,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const err = await res.json() as { error: string };
       throw new Error(err.error ?? "アバターの削除に失敗しました");
     }
-    setProfilePhotoURL(null);
-  }, [idToken]);
+    if (currentUid.current === uid) setProfilePhotoURL(null);
+  }, [idToken, uid]);
 
   const updateCardStyle = useCallback(async (style: PlayerCardStyle) => {
     if (!idToken) throw new Error("ログインが必要です");
@@ -214,35 +230,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(err.error ?? "カードスタイルの更新に失敗しました");
     }
     const data = await res.json() as { cardStyle: PlayerCardStyle };
-    setCardStyle(data.cardStyle);
-  }, [idToken]);
+    if (currentUid.current === uid) setCardStyle(data.cardStyle);
+  }, [idToken, uid]);
 
   const toggleFavorite = useCallback(async (gameId: string) => {
-    if (!idToken) return;
-    const prev = favoriteGames;
+    if (!idToken || isProfileLoading || currentUid.current !== uid) return;
+    let prev = favoriteGames;
+    // お気に入りは全件置換。初回取得失敗時に空配列や古いキャッシュで上書きしない。
+    if (appDisplayName === null) {
+      try {
+        const res = await fetch(`${API_BASE}/users/me`, {
+          signal: AbortSignal.timeout(5000),
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        if (!res.ok) return;
+        const profile = await res.json() as UserProfile;
+        if (currentUid.current !== uid) return;
+        prev = applyProfile(profile);
+      } catch {
+        return;
+      }
+    }
     const next = prev.includes(gameId)
       ? prev.filter((id) => id !== gameId)
       : [...prev, gameId];
     // オプティミスティック更新
     setFavoriteGames(next);
-    localStorage.setItem("favoriteGames", JSON.stringify(next));
+    cacheFavorites(next);
     try {
       const res = await fetch(`${API_BASE}/users/me/favorites`, {
         method: "PUT",
         headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ gameIds: next }),
       });
-      if (!res.ok) {
-        // ロールバック
-        setFavoriteGames(prev);
-        localStorage.setItem("favoriteGames", JSON.stringify(prev));
-      }
+      if (res.ok) return;
     } catch {
-      // ロールバック
-      setFavoriteGames(prev);
-      localStorage.setItem("favoriteGames", JSON.stringify(prev));
+      // HTTP エラーと同様に、同じ利用者の画面だけ戻す。
     }
-  }, [idToken, favoriteGames]);
+    if (currentUid.current === uid) {
+      setFavoriteGames(prev);
+      cacheFavorites(prev);
+    }
+  }, [idToken, uid, favoriteGames, isProfileLoading, appDisplayName]);
 
   return (
     <AuthContext.Provider
