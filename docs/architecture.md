@@ -23,6 +23,8 @@
 
 ## ユーザーデータ
 
+[無料枠と計測値](d1-usage.md)に日次と登録人数ごとの上限、運用上の注意をまとめている。
+
 ```mermaid
 flowchart LR
   Client[ブラウザ] -->|ルーム作成・WebSocket| Room[Worker /rooms]
