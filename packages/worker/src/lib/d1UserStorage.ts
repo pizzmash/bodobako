@@ -49,7 +49,12 @@ export async function getProfile(db: D1Database, uid: string) {
 }
 
 export async function getProfileByFriendCode(db: D1Database, code: string) {
-  const row = await db.prepare("SELECT * FROM users WHERE friend_code = ?").bind(code).first<ProfileRow>();
+  const row = await db.prepare(`
+    SELECT * FROM users WHERE friend_code = ?1
+    UNION ALL
+    SELECT u.* FROM friend_code_aliases a JOIN users u ON u.uid = a.uid WHERE a.code = ?1
+    LIMIT 1
+  `).bind(code).first<ProfileRow>();
   return row && profile(row);
 }
 
@@ -57,7 +62,9 @@ export async function upsertProfile(db: D1Database, uid: string, displayName: st
   // UID が同じなら他の設定と既存の写真は維持。コードの競合だけを再抽選する。
   const statement = db.prepare(`
     INSERT INTO users (uid, display_name, friend_code, photo_url, created_at, updated_at)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+    SELECT ?1, ?2, ?3, ?4, ?5, ?5
+    WHERE NOT EXISTS (SELECT 1 FROM friend_code_aliases WHERE code = ?3)
+       OR EXISTS (SELECT 1 FROM users WHERE uid = ?1)
     ON CONFLICT(uid) DO UPDATE SET
       display_name = excluded.display_name,
       photo_url = CASE WHEN users.photo_url = '' THEN excluded.photo_url ELSE users.photo_url END,

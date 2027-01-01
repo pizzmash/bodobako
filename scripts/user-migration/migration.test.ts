@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { createCanvas } from "@napi-rs/canvas";
 import { Miniflare } from "miniflare";
+import { unstable_splitSqlQuery } from "wrangler";
 import type { RequestApi } from "./common.js";
 import { mockR2, objects } from "./fixture.js";
 import { buildPlan, migrations } from "./plan.js";
@@ -34,7 +35,7 @@ async function database(t: TestContext) {
   await db.prepare("CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT UNIQUE)").run();
   for (const name of migrations) {
     const sql = readFileSync(new URL(`../../packages/worker/migrations/${name}`, import.meta.url), "utf8");
-    const statements = sql.split(";").map(s => s.trim()).filter(Boolean).map(s => db.prepare(s));
+    const statements = unstable_splitSqlQuery(sql).map(s => db.prepare(s));
     await db.batch([...statements, db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").bind(name)]);
   }
   return localQuery(db);
@@ -193,6 +194,21 @@ test("同じDDLでドライランし、フォロー順・既読・旧ゲームID
   await assert.rejects(verify(query, plan), /avatars/);
   await assert.rejects(transfer(query, plan), /avatars/);
   assert.equal((await query("SELECT hex(data) AS hex FROM avatars")).results[0].hex, "AB");
+});
+
+test("同じ UID の別コードも保持し、再実行時は別コードの差分も検出する", async t => {
+  const data = objects();
+  data.set("friendcodes/ABCDE456", Buffer.from("a"));
+  const plan = await planFor(t, data);
+  assert.equal(plan.summary.aliases, 1);
+  const query = await database(t);
+  assert.deepEqual(await transfer(query, plan), { inserted: 11 });
+  await verify(query, plan);
+  assert.deepEqual(await transfer(query, plan), { inserted: 0 });
+  const row = (await query("SELECT * FROM friend_code_aliases WHERE code='abcde456'")).results[0];
+  assert.equal(row.uid, "a");
+  await query("UPDATE friend_code_aliases SET uid='b'");
+  await assert.rejects(verify(query, plan), /friend_code_aliases/);
 });
 
 test("書き込み予算で中断後に同じバックアップの未投入分だけを再開できる", async t => {
@@ -364,7 +380,7 @@ test("不完全な関係・索引・画像、未知データを暗黙に捨て�
     ["users/a/followers.json", null, /フォロー/],
     ["users/a/following.json", '{"uids":["missing"],"updatedAt":1}', /フォロー/],
     ["friendcodes/ABCD2345", "b", /コード/],
-    ["friendcodes/ABCDE456", "a", /コード/],
+    ["friendcodes/ABCDE456", "missing", /コード/],
     ["friendcodes/BCDE3456", null, /コード/],
     ["users/a/avatar", null, /画像/],
     ["users/a/avatar", "broken", /画像/],

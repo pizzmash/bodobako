@@ -6,7 +6,9 @@ import { MAX_AVATAR_BYTES, validAvatar } from "../../packages/worker/src/lib/ava
 import { check, MigrationError } from "./common.js";
 import type { Snapshot } from "./snapshot.js";
 
-export const migrations = ["0001_user_data.sql", "0002_invite_sender_index.sql", "0003_user_import.sql"];
+export const migrations = [
+  "0001_user_data.sql", "0002_invite_sender_index.sql", "0003_user_import.sql", "0004_friend_code_aliases.sql",
+];
 const invalid = "R2 オブジェクトの形式が不正です";
 const relationshipError = "フォロー・フォロワーの不一致、重複または参照先の欠落があります";
 const avatarError = "画像とプロフィール URL の不一致または破損があります";
@@ -123,14 +125,23 @@ async function populate(db: DatabaseSync, source: DatabaseSync, resize: boolean)
   check(!oversized || resize, `64 KiB 超の画像が ${oversized} 件あります。原本保管と変換の承認が必要です`);
   const follow = db.prepare("INSERT INTO follows (owner_uid, friend_uid, following_order) VALUES (?, ?, ?)");
   const hasUser = db.prepare("SELECT 1 FROM users WHERE uid = ?");
-  const hasCode = db.prepare("SELECT 1 FROM users WHERE friend_code = ? COLLATE BINARY AND uid = ?");
+  const owner = db.prepare("SELECT uid FROM users WHERE friend_code = ?");
+  const alias = db.prepare("INSERT INTO friend_code_aliases (code, uid) VALUES (?, ?)");
   const saveAvatar = db.prepare("INSERT INTO avatars VALUES (?, ?, ?)");
   for (const row of source.prepare("SELECT key, body, content_type FROM objects ORDER BY key").iterate()) {
     const key = String(row.key);
     const body = row.body as Uint8Array;
     const code = /^friendcodes\/([A-Z0-9]{8})$/.exec(key);
     if (code) {
-      check(hasCode.get(code[1], decoder.decode(body)), codeError);
+      const uid = decoder.decode(body);
+      const primary = owner.get(code[1]);
+      // 旧版の同時登録では、表示されるコードとは別の索引も同じ人を検索できる。
+      // 全プロフィールの主コードと索引の一致は populateUsers で先に確認している。
+      if (primary) check(primary.uid === uid, codeError);
+      else {
+        check(hasUser.get(uid), codeError);
+        alias.run(code[1], uid);
+      }
       continue;
     }
     const match = /^users\/([^/]+)\/(profile\.json|following\.json|followers\.json|invites\.json|avatar)$/.exec(key);
@@ -174,15 +185,16 @@ export async function buildPlan(snapshot: Snapshot, resize = false) {
     const count = (sql: string) => Number(Object.values(db.prepare(sql).get()!)[0]);
     const users = count("SELECT count(*) FROM users");
     check(users, "プロフィールがありません");
+    const aliases = count("SELECT count(*) FROM friend_code_aliases");
     const follows = count("SELECT count(*) FROM follows");
     const invites = count("SELECT count(*) FROM invites");
     const unread = count("SELECT count(*) FROM invites WHERE status = 'unread'");
     const avatars = count("SELECT count(*) FROM avatars");
     const summary = {
-      objects: snapshot.count, users, follows, invites, unread, avatars, resized,
+      objects: snapshot.count, users, aliases, follows, invites, unread, avatars, resized,
       avatarBytes: count("SELECT coalesce(sum(length(data)), 0) FROM avatars"),
       pageBytes: count("PRAGMA page_size") * count("PRAGMA page_count"),
-      estimatedWrites: 3 * users + 3 * follows + 4 * invites + unread + 2 * avatars + 2,
+      estimatedWrites: 3 * users + 3 * aliases + 3 * follows + 4 * invites + unread + 2 * avatars + 2,
     };
     const fingerprint = createHash("sha256").update(snapshot.sha256 + ":" + resized).digest("hex");
     return { db, summary, fingerprint };

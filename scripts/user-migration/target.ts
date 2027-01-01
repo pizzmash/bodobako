@@ -26,6 +26,7 @@ export function remoteQuery(api: RequestApi, databaseId: string): Query {
 // 先頭列がページ送り用の主キー。画像は API の文字列パラメータを使い D1 側で BLOB に戻す。
 const tables = [
   { name: "users", columns: ["uid", "display_name", "friend_code", "photo_url", "card_style", "favorite_games", "created_at", "updated_at"], writes: 3 },
+  { name: "friend_code_aliases", columns: ["code", "uid"], writes: 3 },
   { name: "follows", columns: ["id", "owner_uid", "friend_uid", "following_order", "follower_order"], writes: 3 },
   { name: "invites", columns: ["id", "invite_id", "invited_uid", "inviter_uid", "inviter_name", "room_code", "game_id", "status", "created_at", "read_at"], writes: 5 },
   { name: "avatars", columns: ["uid", "content_type", "data"], writes: 2 },

@@ -71,6 +71,32 @@ describe("D1 プロフィール", () => {
     expect((await api(second.uid, "/users/search?friendCode=bad")).status).toBe(400);
   });
 
+  it("移行前の別コードからも本人を検索・フォローでき、新規ユーザーに再発行されない", async () => {
+    const first = await register();
+    const alias = "ABCD2345";
+    const createAlias = db.prepare("INSERT INTO friend_code_aliases (code, uid) VALUES (?, ?)");
+    await createAlias.bind(alias, first.uid).run();
+    const indexes = Array.from(alias, ch => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".indexOf(ch));
+    const random = vi.spyOn(crypto, "getRandomValues");
+    random.mockReturnValueOnce(new Uint8Array(indexes));
+    const second = await users.upsertProfile(db, crypto.randomUUID(), "空", "");
+    expect(second.friendCode).not.toBe(alias);
+    expect(await (await api(second.uid, "/users/search?friendCode=abcd-2345")).json()).toEqual(first);
+    expect((await api(second.uid, "/users/me/friends", "POST", { friendCode: alias })).status).toBe(200);
+    expect(await users.getFollowing(db, second.uid)).toEqual([first]);
+    random.mockReturnValueOnce(new Uint8Array(indexes));
+    expect(await users.upsertProfile(db, second.uid, "風", "")).toMatchObject({
+      displayName: "風", friendCode: second.friendCode,
+    });
+    await expect(createAlias.bind(first.friendCode.toLowerCase(), second.uid).run()).rejects.toThrow(/reserved/);
+    await expect(db.prepare("UPDATE friend_code_aliases SET code = ? WHERE code = ?")
+      .bind(second.friendCode, alias).run()).rejects.toThrow(/reserved/);
+    await expect(db.prepare("UPDATE users SET friend_code = ? WHERE uid = ?")
+      .bind(alias.toLowerCase(), second.uid).run()).rejects.toThrow(/reserved/);
+    await expect(db.prepare("INSERT INTO users (uid, display_name, friend_code, photo_url, created_at, updated_at) " +
+      "VALUES (?, 'test', ?, '', 1, 1)").bind(crypto.randomUUID(), alias).run()).rejects.toThrow(/reserved/);
+  });
+
   it.each([
     ["/users/me", null], ["/users/me", { displayName: " " }],
     ["/users/me", { displayName: "海".repeat(21) }],
