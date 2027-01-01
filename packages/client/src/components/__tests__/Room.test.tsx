@@ -64,9 +64,52 @@ describe("待機室・招待・再戦", () => {
     render(<Room />);
 
     expect(screen.queryByRole("button", { name: "フレンドを招待" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "CPUの人数" })).toBeNull();
     const rows = within(screen.getByRole("list", { name: "参加者一覧" })).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expectDefaultAvatars(rows);
+  });
+
+  it("CPUの上限が届いたら、ゲストのホストも確定した人数から増減できる", () => {
+    const state = baseRoomState();
+    const setCpuCount = vi.fn();
+    const room = { ...state.room, maxCpuSeats: 1, players: state.room.players.slice(0, 1) };
+    mockUseAuth.mockReturnValue({ idToken: null });
+    mockUseRoom.mockReturnValue({ ...state, room, setCpuCount });
+    const { rerender } = render(<Room />);
+    const add = screen.getByRole<HTMLButtonElement>("button", { name: "CPUを追加" });
+    const remove = screen.getByRole<HTMLButtonElement>("button", { name: "CPUを外す" });
+    const start = screen.getByRole<HTMLButtonElement>("button", { name: "ゲーム開始" });
+    expect(remove.disabled).toBe(true);
+    fireEvent.click(add);
+    expect(setCpuCount).toHaveBeenCalledWith(1);
+    expect(start.disabled).toBe(true);
+    const players = [...room.players, { id: "bot", name: "CPU 1", kind: "cpu" }];
+    mockUseRoom.mockReturnValue({ ...state, room: { ...room, players }, setCpuCount });
+    rerender(<Room />);
+    expect(add.disabled).toBe(true);
+    expect(start.disabled).toBe(false);
+    fireEvent.click(remove);
+    expect(setCpuCount).toHaveBeenLastCalledWith(0);
+
+    mockUseRoom.mockReturnValue({ ...state, room: { ...room, players, hostId: "other" }, setCpuCount });
+    rerender(<Room />);
+    expect(screen.queryByRole("group", { name: "CPUの人数" })).toBeNull();
+    expect(screen.getByRole("img", { name: "CPU" })).toBeTruthy();
+    expect(screen.getByText("CPU 1")).toBeTruthy();
+  });
+
+  it("参加とCPU追加が競合した時は満員を表示し、エラーを人数変更のそばに出す", () => {
+    const state = baseRoomState();
+    mockUseAuth.mockReturnValue({ idToken: null });
+    mockUseRoom.mockReturnValue({
+      ...state, room: { ...state.room, maxCpuSeats: 0 }, errorMsg: "ルームの定員を超えています",
+    });
+    render(<Room />);
+    const controls = within(screen.getByRole("group", { name: "CPUの人数" }));
+    expect(controls.getByText("満員")).toBeTruthy();
+    expect(controls.getByRole<HTMLButtonElement>("button", { name: "CPUを追加" }).disabled).toBe(true);
+    expect(controls.getByRole("alert").textContent).toBe("ルームの定員を超えています");
   });
 
   it("ホストでログイン済みなら招待ボタンは有効", () => {

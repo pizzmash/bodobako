@@ -27,6 +27,14 @@ describe("ゲーム登録と通信の共通契約", () => {
       expect(Number.isInteger(def.maxPlayers)).toBe(true);
       expect(def.maxPlayers).toBeGreaterThanOrEqual(def.minPlayers);
     }
+    if (def.cpu) {
+      expect(Number.isSafeInteger(def.cpu.maxSeats)).toBe(true);
+      expect(def.cpu.maxSeats).toBeGreaterThan(0);
+      if (def.cpu.maxMovesPerGame !== undefined) {
+        expect(Number.isSafeInteger(def.cpu.maxMovesPerGame)).toBe(true);
+        expect(def.cpu.maxMovesPerGame).toBeGreaterThan(0);
+      }
+    }
     for (const invalid of [null, false, 1, "", [], {}, { type: "__unknown__" }]) {
       expect(def.parseMove(invalid)).toBeNull();
     }

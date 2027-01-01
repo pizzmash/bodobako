@@ -217,6 +217,14 @@
     .bb-room-art { width: 60px; }
     .bb-waiting .bb-title { font-size: 1.25rem; }
   }
+  /* CPUの増減と開始を同時に見せ、縦に長い参加者一覧だけをスクロールする。 */
+  @media (max-width: 519px) and (max-height: 590px) {
+    .bb-waiting:has(.bb-cpu-controls) .bb-room-controls { flex-flow: row wrap; align-items: center; gap: 12px; }
+  }
+  @media (min-width: 520px) and (max-height: 359px) {
+    .bb-waiting:has(.bb-cpu-controls) .bb-code { font-size: 1.75rem; letter-spacing: .1em; }
+    .bb-roster:has(.bb-cpu-controls) ul { max-height: 90px; }
+  }
   @media (min-width: 520px) and (max-height: 540px) {
     .bb-modal.bb-waiting, .bb-modal.bb-invite { width: min(760px, 100% - 32px); }
     .bb-waiting > .bb-modal-body {

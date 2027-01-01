@@ -75,7 +75,7 @@ export function LabBoard({ scene, initialViewer }: { scene: Scene; initialViewer
     playerId: viewer, playerName: players.find(p => p.id === viewer)!.name, setPlayerName: noop,
     gameState, gameResult, gameStartCount: generation, isSessionCurrent: isConnected, resultPlayers: gameResult ? players : null,
     isCreatingRoom: false, creatingGameId: null, createRoom: noop, joinRoom: noop,
-    leaveRoom: reset, proceedLeave: reset, connectToRoom: noop, startGame: reset, sendMove, isConnected,
+    leaveRoom: reset, proceedLeave: reset, connectToRoom: noop, setCpuCount: noop, startGame: reset, sendMove, isConnected,
     errorMsg: error, clearError: () => setMatch(prev => ({ ...prev, error: null })),
     forfeitNotification: null, clearForfeitNotification: noop, rematchRequests: [], requestRematch: noop,
   };

@@ -5,6 +5,8 @@ export interface GameResult {
   /** 全員敗北は空配列で表す */
   winners?: string[];
   reason: string;
+  /** 対戦を続行できず、勝敗・順位をつけなかった場合。 */
+  aborted?: "cpu";
   /** ゲーム中に退出したプレイヤー（強制終了時のみ付与） */
   forfeitedBy?: { id: string; name: string };
 }
@@ -33,6 +35,7 @@ export type WsClientMessage =
   | { type: "room:join"; reqId: string; roomCode: string; playerName: string; sessionToken: string; idToken?: string }
   | { type: "session:reconnect"; reqId: string; sessionToken: string }
   | { type: "room:leave" }
+  | { type: "room:set-cpu-count"; count: number }
   | { type: "game:start" }
   | { type: "game:move"; move: unknown }
   | { type: "game:rematch-request" }

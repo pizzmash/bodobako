@@ -388,6 +388,38 @@ describe("clearError", () => {
   });
 });
 
+describe("CPU対戦の同期", () => {
+  it("席の希望総数を送り、Workerの確定前には席を増やさない", async () => {
+    const { getContext } = await renderRoomProvider();
+    const room = {
+      code: "ABCD", gameId: "nana", hostId: "me", status: "waiting", gameState: null,
+      players: [{ id: "me", name: "自分" }], maxCpuSeats: 1,
+    };
+    act(() => simulateServerEvent("room:updated", { room }));
+    act(() => getContext().setCpuCount(1));
+    expect(mockWsClient.send).toHaveBeenCalledWith({ type: "room:set-cpu-count", count: 1 });
+    expect(getContext().room?.players).toEqual(room.players);
+  });
+
+  it("同時に届いた人間とCPUの手を差分ログが更新順に参照できる", async () => {
+    const { getContext } = await renderRoomProvider();
+    const room = {
+      code: "ABCD", gameId: "nana", hostId: "me", status: "playing", gameState: null,
+      players: [{ id: "me", name: "自分" }, { id: "bot", name: "CPU 1", kind: "cpu" }],
+    };
+    const observed: unknown[] = [];
+    act(() => {
+      simulateServerEvent("room:updated", { room });
+      for (const revision of [0, 1, 2]) {
+        const type = revision === 0 ? "game:started" : "game:stateUpdated";
+        simulateServerEvent(type, { type, state: { revision }, sync: { gameInstanceId: "one", revision } });
+        observed.push(getContext().gameState?.state);
+      }
+    });
+    expect(observed).toEqual([{ revision: 0 }, { revision: 1 }, { revision: 2 }]);
+  });
+});
+
 describe("startGame / sendMove", () => {
   it("startGameでgame:startメッセージを送信する", async () => {
     const { getContext } = await renderRoomProvider();

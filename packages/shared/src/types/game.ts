@@ -23,12 +23,26 @@ export interface GameRuntime {
   now(): number;
 }
 
+/** その席に見える情報だけで判断する。候補数・先読みにはゲーム側で上限を設ける。 */
+export interface GameCpu<TView, TMove> {
+  /** 人数無制限のゲームでも有限の正の整数を指定する。 */
+  maxSeats: number;
+  /** 1対戦の全CPUの合計操作数。指定しない場合は共通の上限を使う。 */
+  maxMovesPerGame?: number;
+  /** 通常の手番だけでなく、同時選択・投票・確認などの未提出も判定する。 */
+  canAct(view: Readonly<TView>, playerId: string): boolean;
+  chooseMove(view: Readonly<TView>, playerId: string, random: () => number): TMove;
+  /** 選択の例外や違反手があったときに1度だけ試す軽量な手。 */
+  fallback?(view: Readonly<TView>, playerId: string): TMove;
+}
+
 export interface GameDefinition<TState = unknown, TMove = unknown, TView = TState> {
   id: string;
   name: string;
   description: string;
   minPlayers: number;
   maxPlayers: number | null;
+  cpu?: GameCpu<TView, TMove>;
   roomOptions?: {
     /** 対戦中、再接続を待つ席のIDをルームに通知する。 */
     showReconnectingSeats?: boolean;

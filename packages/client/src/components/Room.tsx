@@ -1,5 +1,5 @@
 import { getAllGames, getGameDefinition } from "@bodobako/shared";
-import { UserPlus } from "lucide-react";
+import { Bot, Minus, Plus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useRoom } from "../context/RoomContext";
@@ -13,7 +13,7 @@ import { Modal } from "./ui/Modal";
 import { Spinner } from "./ui/Spinner";
 
 export function Room() {
-  const { room, playerId, startGame, leaveRoom, isCreatingRoom, creatingGameId } = useRoom();
+  const { room, playerId, startGame, leaveRoom, isCreatingRoom, creatingGameId, setCpuCount, errorMsg } = useRoom();
   const { idToken, cardStyle } = useAuth();
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const { profilesByUid, photoURLs } = useGameProfiles(room?.players ?? null, playerId);
@@ -36,6 +36,7 @@ export function Room() {
   };
   const isHost = playerId === room.hostId;
   const needed = game.minPlayers - room.players.length;
+  const cpuCount = room.players.filter((player) => player.kind === "cpu").length;
 
   return (
     <Modal title={`${game.name}の待機室`} className="bb-waiting">
@@ -75,6 +76,7 @@ export function Room() {
                   compact
                   playerId={p.id}
                   playerName={p.name}
+                  isCpu={p.kind === "cpu"}
                   isHost={p.id === room.hostId}
                   colorIndex={i}
                   isMe={p.id === playerId}
@@ -87,6 +89,29 @@ export function Room() {
             );
           })}
         </ul>
+        {isHost && room.maxCpuSeats !== undefined && (
+          <div className="bb-cpu-controls mt-2" role="group" aria-label="CPUの人数">
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <span className="inline-flex items-center gap-1.5 text-sm font-bold">
+                <Bot size={18} aria-hidden />CPU
+                <span className="bb-muted font-normal tabular-nums" aria-live="polite" aria-atomic="true">
+                  {room.maxCpuSeats === 0 ? "満員" : `${cpuCount} / ${room.maxCpuSeats}人`}
+                </span>
+              </span>
+              <div className="ml-auto flex gap-1">
+                <Action kind="icon" small title="CPUを外す" aria-label="CPUを外す"
+                  disabled={cpuCount === 0} onClick={() => setCpuCount(cpuCount - 1)}>
+                  <Minus size={20} aria-hidden />
+                </Action>
+                <Action kind="icon" small title="CPUを追加" aria-label="CPUを追加"
+                  disabled={cpuCount >= room.maxCpuSeats} onClick={() => setCpuCount(cpuCount + 1)}>
+                  <Plus size={20} aria-hidden />
+                </Action>
+              </div>
+            </div>
+            {errorMsg && <p className="bb-error text-sm" role="alert">{errorMsg}</p>}
+          </div>
+        )}
         {(needed > 0 || !isHost) && (
           <p role="status" className="bb-note mt-3">
             {needed > 0
