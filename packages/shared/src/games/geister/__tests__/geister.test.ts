@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixedRuntime, replayGame } from "../../../testing/replay.js";
-import { choose, cpuSetup, score, type Candidate } from "../cpu.js";
+import { scores } from "../cpu.js";
 import { geisterDefinition as game, type State } from "../definition.js";
 
 const setup = { type: "setup", blue: [0, 1, 2, 3] } as const;
@@ -105,30 +105,48 @@ describe("秘密配置と対局", () => {
 });
 
 describe("ASCII 24", () => {
-  it("Python 版の配置と評価値に一致する（脱出、負の剰余、捕獲、移動回数を含む）", () => {
-    const direction = [0.093108286671858, 0.9716559199897875, 0.4838599804636461];
-    expect(cpuSetup(() => direction.shift()!)).toEqual([5, 4, 7, 6]);
-    const moves: Candidate[] = [
-      { u: 0, v: -1, c: 1, h: 0, m: 4 }, { u: 0, v: 1, c: 1, h: 1, m: 4 },
-      { u: 12, v: 6, c: -1, h: 1, m: 3 }, { u: 12, v: 13, c: -1, h: 0, m: 3 },
-      { u: 23, v: 22, c: 1, h: 1, m: 2 },
+  it.each([false, true])("tiny.py の6列を等確率で引き、同じ配置の重複を保つ（反転=%s）", mirror => {
+    const s = game.createInitialState(["a", "b"], "a", fixedRuntime(8));
+    s.mirrors[0] = mirror;
+    const view = game.getPlayerView(s, "a");
+    const columns = [
+      [5, 4, 0, 6], [6, 5, 4, 0], [0, 4, 6, 5],
+      [0, 5, 4, 1], [1, 5, 4, 6], [4, 0, 5, 1],
     ];
-    expect(moves.map(move => score(move, [0, 23], [12, 31]))).toEqual([-29, -85, -622, -249, -549]);
-    expect(choose(moves, [0, 23], [12, 31], () => 0)).toBe(0);
+    columns.forEach((blue, col) => {
+      const move = game.cpu!.chooseMove(view, "a", () => (col + 0.5) / 6);
+      expect(move).toEqual({ type: "setup", blue: mirror ? blue.map(i => i ^ 3) : blue });
+    });
+  });
+
+  it("tiny.py の全評価値と一致し、同点の脱出と捕獲を等確率で選ぶ", () => {
+    const s = start();
+    s.mirrors[0] = false;
+    s.pieces.forEach(p => { p.pos = null; });
+    Object.assign(s.pieces[0], { pos: 0, moves: 21 });
+    Object.assign(s.pieces[1], { pos: 23, moves: 2 });
+    Object.assign(s.pieces[4], { pos: 12, moves: 3 });
+    s.pieces[8].pos = 6;
+    s.pieces[9].pos = 1;
+    s.pieces[12].pos = 22;
+    const view = game.getPlayerView(s, "a");
+    expect(scores(view, "a")).toEqual([43, 31, 70, 49, 16, 70, 37, 15, 31]);
+    const pick = (r: number) => game.cpu!.chooseMove(view, "a", () => r);
+    for (const r of [0, 0.49999]) expect(pick(r)).toMatchObject({ from: 0, to: -1 });
+    for (const r of [0.5, 0.99999]) expect(pick(r)).toMatchObject({ from: 23, to: 22 });
   });
 
   it.each([
-    { first: true, mirror: false, from: 27, to: 21 },
-    { first: true, mirror: true, from: 26, to: 20 },
-    { first: false, mirror: false, from: 8, to: 14 },
-    { first: false, mirror: true, from: 9, to: 15 },
+    { first: true, mirror: false, from: 25, to: 19 },
+    { first: true, mirror: true, from: 28, to: 22 },
+    { first: false, mirror: false, from: 10, to: 16 },
+    { first: false, mirror: true, from: 7, to: 13 },
   ])("先手=$first 左右反転=$mirror で Python 版と同じ配置と初手を選ぶ", ({ first, mirror, from, to }) => {
     const order = first ? ["bot", "a"] : ["a", "bot"];
     const s = game.createInitialState(order, "a", { random: () => mirror ? 0.25 : 0.75, now: () => 0 });
-    const direction = [0.1, 0.5, 0.8];
     const cpu = game.cpu!;
-    const setupMove = cpu.chooseMove(game.getPlayerView(s, "bot"), "bot", () => direction.shift()!);
-    expect(setupMove).toEqual({ type: "setup", blue: mirror ? [6, 7, 4, 2] : [5, 4, 7, 1] });
+    const setupMove = cpu.chooseMove(game.getPlayerView(s, "bot"), "bot", () => 0);
+    expect(setupMove).toEqual({ type: "setup", blue: mirror ? [6, 7, 3, 5] : [5, 4, 0, 6] });
     const placed = game.applyMove(game.applyMove(s, setupMove, "bot"), game.parseMove(setup)!, "a");
     const state = first ? placed : play(placed, 25, 24);
     const view = game.getPlayerView(JSON.parse(JSON.stringify(state)), "bot");
