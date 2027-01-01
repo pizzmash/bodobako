@@ -25,7 +25,9 @@
 リポジトリ直下で [開発環境](development.md) を準備し、`npm run check` と `npm run verify` を実行。ローカルの架空データだけなら `npm run test:user-migration` を使える。実データを使う場合は Git 管理外のアクセス制限された暗号化ボリュームに専用ディレクトリを作る。以下は同じシェルで実行し、失敗時は次へ進まない。
 
 - `SAFE` は暗号化ボリュームの絶対パス。平文の SQLite、ローカル D1、エクスポート、ログはすべて保護対象。共有端末・同期ディレクトリ・CI は使わない。バックアップを別の安全な場所にも暗号化保管し、復元テスト後に保管期限と責任者を記録する。
-- シークレット管理ツールから `CLOUDFLARE_ACCOUNT_ID`、バケットを限定した読み取り用 `BODOBAKO_R2_READ_TOKEN`、対象アカウントの D1 用 `BODOBAKO_D1_TOKEN` を必要な工程だけ環境に渡す。D1 の書き込み権限は投入時だけ使う。Wrangler は別途承認済みの認証で操作する。認証値は引数、Git、.env ファイル、シェル履歴に入れず、デバッグログ・HTTP 本文の記録とシェルのトレースを無効にする。
+- シークレット管理ツールから `CLOUDFLARE_ACCOUNT_ID`、`BODOBAKO_R2_READ_TOKEN`、`BODOBAKO_D1_TOKEN` を必要な工程だけ環境に渡す。Wrangler は別途承認済みの認証で操作する。認証値は引数、Git、.env ファイル、シェル履歴に入れず、デバッグログ・HTTP 本文の記録とシェルのトレースを無効にする。
+- R2 の CLI には Cloudflare REST API 用の読み取り専用 Bearer トークンを使う。[トークンの説明](https://developers.cloudflare.com/r2/api/tokens/)ではバケット別の Object Read only は S3 互換 API 専用。S3 の Access Key ID や Secret Access Key はこの CLI に渡さない。REST の `Workers R2 Storage Read` はアカウント単位で他のバケットも読めるため、範囲を承認・確認し、短い有効期限と接続元制限を設ける。権限が不足したら停止し、書き込み権限は追加しない。
+- D1 の CLI には同じアカウントの [D1 Query](https://developers.cloudflare.com/api/d1/methods/query/) 用トークンを使う。照合には `D1 Read`、投入時のみ `D1 Write` を使う。CLI は対象 DB の UUID を設定ファイルと突き合わせてから D1 に接続する。
 - [無料枠](d1-usage.md)の残量・既存 DB 数を確認する。予行も [R2 の Class A 一覧・Class B 取得](https://developers.cloudflare.com/r2/pricing/) を消費する。R2 の契約中は無料枠を超過する操作を避ける。CLI は [API 制限](https://developers.cloudflare.com/fundamentals/api/reference/limits/) を考慮し直列で呼び出す。429 の場合は他の処理も確認して制限解除を待つ。
 
 ```bash
@@ -121,6 +123,8 @@ npm run --silent users:migrate -- check-source --remote --snapshot "$FINAL"
 ```
 
 予行との差分を確認し、確定分を別の暗号化保管先にも複製して読み出せることを確認。移行予算を超えそうなら投入前に中止するか、停止期間と日をまたぐ運用について合意する。
+
+例として、架空の1,000人・片方向フォロー10,000件・招待2,000件（未読1,000件）・8 KiB の画像500件では、R2 の5,500オブジェクトが D1 で13,500行になった。索引と移行管理を含む見積もりは43,002行書き込み。ローカル D1 で投入済みバッチの応答消失と予算到達から再開し、照合・再実行後の累計も43,002行だった。DDL は別に見込む。同じ比率で2,000人なら約86,000行となり、1回の既定予算を超える。
 
 ## 4. D1 投入、照合、切替
 
