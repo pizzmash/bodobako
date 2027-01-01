@@ -223,6 +223,7 @@ export function GameSidebarContent({
                 key={player.id}
                 playerId={player.id}
                 playerName={player.name}
+                isCpu={player.kind === "cpu"}
                 colorIndex={index}
                 accentColor={accentColorOverride}
                 bgPattern={bgPattern}

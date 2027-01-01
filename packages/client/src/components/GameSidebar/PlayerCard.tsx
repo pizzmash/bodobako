@@ -1,5 +1,6 @@
 import type { BgPattern } from "@bodobako/shared";
 import { isSvgBgPattern } from "@bodobako/shared";
+import { Bot } from "lucide-react";
 import type { ReactNode } from "react";
 import { PLAYER_COLORS } from "../../lib/color";
 import { bgPatternStyleForCard, svgPatternOverlayStyle } from "../../lib/patternStyle";
@@ -15,6 +16,7 @@ interface PlayerCardProps {
   /** 待機室と再戦希望者一覧ではアイコンと名前を1行にまとめる。 */
   compact?: boolean;
   isHost?: boolean;
+  isCpu?: boolean;
   playerId: string;
   playerName: string;
   colorIndex: number;
@@ -39,6 +41,7 @@ interface PlayerCardProps {
 export function PlayerCard({
   compact,
   isHost,
+  isCpu,
   playerName,
   colorIndex,
   accentColor: accentColorOverride,
@@ -68,7 +71,13 @@ export function PlayerCard({
 
   const avatar = (
     <span className="bb-seat-photo">
-      <Avatar variant="account" photoURL={photoURL} displayName={avatarDisplayName ?? playerName} />
+      {isCpu ? (
+        <span className="bb-avatar grid size-8 place-items-center rounded-full" role="img" aria-label="CPU">
+          <Bot size={20} aria-hidden />
+        </span>
+      ) : (
+        <Avatar variant="account" photoURL={photoURL} displayName={avatarDisplayName ?? playerName} />
+      )}
     </span>
   );
 
@@ -90,7 +99,7 @@ export function PlayerCard({
     <div className="bb-seat" aria-current={isCurrent || undefined} style={cardStyle}>
       {overlay}
       <div className="relative flex items-center gap-3">
-        {onAvatarClick ? (
+        {onAvatarClick && !isCpu ? (
           <button
             type="button"
             className="bb-seat-avatar"

@@ -4,7 +4,7 @@ import { ResultActions, type ResultActionsProps } from "./ResultActions";
 
 interface GameResultCardProps extends ResultActionsProps {
   result: "win" | "lose" | "draw";
-  winnerName?: string;
+  winnerName?: ReactNode;
   /** 複数の勝者や全員敗北など、ゲーム固有の結果を表示する。 */
   heading?: ReactNode;
 }
@@ -27,7 +27,7 @@ export function GameResultCard({ result, winnerName, heading, ...actions }: Game
               ? "あなたの勝ちです！"
               : result === "draw"
                 ? "引き分けです"
-                : `${winnerName ?? "相手"} の勝ちです`}
+                : <>{winnerName ?? "相手"} の勝ちです</>}
           </div>
         </>
       )}

@@ -1,6 +1,6 @@
 import type { RoomInfo } from "@bodobako/shared";
 import clsx from "clsx";
-import { Trophy } from "lucide-react";
+import { Bot, Trophy } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMediaQuery } from "../hooks/useBreakpoint";
 import { useGameTabs } from "../hooks/useCompactGame";
@@ -79,6 +79,7 @@ export function GameRankingResult({
               >
                 <b className="shrink-0">{index + 1}位</b>
                 {index === 0 && <Trophy size={18} color={accentColor} className="shrink-0" aria-hidden />}
+                {player?.kind === "cpu" && <Bot size={16} className="shrink-0" role="img" aria-label="CPU" />}
                 <strong className="truncate" title={player?.name}>{player?.name || "不明"}</strong>
                 {isMe && <span className="shrink-0 text-xs font-bold text-[var(--accent)]">あなた</span>}
                 <span className="bb-muted ml-auto shrink-0 text-xs min-[980px]:text-sm">{renderPlayerDetail(id)}</span>

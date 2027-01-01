@@ -6,6 +6,7 @@
 | --- | --- |
 | ゲームルール | `npm run test:game -- bluffit`、`npm run test:e2e -- game-bluffit` |
 | 接続やルーム | `npm test`、`npm run test:e2e -- room-flow connection reconnect` |
+| [CPU 基盤](cpu-opponents.md) | `npm run build:shared && npm test -w packages/worker -- cpu.test.ts`、`npm run test:e2e -- cpu-room.spec` |
 | UI | [Game Lab](development.md#game-lab)、`npm run test:visual`、対象の E2E |
 | 型・静的解析・生成物・単体と統合 | `npm run check` |
 | ビルド、Worker dry-run、全 E2E まで | `npm run verify` |

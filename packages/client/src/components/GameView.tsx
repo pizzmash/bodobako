@@ -9,6 +9,7 @@ import { APP_HEADER_HEIGHT, APP_HEADER_HEIGHT_MOBILE, GAME_SIDEBAR_WIDTH, MOBILE
 import { Z } from "../styles/tokens";
 import { useGameProfiles } from "./AppHeader/hooks/useParticipantProfiles";
 import { GameSidebar } from "./GameSidebar";
+import { GameResultOverlay } from "./GameResultOverlay";
 import { GameSidebarContent } from "./GameSidebarContent";
 import { MobileTabBar } from "./MobileTabBar";
 import { Action } from "./ui/Action";
@@ -98,7 +99,9 @@ export function GameView({ preview = false }: { preview?: boolean }) {
   const playerColorMap = useMemo(() => gameState ? getPlayerColors(gameState) : undefined, [gameState]);
   if (!room) return null;
   const { Board, PlayerSlot, renderLogItemExtra } = gameUI ?? {};
-  const board = Board ? (
+  const board = gameResult?.aborted ? (
+    <GameResultOverlay heading={<p className="text-balance font-bold">{gameResult.reason}</p>} />
+  ) : Board ? (
     <Board key={gameStartCount} photoURLs={profiles.photoURLs} active={!tabs || mobileTab === "game"}
       preview={preview} expanded={expanded} onExpand={setExpanded} />
   ) : <div>未対応のゲーム: {room.gameId}</div>;
@@ -144,7 +147,7 @@ export function GameView({ preview = false }: { preview?: boolean }) {
       >
         <div
           data-game-board={room.gameId}
-          className={gameUI?.supportsDarkMode ? "bb bg-[var(--bb-canvas)]" : undefined}
+          className={gameUI?.supportsDarkMode || gameResult?.aborted ? "bb bg-[var(--bb-canvas)]" : undefined}
           data-expanded={expanded || undefined}
           style={boardStyle}
         >

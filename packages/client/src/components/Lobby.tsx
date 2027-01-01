@@ -1,5 +1,5 @@
 import { getAllGames, getGameDefinition, resolveStoredGameId } from "@bodobako/shared";
-import { ArrowRight, ChevronLeft, ChevronRight, Search, Star, Users, X } from "lucide-react";
+import { ArrowRight, Bot, ChevronLeft, ChevronRight, Search, Star, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useRoom } from "../context/RoomContext";
@@ -209,7 +209,8 @@ function GameList() {
                 <GameArt gameId={game.id} />
                 <div className="bb-game-heading">
                   <h3>{game.name}</h3>
-                  <span className="bb-note inline-flex items-center gap-1.5">
+                  <span className="bb-note inline-flex flex-wrap items-center gap-1.5">
+                    {game.cpu && <span className="mr-1.5 inline-flex items-center gap-1.5"><Bot size={16} aria-hidden />CPU対応</span>}
                     <Users size={16} aria-hidden />{playerRange(game)}
                   </span>
                 </div>
