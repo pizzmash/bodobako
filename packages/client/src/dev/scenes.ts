@@ -201,6 +201,15 @@ function islandVote(): Step<"hellapagos">[] {
   return steps;
 }
 
+const geisterEscape: Step<"geister">[] = [
+  { playerId: "a", move: { type: "setup", blue: [0, 2, 4, 7] } },
+  { playerId: "b", move: { type: "setup", blue: [0, 1, 3, 6] } },
+  ...[[25, 19], [7, 13], [19, 13], [10, 11], [13, 12], [11, 10], [12, 6], [10, 11], [6, 0], [11, 10]]
+    .map(([from, to], ply): Step<"geister"> => ({
+      playerId: ply % 2 ? "b" : "a", move: { type: "move", from, to, ply },
+    })),
+];
+
 export const scenes: Scene[] = [
   { ...trio, gameId: "bluffit", id: "duel", title: "一騎打ち・公開直前", viewer: "b", steps: duel },
   { ...trio, gameId: "coyote", id: "result", title: "ラウンドの結果", viewer: "a", steps: eliminated.slice(0, 2) },
@@ -234,6 +243,7 @@ export const scenes: Scene[] = [
   { ...timeBomb(767, true, ""), id: "absent", title: "ボマー団不在・全員敗北の直前" },
   ...blokusScenes,
   ...quacksScenes,
+  { seed: 1, playerIds: ["a", "b"], gameId: "geister", id: "escape", title: "青が脱出できる手番", viewer: "a", steps: geisterEscape, playerNames: { b: longName } },
   ...getAllGames().map(({ id, minPlayers }) => ({
     seed: 1, playerIds: seats.slice(0, minPlayers), gameId: id, id: "initial", title: "開始直後", viewer: "a", steps: [],
   })),

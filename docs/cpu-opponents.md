@@ -1,6 +1,6 @@
 # CPU 対戦の共通基盤
 
-[ゲーム定義](../packages/shared/src/types/game.ts) の `cpu` に判断処理が登録されたゲームだけが CPU 席を使える。現在は実ゲームに登録していない。確認には [Worker テスト専用の同時提出ゲーム](../packages/worker/src/__tests__/cpu.test.ts)を使う。
+[ゲーム定義](../packages/shared/src/types/game.ts) の `cpu` に判断処理が登録されたゲームだけが CPU 席を使える。実ゲームでは[ガイスター](games/geister.md)が対応している。確認には [Worker テスト専用の同時提出ゲーム](../packages/worker/src/__tests__/cpu.test.ts)を使う。
 
 ## 部屋を作る人の操作
 
@@ -64,4 +64,4 @@ CPU が3手続けて動く場合は最初の手を即答し、残り2手をそ�
 
 - `npm run build:shared && npm test -w packages/worker -- cpu.test.ts` でテスト専用ゲームと実際の RoomSession を動かす。秘匿、同時提出、不正入力、予約、期限の競合、切断、再戦を検査する。
 - `npm test -w packages/client -- Room.test.tsx RoomContext.test.tsx` でホスト・参加者の表示と連続更新を検査する。
-- `npm run test:e2e -- cpu-room.spec` で、実ゲームの未対応表示と、テスト用に CPU 席の応答を差し替えた[ブラウザ操作](../e2e/tests/cpu-room.spec.ts)を確認する。実ゲームの手の選択は行わない。
+- `npm run test:e2e -- cpu-room.spec` で、実ゲームの未対応表示と、テスト用に CPU 席の応答を差し替えた[ブラウザ操作](../e2e/tests/cpu-room.spec.ts)を確認する。実際の応手は `npm run test:e2e -- game-geister.spec` で確認する。

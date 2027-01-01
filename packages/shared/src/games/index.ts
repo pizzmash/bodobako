@@ -6,6 +6,7 @@ import { bluffitDefinition } from "./bluffit/index.js";
 import { ciaoCiaoDefinition } from "./ciao-ciao/index.js";
 import { citychaseDefinition } from "./citychase/index.js";
 import { coyoteDefinition } from "./coyote/index.js";
+import { geisterDefinition } from "./geister/definition.js";
 import { hellapagosDefinition } from "./hellapagos/definition.js";
 import { hyperRobotDefinition } from "./hyper-robot/definition.js";
 import { nanaDefinition } from "./nana/index.js";
@@ -30,6 +31,7 @@ const games = {
   hellapagos: hellapagosDefinition,
   "time-bomb": timeBombDefinition,
   quacks: quacksDefinition,
+  geister: geisterDefinition,
 } satisfies Record<string, GameDefinition>;
 
 export type GameDefinitionMap = typeof games;

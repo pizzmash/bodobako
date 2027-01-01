@@ -1,5 +1,5 @@
 import { isGameId, type GameId, type GamePlayerView, type GameStateEntry } from "@bodobako/shared";
-import { Bomb, FlaskRound, TreePalm } from "lucide-react";
+import { Bomb, FlaskRound, Ghost, TreePalm } from "lucide-react";
 import { lazy, type ComponentType, type ReactNode } from "react";
 import type { PlayerSlotProps } from "../components/GameSidebar/PlayerCard";
 import type { GameLogItem } from "../hooks/useGameLog";
@@ -101,6 +101,13 @@ const games: { [K in GameId]: GameUI<K> } = {
     getSeatOrder: view => view.seats.map(p => p.id),
     mutedByDefault: true,
     icon: { component: FlaskRound, className: "bg-emerald-900 text-amber-200 shadow-lg" },
+  },
+  geister: {
+    supportsDarkMode: true,
+    Board: lazy(() => import("./geister/Board")),
+    PlayerSlot: lazy(() => import("./geister/PlayerSlot")),
+    getSeatOrder: view => view.order,
+    icon: { component: Ghost, className: "bg-teal-900 text-white" },
   },
 };
 

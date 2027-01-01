@@ -116,3 +116,11 @@ Use case: product-mockup. One edge-to-edge 3:2 landscape studio photograph of or
 ```text
 Use case: product-mockup. One edge-to-edge 3:2 landscape studio photograph of an original handmade wooden board game miniature. On a warm light lilac tabletop show a large charming round copper-red painted wood cauldron with two little handles, filled with glossy turquoise-green wooden potion with a sculpted spiral of bubbles. A carved wooden mixing spoon tilts out of the pot. Near it a tiny orange pumpkin, a red mushroom with white spots and two small faceted ruby-red wooden jewels. Tactile rounded bevels, subtle painted grain, high-end Japanese designer toys, artfully simple playful shapes. Soft directional lighting from above left, gentle contact shadows, slightly overhead off-axis composition. Hero silhouette large, centered and clear at thumbnail size. Keep all important details in the central 75 percent of the frame with no cropping of pieces. No lettering, numbers, cards, titles, logos, borders, watermarks, people or hands.
 ```
+
+### ガイスター
+
+[ガイスターの紹介画像](../packages/client/public/lobby/geister.webp) は、木製のおばけ3体の原画を内蔵の `image_gen.imagegen` で編集し、760 × 504 px の WebP に変換した。盤面と同じく、駒は色だけで区別する。
+
+```text
+青い駒の白い丸と赤い駒の白いひし形だけを消し、それぞれの木目と塗装を自然につなげる。3体の駒の形・色・黒い目、緑の盤、金色の門、光と影、横長の構図はそのまま。文字や記号を追加しない。
+```
