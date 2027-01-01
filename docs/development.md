@@ -27,7 +27,7 @@ Codex の [ローカル環境設定](../.codex/environments/environment.toml) �
 
 ## ローカル D1
 
-`npm run dev` と Playwright はそれぞれのストレージに [SQL](../packages/worker/migrations/0001_user_data.sql) を適用してから Worker を起動する。ローカル用の `database_id` はゼロの UUID のままでよい。テーブルの作成・変更は新しい連番ファイルにする。
+`npm run dev` と Playwright はそれぞれのストレージに [SQL](../packages/worker/migrations/0001_user_data.sql) を適用してから Worker を起動する。`database_id` は本番用の識別子だが、`--local` では端末内のデータを使う。開発・テストに `--remote` を指定しない。テーブルの作成・変更は新しい連番ファイルにする。
 
 ```bash
 cd packages/worker
@@ -64,19 +64,21 @@ Google ログインの確認時のみ `.env.development.example` をコピーし
 
 **R2 からの初回切替では [ユーザーデータ移行・ロールバック](user-migration.md) の順序を守る。** 空の D1 に接続した Worker を先に公開すると、既存ユーザーの再登録や別コードの発行につながる。ゼロ UUID は本番では使えない。[無料枠と運用の目安](d1-usage.md)も確認する。
 
-以下は移行後の通常更新用。対象アカウント・D1 の ID とスキーマを確認し、DB 変更前にバックアップと復旧点を確保する。適用済みの SQL を書き換えず、旧 Worker と共存できるマイグレーションを先に適用する。破壊的変更は別のリリースに分ける。
+本番の通常更新は main へのマージで Workers Builds と Pages が自動配信する。DB のスキーマ変更は自動適用されない。対象アカウント・D1 の ID とスキーマを確認し、DB 変更前にバックアップと復旧点を確保する。適用済みの SQL を書き換えず、旧 Worker と共存できるマイグレーションをマージ前に適用する。破壊的変更は別のリリースに分ける。
 
 ```bash
-# 1. D1 の履歴を確認し、承認済みの変更を適用してから Worker を更新する
+# 1. D1 の履歴を確認し、承認済みの変更を適用する
 npx wrangler d1 migrations list USER_DB --remote --config packages/worker/wrangler.toml
 npx wrangler d1 migrations apply USER_DB --remote --config packages/worker/wrangler.toml
+
+# 2. 手動配信が必要な場合のみ、検証済みのリビジョンから Worker を更新する
 npx wrangler deploy --config packages/worker/wrangler.toml
 
-# 2. フロントエンドをCloudflare Pagesにデプロイ
+# 3. Cloudflare Pages のビルド設定（本番では既存の API URL と環境変数を維持する）
 #    ビルドコマンド: npm run build
 #    出力ディレクトリ: packages/client/dist
 #    環境変数（Cloudflare Pages の設定画面で入力）:
-#      VITE_API_URL=https://bodobako-worker.YOUR_SUBDOMAIN.workers.dev
+#      VITE_API_URL=https://bodobako.YOUR_SUBDOMAIN.workers.dev
 #      VITE_FIREBASE_API_KEY=...
 #      VITE_FIREBASE_AUTH_DOMAIN=...
 #      VITE_FIREBASE_PROJECT_ID=...
