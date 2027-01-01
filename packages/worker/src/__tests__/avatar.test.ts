@@ -58,6 +58,25 @@ describe("D1 のアバター", () => {
     }
   });
 
+  it("64 KiB ちょうどの JPEG は保存し、1バイト超の差し替えは拒否して元画像を維持する", async () => {
+    const padded = (size: number) => {
+      const data = new Uint8Array(size);
+      data.set([0xff, 0xd8, 0xff, 0xfe]); // SOI とコメントセグメント
+      new DataView(data.buffer).setUint16(4, size - jpeg.length - 2);
+      data.set(jpeg.subarray(2), size - jpeg.length + 2);
+      return data;
+    };
+    const full = padded(65536);
+    const response = await upload(full, "image/jpeg");
+    expect(response.status).toBe(200);
+    const { photoURL } = await response.json<{ photoURL: string }>();
+    expect((await upload(padded(65537), "image/jpeg")).status).toBe(400);
+    expect((await getProfile(db, uid))?.photoURL).toBe(photoURL);
+    const saved = new Uint8Array(await (await SELF.fetch(photoURL)).arrayBuffer());
+    expect(saved.length).toBe(full.length);
+    expect(saved.every((byte, i) => byte === full[i])).toBe(true);
+  });
+
   it("不正な MIME・破損・上限超過・未認証と未登録の画像は保存しない", async () => {
     expect((await upload(jpeg, "image/png")).status).toBe(400);
     expect((await upload(png, "text/plain")).status).toBe(400);
