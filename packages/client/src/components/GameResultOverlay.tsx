@@ -1,4 +1,5 @@
 import { getGameDefinition } from "@bodobako/shared";
+import { Bot } from "lucide-react";
 import type { ReactNode } from "react";
 import { useRoom } from "../context/RoomContext";
 import { useGameTabs } from "../hooks/useCompactGame";
@@ -19,6 +20,7 @@ export function GameResultOverlay({ background = "rgba(15,23,42,0.34)", heading,
   if (!room || !playerId || !gameResult) return null;
   const players = resultPlayers ?? room.players;
   const winner = gameResult.ranking?.[0];
+  const winnerPlayer = players.find(p => p.id === winner);
   return (
     <div
       className="fixed flex justify-center overflow-y-auto overscroll-contain p-4"
@@ -38,7 +40,9 @@ export function GameResultOverlay({ background = "rgba(15,23,42,0.34)", heading,
           heading={heading}
           rematchUnavailableReason={rematchUnavailableReason}
           result={!winner ? "draw" : winner === playerId ? "win" : "lose"}
-          winnerName={players.find(p => p.id === winner)?.name}
+          winnerName={winnerPlayer?.kind === "cpu"
+            ? <><Bot size={20} role="img" aria-label="CPU" className="mr-1 inline" />{winnerPlayer.name}</>
+            : winnerPlayer?.name}
           isHost={room.hostId === playerId}
           onRematch={startGame}
           onLeave={leaveRoom}

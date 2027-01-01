@@ -63,6 +63,7 @@ interface RoomContextValue {
   proceedLeave: () => void;
   /** URL の :code を元にセッション再接続 → 失敗時は joinRoom にフォールバック */
   connectToRoom: (code: string, playerName: string) => void;
+  setCpuCount: (count: number) => void;
   startGame: () => void;
   sendMove: (move: unknown) => void;
   isConnected: () => boolean;
@@ -75,7 +76,7 @@ interface RoomContextValue {
   /** 退出強制終了の通知メッセージ（5秒後に自動クリア） */
   forfeitNotification: string | null;
   clearForfeitNotification: () => void;
-  /** 再戦希望を送ったplayerId一覧（リアルタイム更新） */
+  /** 再戦希望者と自動参加するCPUのID一覧（リアルタイム更新） */
   rematchRequests: string[];
   requestRematch: () => void;
 }
@@ -209,16 +210,23 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         navigate(`/room/${msg.room.code}`);
       }
     };
+    // CPUの即時応答が同じ描画タイミングに届いても、差分ログに各手の視界を渡す。
+    const applyFrame = (update: () => void) => {
+      if (roomRef.current?.players.some(p => p.kind === "cpu")) flushSync(update);
+      else update();
+    };
     const onGameStarted = (msg: Extract<WsServerMessage, { type: "game:started" }>) => {
       syncRef.current = msg.sync ?? null;
       syncDebug("apply", msg.type, msg.sync);
       const gameId = roomRef.current?.gameId ?? "";
-      setGameState(fromWire(gameId, msg.state));
-      setGameResult(null);
-      setResultPlayers(null);
-      setForfeitNotification(null);
-      setRematchRequests([]);
-      setGameStartCount((c) => c + 1);
+      applyFrame(() => {
+        setGameState(fromWire(gameId, msg.state));
+        setGameResult(null);
+        setResultPlayers(null);
+        setForfeitNotification(null);
+        setRematchRequests([]);
+        setGameStartCount((c) => c + 1);
+      });
     };
     const onGameStateUpdated = (msg: Extract<WsServerMessage, { type: "game:stateUpdated" }>) => {
       const previous = syncRef.current;
@@ -229,7 +237,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       syncRef.current = msg.sync ?? null;
       syncDebug("apply", msg.type, msg.sync);
       const gameId = roomRef.current?.gameId ?? "";
-      setGameState(fromWire(gameId, msg.state));
+      applyFrame(() => setGameState(fromWire(gameId, msg.state)));
     };
     const onGameEnded = (msg: Extract<WsServerMessage, { type: "game:ended" }>) => {
       setGameResult(msg.result);
@@ -478,6 +486,15 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     [restoreSnapshot, clearRoomSession, joinRoom],
   );
 
+  const setCpuCount = useCallback((count: number) => {
+    if (!wsClient.connected) {
+      setErrorMsg("再接続してからCPUの人数を変更してください。");
+      return;
+    }
+    setErrorMsg(null);
+    wsClient.send({ type: "room:set-cpu-count", count });
+  }, []);
+
   const startGame = useCallback(() => {
     wsClient.send({ type: "game:start" });
   }, []);
@@ -514,6 +531,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         leaveRoom,
         proceedLeave,
         connectToRoom,
+        setCpuCount,
         startGame,
         sendMove,
         isConnected,

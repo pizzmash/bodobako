@@ -47,6 +47,7 @@ export function RematchConfirmModal({
                   compact
                   playerId={pid}
                   playerName={player?.name ?? "不明"}
+                  isCpu={player?.kind === "cpu"}
                   colorIndex={Math.max(0, colorIndex)}
                   accentColor={playerCardStyle?.accentColor}
                   bgPattern={playerCardStyle?.bgPattern}

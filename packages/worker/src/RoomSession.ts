@@ -9,9 +9,11 @@ import type {
     WsServerMessage,
 } from "@bodobako/shared";
 import { getGameDefinition, resolveStoredGameId } from "@bodobako/shared";
+import { chooseCpuMove, CpuMoveLimitError, cpuSeatLimit, nextCpuSeat, parsePlayerMove, type CpuProgress } from "./lib/gameMoves.js";
 import { ROOM_AUTH_ERROR, verifyFirebaseToken } from "./lib/verifyFirebaseToken.js";
 
 const DEFAULT_DISCONNECT_GRACE_MS = 30_000;
+const CPU_CONTINUATION_MS = 500;
 
 // --- メッセージバリデーション ---
 
@@ -37,6 +39,10 @@ function parseClientMessage(raw: unknown): WsClientMessage | null {
 
     case "room:leave":
       return { type: "room:leave" };
+
+    case "room:set-cpu-count":
+      if (typeof msg.count !== "number" || !Number.isSafeInteger(msg.count) || msg.count < 0) return null;
+      return { type: "room:set-cpu-count", count: msg.count };
 
     case "game:start":
       return { type: "game:start" };
@@ -68,8 +74,10 @@ interface RoomState {
   sessions: Record<string, string>;
   /** playerId -> 退出期限 (msエポック) — alarm用 */
   pendingRemovals: Record<string, number>;
-  /** 再戦希望を送ったplayerId一覧 */
+  /** 再戦希望者と自動参加するCPUのID一覧 */
   rematchRequests: string[];
+  /** CPU席のある対戦中だけ保持する。 */
+  cpu?: CpuProgress;
 }
 
 interface RoomSessionEnv {
@@ -130,11 +138,21 @@ export class RoomSession implements DurableObject {
     const def = getGameDefinition(this.room.gameId);
     const timer = this.gameTimer(def);
     // 先に退出が成立した対戦は進めない。同時刻も退出を優先する。
-    if (def && timer && timer.at <= now && (!expired.length || timer.at < expired[0][1])) {
-      await this.applyGameMove(def, timer.move, "");
+    const timedOut = def && timer && timer.at <= now && (!expired.length || timer.at < expired[0][1]);
+    if (timedOut) await this.applyGameMove(def, timer.move, "", !expired.length);
+    if (expired.length) {
+      await this.removePlayers(expired.map(([id]) => id));
+    } else if (fromAlarm && !timedOut) {
+      const pending = this.room.cpu?.pending;
+      if (pending && pending.at <= now) {
+        const moved = this.progressCpu(def, "alarm");
+        await this.saveRoom(true);
+        if (moved) this.broadcastGameState("game:stateUpdated");
+        this.broadcastResult();
+      } else {
+        await this.scheduleAlarm();
+      }
     }
-    if (expired.length) await this.removePlayers(expired.map(([id]) => id));
-    else if (fromAlarm && (!timer || timer.at > now)) await this.scheduleAlarm();
   }
 
   private gameTimer(def: GameDefinition | undefined) {
@@ -143,19 +161,36 @@ export class RoomSession implements DurableObject {
       : null;
   }
 
-  /** Durable Object の alarm は1つだけ。全席の退出とゲームの最も早い期限を使う。 */
-  private async scheduleAlarm() {
+  /** 退出・ゲーム期限・CPUの続きで1つの alarm を共有する。 */
+  private nextDeadline() {
     const deadlines = Object.values(this.room?.pendingRemovals ?? {});
     const timer = this.room && this.gameTimer(getGameDefinition(this.room.gameId));
     if (timer) deadlines.push(timer.at);
-    if (deadlines.length) await this.state.storage.setAlarm(Math.min(...deadlines));
+    const pending = this.room?.cpu?.pending;
+    if (pending) deadlines.push(pending.at);
+    return deadlines.length ? Math.min(...deadlines) : null;
+  }
+
+  private async scheduleAlarm() {
+    const at = this.nextDeadline();
+    if (at !== null) await this.state.storage.setAlarm(at);
     else await this.state.storage.deleteAlarm();
   }
 
   private async cancelRemoval(playerId: string) {
-    if (!this.room?.pendingRemovals[playerId]) return;
-    delete this.room.pendingRemovals[playerId];
-    await this.saveRoom(true);
+    const room = this.room;
+    if (!room) return;
+    const wasAway = !!room.pendingRemovals[playerId];
+    if (!wasAway && (!room.cpu || room.cpu.pending)) return;
+    const previous = this.nextDeadline();
+    delete room.pendingRemovals[playerId];
+    const def = getGameDefinition(room.gameId);
+    const resume = room.cpu && !room.cpu.pending;
+    if (resume) this.progressCpu(def, "resume");
+    if (wasAway || room.cpu?.pending || (resume && room.gameResult?.aborted)) {
+      await this.saveRoom(previous !== this.nextDeadline());
+      if (resume && room.gameResult?.aborted) this.broadcastResult();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -353,8 +388,10 @@ export class RoomSession implements DurableObject {
       ? parseInt(this.env.DISCONNECT_GRACE_MS, 10)
       : DEFAULT_DISCONNECT_GRACE_MS;
     const fireAt = Date.now() + graceMs;
+    const previous = this.nextDeadline();
     this.room.pendingRemovals[playerId] = fireAt;
-    await this.saveRoom(true);
+    if (this.room.cpu && !this.hasConnectedHuman()) delete this.room.cpu.pending;
+    await this.saveRoom(previous !== this.nextDeadline());
     if (this.showReconnectingSeats()) {
       this.broadcast({ type: "room:updated", room: this.toRoomInfo() });
     }
@@ -389,6 +426,10 @@ export class RoomSession implements DurableObject {
 
       case "room:leave":
         if (playerId) await this.removePlayers([playerId]);
+        break;
+
+      case "room:set-cpu-count":
+        if (playerId) await this.handleCpuCount(ws, playerId, msg.count);
         break;
 
       case "game:start":
@@ -477,12 +518,35 @@ export class RoomSession implements DurableObject {
       return;
     }
 
-    // 切断タイマーをキャンセル
-    await this.cancelRemoval(playerId);
-
     // タグは accept 後に変更できない。明示的な復帰も休眠後まで同じ席に紐付ける。
     ws.serializeAttachment(msg.sessionToken);
+    await this.cancelRemoval(playerId);
     this.sendAck(ws, msg.reqId, this.snapshot(playerId), true);
+    this.broadcast({ type: "room:updated", room: this.toRoomInfo() });
+  }
+
+  private async handleCpuCount(ws: WebSocket, playerId: string, count: number) {
+    const room = this.room;
+    if (!room) return;
+    const reject = (message: string) => ws.send(JSON.stringify({ type: "error", message } satisfies WsServerMessage));
+    if (playerId !== room.hostId) return reject("CPUの人数を変更できるのはホストだけです");
+    if (room.status !== "waiting") return reject("CPUの人数を変更できるのは待機中だけです");
+    const limit = cpuSeatLimit(getGameDefinition(room.gameId), room.players);
+    if (limit === undefined) return reject("このゲームはCPUに対応していません");
+    if (count > limit) return reject("CPUの上限またはルームの定員を超えています");
+
+    const current = room.players.filter((p) => p.kind === "cpu").length;
+    if (count === current) return;
+    // 希望総数の再送で席が増えないようにする。既存の席順とIDは維持する。
+    if (count < current) {
+      let kept = 0;
+      room.players = room.players.filter((p) => p.kind !== "cpu" || ++kept <= count);
+    } else {
+      for (let i = current + 1; i <= count; i++) {
+        room.players.push({ id: crypto.randomUUID(), name: `CPU ${i}`, kind: "cpu" });
+      }
+    }
+    await this.saveRoom();
     this.broadcast({ type: "room:updated", room: this.toRoomInfo() });
   }
 
@@ -507,28 +571,27 @@ export class RoomSession implements DurableObject {
     const remaining = previous.filter((p) => !ids.includes(p.id));
     this.detachSeats(room, ids);
     room.players = remaining;
-    if (!remaining.length) {
+    const humans = remaining.filter((p) => p.kind !== "cpu");
+    if (!humans.length) {
       this.room = null;
       await this.state.storage.deleteAlarm();
       await this.state.storage.deleteAll();
       return;
     }
     if (ids.includes(room.hostId)) {
-      room.hostId = (remaining.find((p) => !room.pendingRemovals[p.id]) ?? remaining[0]).id;
+      room.hostId = (humans.find((p) => !room.pendingRemovals[p.id]) ?? humans[0]).id;
     }
     const requests = room.rematchRequests;
     room.rematchRequests = requests.filter((id) => !ids.includes(id));
     const forfeit = room.status === "playing" && leaving;
     if (forfeit) {
-      room.status = "finished";
-      room.resultPlayers = previous;
-      room.gameResult = {
+      this.finishGame({
         ranking: getGameDefinition(room.gameId)?.roomOptions?.unrankedOnForfeit
           ? null
           : [...previous.filter((p) => p.id !== leaving.id).map((p) => p.id), leaving.id],
         reason: "退出",
         forfeitedBy: { id: leaving.id, name: leaving.name },
-      };
+      }, previous);
     }
     await this.saveRoom(true);
     if (forfeit && room.gameResult) {
@@ -566,8 +629,14 @@ export class RoomSession implements DurableObject {
       ws.send(JSON.stringify({ type: "error", message: "プレイヤーが足りません" } satisfies WsServerMessage));
       return;
     }
+    const cpuCount = participants.filter((p) => p.kind === "cpu").length;
+    if (cpuCount > (cpuSeatLimit(def, participants) ?? 0)) {
+      ws.send(JSON.stringify({ type: "error", message: "この人数のCPUでは開始できません" } satisfies WsServerMessage));
+      return;
+    }
 
     try {
+      const previousDeadline = this.nextDeadline();
       const playerIds = participants.map((p) => p.id);
       for (let i = playerIds.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -584,12 +653,11 @@ export class RoomSession implements DurableObject {
       this.room.resultPlayers = null;
       this.room.status = "playing";
       this.room.gameState = state;
-      await this.saveRoom(removed.length > 0 || !!this.gameTimer(def));
-
-      this.broadcast({ type: "room:updated", room: this.toRoomInfo() });
-      this.broadcastGameState("game:started");
+      if (cpuCount) this.room.cpu = { moves: 0 };
+      await this.commitGameChange(def, "game:started", previousDeadline);
     } catch (e: unknown) {
-      ws.send(JSON.stringify({ type: "error", message: (e as Error).message } satisfies WsServerMessage));
+      const message = cpuCount ? "ゲームを開始できませんでした" : (e as Error).message;
+      ws.send(JSON.stringify({ type: "error", message } satisfies WsServerMessage));
     }
   }
 
@@ -611,45 +679,111 @@ export class RoomSession implements DurableObject {
     const def = getGameDefinition(this.room.gameId);
     if (!def) return;
 
-    const parsedMove = def.parseMove(move);
-    if (parsedMove === null) {
-      ws.send(JSON.stringify({ type: "error", message: "無効な手です" } satisfies WsServerMessage));
+    const parsed = parsePlayerMove(def, this.room.gameState, playerId, move);
+    if (!parsed.ok) {
+      ws.send(JSON.stringify({ type: "error", message: parsed.message } satisfies WsServerMessage));
       return;
     }
 
-    if (!def.validateMove(this.room.gameState, parsedMove, playerId)) {
-      const message = def.getMoveError?.(this.room.gameState, parsedMove, playerId) ?? "無効な手です";
-      ws.send(JSON.stringify({ type: "error", message } satisfies WsServerMessage));
-      return;
-    }
-
-    await this.applyGameMove(def, parsedMove, playerId);
+    await this.applyGameMove(def, parsed.move, playerId);
   }
 
-  private async applyGameMove(def: GameDefinition, move: unknown, playerId: string): Promise<void> {
-    if (!this.room) return;
-    const previousDeadline = this.gameTimer(def)?.at;
-    const newState = def.applyMove(this.room.gameState, move, playerId);
-    this.room.gameState = newState;
-    if (this.room.sync) this.room.sync.revision++;
+  private async applyGameMove(def: GameDefinition, move: unknown, playerId: string, allowCpu = true) {
+    const previousDeadline = this.nextDeadline();
+    this.advanceGame(def, move, playerId);
+    await this.commitGameChange(def, "game:stateUpdated", previousDeadline, allowCpu);
+  }
 
-    const status = def.getStatus(newState);
-    if (status === "finished") {
-      const ranking = def.getRanking(newState);
-      this.room.status = "finished";
-      this.room.resultPlayers = [...this.room.players];
-      this.room.gameResult = def.getResult?.(newState) ?? {
+  /** 人間、ゲーム期限、CPUのいずれも同じ規則で1手を確定する。 */
+  private advanceGame(def: GameDefinition, move: unknown, playerId: string, previous = this.room!.gameState) {
+    const room = this.room!;
+    const state = def.applyMove(previous, move, playerId);
+    if (def.getStatus(state) === "finished") {
+      const ranking = def.getRanking(state);
+      this.finishGame(def.getResult?.(state) ?? {
         ranking,
-        reason: ranking && ranking.length > 0 ? "勝利" : "引き分け",
-      };
-      await this.saveRoom(previousDeadline != null);
+        reason: ranking?.length ? "勝利" : "引き分け",
+      });
+    }
+    room.gameState = state;
+    if (room.sync) room.sync = { ...room.sync, revision: room.sync.revision + 1 };
+  }
 
-      this.broadcastGameState("game:stateUpdated");
-      this.broadcast({ type: "room:updated", room: this.toRoomInfo() });
-      this.broadcast({ type: "game:ended", result: this.room.gameResult, resultPlayers: this.room.resultPlayers });
-    } else {
-      await this.saveRoom(previousDeadline !== this.gameTimer(def)?.at);
-      this.broadcastGameState("game:stateUpdated");
+  private finishGame(result: GameResult, players = this.room!.players) {
+    const room = this.room!;
+    room.status = "finished";
+    room.resultPlayers = [...players];
+    room.gameResult = result;
+    room.rematchRequests = room.players.filter((p) => p.kind === "cpu").map((p) => p.id);
+    delete room.cpu;
+  }
+
+  private hasConnectedHuman() {
+    const room = this.room!;
+    return this.state.getWebSockets().some((ws) => {
+      const id = room.sessions[this.sessionToken(ws)];
+      return ws.readyState === WebSocket.OPEN && !!id && !room.pendingRemovals[id]
+        && room.players.some((p) => p.id === id && p.kind !== "cpu");
+    });
+  }
+
+  /** 1回に最大1手。連続する手だけを予約し、休眠中に判断の中身を残さない。 */
+  private progressCpu(def: GameDefinition | undefined, trigger: "change" | "alarm" | "resume"): boolean {
+    const room = this.room!;
+    if (!room.cpu || !room.sync || room.status !== "playing") return false;
+    const cpu = room.cpu;
+    const pending = cpu.pending;
+    delete cpu.pending;
+    if (!this.hasConnectedHuman()) return false;
+
+    let moved = false;
+    try {
+      if (!def) throw new Error("ゲーム未登録");
+      let seatId = nextCpuSeat(def, room.gameState, room.players, cpu.moves);
+      if (!seatId) return false;
+      const current = pending?.gameInstanceId === room.sync.gameInstanceId
+        && pending.revision === room.sync.revision && pending.seatId === seatId;
+      if (trigger === "change" || (trigger === "alarm" && current)) {
+        const move = chooseCpuMove(def, room.gameState, seatId);
+        // 最初の手の配信が終わるまで、CPU適用前の状態を保つ。
+        this.advanceGame(def, move, seatId, structuredClone(room.gameState));
+        cpu.moves++;
+        moved = true;
+        if (!room.cpu) return true;
+        seatId = nextCpuSeat(def, room.gameState, room.players, cpu.moves);
+      }
+      if (seatId) cpu.pending = { ...room.sync, seatId, at: Date.now() + CPU_CONTINUATION_MS };
+    } catch (error) {
+      // 例外本文や手札を配信せず、再試行の繰り返しを防ぐ。
+      const reason = error instanceof CpuMoveLimitError
+        ? "CPUの操作回数が上限に達したため、対戦を終了しました。"
+        : "CPUが手を選べなかったため、対戦を終了しました。";
+      this.finishGame({ aborted: "cpu", ranking: null, reason });
+    }
+    return moved;
+  }
+
+  /** 最初のCPU応答は元の操作とまとめて保存し、各席には更新番号順に両方の視界を送る。 */
+  private async commitGameChange(
+    def: GameDefinition, event: "game:started" | "game:stateUpdated", previousDeadline: number | null, allowCpu = true,
+  ) {
+    const { gameState, sync } = this.room!;
+    const start = event === "game:started" ? this.toRoomInfo() : null;
+    const moved = allowCpu && this.progressCpu(def, "change");
+    await this.saveRoom(previousDeadline !== this.nextDeadline());
+    if (start) this.broadcast({ type: "room:updated", room: start });
+    this.broadcastGameState(event, gameState, sync);
+    if (moved) this.broadcastGameState("game:stateUpdated");
+    this.broadcastResult();
+  }
+
+  private broadcastResult() {
+    const room = this.room!;
+    if (!room.gameResult || !room.resultPlayers) return;
+    this.broadcast({ type: "room:updated", room: this.toRoomInfo() });
+    this.broadcast({ type: "game:ended", result: room.gameResult, resultPlayers: room.resultPlayers });
+    if (room.rematchRequests.length) {
+      this.broadcast({ type: "game:rematch-updated", playerIds: room.rematchRequests });
     }
   }
 
@@ -686,12 +820,14 @@ export class RoomSession implements DurableObject {
     }
   }
 
-  private broadcastGameState(event: "game:started" | "game:stateUpdated"): void {
-    if (!this.room?.gameState) return;
+  private broadcastGameState(
+    event: "game:started" | "game:stateUpdated", state = this.room?.gameState, sync = this.room?.sync,
+  ): void {
+    if (!this.room || !state) return;
     for (const ws of this.state.getWebSockets()) {
       const pid = this.room.sessions[this.sessionToken(ws)];
       if (!pid) continue;
-      const msg: WsServerMessage = { type: event, state: this.getPlayerView(pid), sync: this.room.sync };
+      const msg: WsServerMessage = { type: event, state: this.getPlayerView(pid, state), sync };
       try {
         ws.send(JSON.stringify(msg));
       } catch {
@@ -700,10 +836,10 @@ export class RoomSession implements DurableObject {
     }
   }
 
-  private getPlayerView(playerId: string): unknown {
-    if (!this.room?.gameState) return null;
+  private getPlayerView(playerId: string, state = this.room?.gameState): unknown {
+    if (!this.room || !state) return null;
     const def = getGameDefinition(this.room.gameId);
-    return def?.getPlayerView(this.room.gameState, playerId) ?? null;
+    return def?.getPlayerView(state, playerId) ?? null;
   }
 
   private sendAck(ws: WebSocket, reqId: string, data: unknown, ok: true): void;
@@ -724,12 +860,16 @@ export class RoomSession implements DurableObject {
 
   private toRoomInfo(): RoomInfo {
     if (!this.room) throw new Error("Room not initialized");
+    const maxCpuSeats = this.room.status === "waiting"
+      ? cpuSeatLimit(getGameDefinition(this.room.gameId), this.room.players)
+      : undefined;
     return {
       code: this.room.code,
       gameId: this.room.gameId,
       players: this.room.players,
       hostId: this.room.hostId,
       status: this.room.status,
+      ...(maxCpuSeats !== undefined && { maxCpuSeats }),
       ...(this.showReconnectingSeats() && { reconnectingPlayerIds: Object.keys(this.room.pendingRemovals) }),
       gameState: null,
     };
@@ -749,6 +889,7 @@ export class RoomSession implements DurableObject {
       players: this.room.players.map((p) => ({
         id: p.id,
         name: p.name,
+        ...(p.kind === "cpu" && { kind: p.kind }),
         connected: Object.entries(this.room!.sessions).some(
           ([token, pid]) => pid === p.id && connectedSessions.has(token)
         ),
