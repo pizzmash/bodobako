@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { wsClient } from "../../lib/socket";
-import { AuthProvider } from "../AuthContext";
+import { AuthProvider, useAuth } from "../AuthContext";
 import { RoomProvider, useRoom } from "../RoomContext";
 
 let notify: (user: { getIdToken: () => Promise<string> } | null) => Promise<void>;
@@ -87,4 +87,44 @@ it("トークンを取得できなければゲストの席を作らず、作成�
   expect(wsClient.createRoom).not.toHaveBeenCalled();
   expect(result.current.isCreatingRoom).toBe(false);
   expect(result.current.errorMsg).toContain("ログイン");
+});
+
+it("プロフィールが503でも新規登録せず、本人のトークンと入力した名前で作成する", async () => {
+  const request = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+  vi.stubGlobal("fetch", request);
+  const { result } = renderHook(useRoom, { wrapper });
+  act(() => result.current.createRoom("海", "nana"));
+  await act(() => notify({ getIdToken: async () => "current" }));
+  expect(request).toHaveBeenCalledOnce();
+  expect(wsClient.createRoom).toHaveBeenCalledWith(expect.objectContaining({
+    playerName: "海", gameId: "nana", idToken: "current",
+  }));
+});
+
+it("プロフィール取得がタイムアウトしても入室待ちを解除する", async () => {
+  const controller = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+  vi.stubGlobal("fetch", vi.fn((_url, { signal }: RequestInit) => new Promise((_, reject) => {
+    signal?.addEventListener("abort", () => reject(new Error("timeout")));
+  })));
+  const { result } = renderHook(useRoom, { wrapper });
+  act(() => result.current.createRoom("海", "nana"));
+  let pending!: Promise<void>;
+  await act(async () => { pending = notify({ getIdToken: async () => "current" }); });
+  expect(timeout).toHaveBeenCalledWith(5000);
+  await act(async () => {
+    controller.abort();
+    await pending;
+  });
+  expect(wsClient.createRoom).toHaveBeenCalledWith(expect.objectContaining({ idToken: "current" }));
+});
+
+it("本人のアバターのキャッシュキーをプロフィール取得の度に変えない", async () => {
+  const photoURL = "https://example.org/users/me/avatar?v=123";
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ displayName: "海", photoURL })));
+  const { result } = renderHook(useAuth, { wrapper });
+  for (const token of ["first", "current"]) {
+    await act(() => notify({ getIdToken: async () => token }));
+    expect(result.current.profilePhotoURL).toBe(photoURL);
+  }
 });

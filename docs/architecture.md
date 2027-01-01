@@ -18,8 +18,8 @@
 
 ゲスト対戦では Firebase は不要。設定時は [AuthContext](../packages/client/src/context/AuthContext.tsx) で Google ログインと ID トークンを管理し、Worker が jose で検証する。[プロフィール・画像・フレンド](../packages/worker/src/lib/d1UserStorage.ts)と[招待](../packages/worker/src/lib/d1Invites.ts)を D1 に保存する。ローカルのゲスト E2E は実際の Google ログインを検証しない。
 
-- 新しい席を作る `POST /rooms` と `room:join` は認証とプロフィールの復元を待つ。ゲストは ID トークンを省略する。トークンが届いた場合は検証した UID を席の `userId` に使い、検証失敗時には席を作らない。既存の席はセッションで復帰でき、その際に席のアカウントは変更しない。
-- [RoomPage](../packages/client/src/components/RoomPage.tsx) は入室から退出まで、[公開プロフィール](../packages/client/src/components/AppHeader/hooks/useParticipantProfiles.ts)を UID ごとに取得して共有する。参加応答と `room:updated` が続いても同じ取得を使い、通信エラーとサーバーエラー時は一度再試行する。表示対象から外れた人の取得は取り消す。
+- 新しい席を作る `POST /rooms` と `room:join` は認証とプロフィールの復元を待つ。プロフィールの初回取得と未登録時の登録は合わせて5秒で待機を打ち切り、取得済みの本人のトークンと入力名で入室できる。ゲストは ID トークンを省略する。トークンが届いた場合は検証した UID を席の `userId` に使い、検証失敗時には席を作らない。既存の席はセッションで復帰でき、その際に席のアカウントは変更しない。
+- [RoomPage](../packages/client/src/components/RoomPage.tsx) は入室から退出まで、[公開プロフィール](../packages/client/src/components/AppHeader/hooks/useParticipantProfiles.ts)を UID ごとに取得して共有する。参加応答と `room:updated` が続いても同じ取得を使い、通信エラーとサーバーエラー時は一度再試行する。表示対象から外れた人の取得は取り消す。対戦中のフレンド一覧は、同じ認証状態と参加者のままルーム更新が続いても再取得しない。写真の URL は Worker のバージョン付き URL をそのまま使う。
 
 ## ユーザーデータ
 

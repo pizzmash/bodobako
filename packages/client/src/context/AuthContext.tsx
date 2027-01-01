@@ -23,11 +23,11 @@ interface AuthContextValue {
   firebaseUser: User | null;
   idToken: string | null;
   isAuthLoading: boolean;
-  /** UserRegistry に保存されたアプリ独自の表示名 */
+  /** プロフィールに保存されたアプリ独自の表示名 */
   appDisplayName: string | null;
   /** ユーザー固有のフレンドコード（認証済みのみ） */
   friendCode: string | null;
-  /** カスタムアバター画像URL（R2にアップロード済み） */
+  /** プロフィールに登録された画像 URL */
   profilePhotoURL: string | null;
   isProfileLoading: boolean;
   /** プレイヤーカードスタイル */
@@ -74,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function applyProfile(profile: UserProfile) {
     setAppDisplayName(profile.displayName);
     setFriendCode(profile.friendCode || null);
-    setProfilePhotoURL(profile.photoURL ? `${profile.photoURL}?v=${Date.now()}` : null);
+    setProfilePhotoURL(profile.photoURL || null);
     setCardStyle(profile.cardStyle ?? null);
     const favs = readFavorites(profile.favoriteGames ?? []);
     setFavoriteGames(favs);
@@ -99,7 +99,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           token = await user.getIdToken();
           if (current !== revision) return;
           setIdToken(token);
+          // プロフィールの遅延だけで入室を待ち続けない。認証済みトークンは維持する。
+          const signal = AbortSignal.timeout(5000);
           let res = await fetch(`${API_BASE}/users/me`, {
+            signal,
             headers: { Authorization: `Bearer ${token}` },
           });
           if (current !== revision) return;
@@ -108,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const defaultName = user.displayName?.slice(0, 20) ?? "ゲスト";
             res = await fetch(`${API_BASE}/users/me`, {
               method: "PUT",
+              signal,
               headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
               body: JSON.stringify({ displayName: defaultName, photoURL: user.photoURL ?? "" }),
             });
@@ -181,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(err.error ?? "アバターの更新に失敗しました");
     }
     const data = await res.json() as { photoURL: string };
-    // サーバーが ?v=timestamp 付きURLを返すのでそのまま使用（二重付与を防ぐ）
+    // サーバーが ?v= 付きURLを返すのでそのまま使用（二重付与を防ぐ）
     setProfilePhotoURL(data.photoURL);
   }, [idToken]);
 

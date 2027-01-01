@@ -27,8 +27,14 @@ export function useFriendRelations(
 ) {
   const [relationByUid, setRelationByUid] = useState<Record<string, FriendRelation>>({});
 
+  // room:updated で配列が作り直されても、相手の UID が同じなら一覧を再取得しない。
+  const myUid = firebaseUser?.uid;
+  const others = JSON.stringify([...new Set((players ?? []).map(p => p.userId)
+    .filter((uid): uid is string => !!uid && uid !== myUid))].sort());
+
   useEffect(() => {
-    if (!players || !idToken || !firebaseUser) {
+    const uids = JSON.parse(others) as string[];
+    if (!uids.length || !idToken || !myUid) {
       setRelationByUid({});
       return;
     }
@@ -57,9 +63,7 @@ export function useFriendRelations(
         const followerMap = new Map(followers.map((f) => [f.uid, f.isFollowing]));
 
         const next: Record<string, FriendRelation> = {};
-        for (const player of players) {
-          const uid = player.userId;
-          if (!uid || uid === firebaseUser.uid) continue;
+        for (const uid of uids) {
           next[uid] = computeRelation(uid, followingSet, followerMap);
         }
         if (!canceled) setRelationByUid(next);
@@ -71,7 +75,7 @@ export function useFriendRelations(
     return () => {
       canceled = true;
     };
-  }, [players, idToken, firebaseUser]);
+  }, [others, idToken, myUid]);
 
   const setRelation = (uid: string, relation: FriendRelation) => {
     setRelationByUid((prev) => ({ ...prev, [uid]: relation }));
