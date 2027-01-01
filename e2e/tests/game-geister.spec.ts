@@ -41,9 +41,13 @@ duel("両席の秘密配置、捕獲後の復帰、角からの脱出と再戦",
   await move(a, 25, 19);
   await move(b, 7, 13);
   await move(a, 19, 13);
+  await expect(cell(a, 13).locator(".gei-reveal")).toBeVisible();
+  await expect(a.locator(".gei-count").last().locator("svg")).toHaveCount(1);
   await expect(myTurn(b)).toBeVisible();
   await a.reload();
   await expect(hidden(a)).toHaveCount(7);
+  await expect(a.locator(".gei-reveal")).toHaveCount(0);
+  await expect(a.locator(".gei-count").last().locator("svg")).toHaveCount(1);
   await expect(cell(a, 13)).toHaveAccessibleName(/自分の青/);
   await expect(cell(b, 13)).toHaveAccessibleName(/相手のおばけ/);
   await expect(a.locator(".gei-head")).toContainText(/青を捕まえました|赤を捕まえました/);
@@ -65,7 +69,7 @@ duel("両席の秘密配置、捕獲後の復帰、角からの脱出と再戦",
   await expect(b.getByText("青のおばけが脱出しました")).toBeVisible();
   await expect(b.getByRole("button", { name: "結果に戻る" })).toHaveCount(0);
   await b.getByRole("button", { name: "最終盤面を見る" }).click();
-  await expect(b.locator(".gei-count").first()).toContainText("青3赤4");
+  await expect(b.locator(".gei-count").first().locator("svg")).toHaveCount(1);
   await expect(hidden(b)).toHaveCount(0);
   await expect(b.getByRole("button", { name: /相手の青|相手の赤/ })).toHaveCount(7);
   await b.getByRole("button", { name: "結果に戻る" }).click();
@@ -143,4 +147,23 @@ test("横持ちで出口の青を選んでも盤全体と脱出ボタンが収�
   await expect(cell(page, 6)).toHaveAccessibleName(/空き.*移動先/);
   await escape.press("Enter");
   await expect(page.getByText("あなたの勝ちです！")).toBeVisible();
+});
+
+test("捕獲した赤がその場で消え、右下に青、赤の順で残る。動きの軽減時は即時反映", async ({ page }) => {
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/__dev/games/geister/escape?board=1");
+    const tray = page.getByRole("group", { name: "あなたが捕まえた駒" });
+    await expect(tray).toHaveText("青");
+    await move(page, 0, 1);
+    await expect(tray).toHaveText("青赤");
+    if (reducedMotion === "no-preference") {
+      await expect(cell(page, 1).locator(".gei-reveal")).toBeVisible();
+      await expect(tray.locator(".gei-add")).toHaveCount(1);
+    } else {
+      await expect(tray.locator(".gei-add")).toHaveCount(0);
+    }
+    await expect(page.locator(".gei-reveal")).toHaveCount(0);
+    await expect(tray.locator("svg")).toHaveCount(2);
+  }
 });

@@ -1,13 +1,13 @@
 import type { GameMove, GamePlayerView } from "@bodobako/shared";
 import { ArrowUpLeft, ArrowUpRight, CircleHelp, DoorOpen, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GameResultOverlay } from "../../components/GameResultOverlay";
 import { Action } from "../../components/ui/Action";
 import { Modal } from "../../components/ui/Modal";
 import { useRoom } from "../../context/RoomContext";
 import { useCompactGame } from "../../hooks/useCompactGame";
 import { Spirit } from "./Spirit";
-import { remaining } from "./remaining";
+import { useMediaQuery } from "../../hooks/useBreakpoint";
 import "./board.css";
 
 type View = GamePlayerView<"geister">;
@@ -35,19 +35,25 @@ function Rules({ close }: { close: () => void }) {
   );
 }
 
-function Count({ name, owner, state }: { name: string; owner: string; state: View }) {
-  const counts = remaining(state.pieces, owner);
+type Piece = View["pieces"][number];
+
+function Captures({ name, first, taken, current }: {
+  name: string; first: boolean; taken: Piece[]; current?: Piece;
+}) {
   return (
     <div className="gei-count">
       <strong className="min-w-0 truncate" title={name}>{name}</strong>
-      <span className="gei-side bb-muted">{state.order[0] === owner ? "先手" : "後手"}</span>
-      <span className="gei-remaining bb-muted ml-auto">残り</span>
-      {(["blue", "red"] as const).map(color => (
-        <span key={color} className="flex items-center gap-1 font-bold">
-          <Spirit color={color} /><span className="sr-only">{color === "blue" ? "青" : "赤"}</span>
-          {counts[color]}
-        </span>
-      ))}
+      <span className="gei-side bb-muted">{first ? "先手" : "後手"}</span>
+      <span className="gei-caption bb-muted ml-auto">捕まえた駒</span>
+      <span className="gei-tray" role="group" aria-label={name + "が捕まえた駒"}>
+        {!taken.length && <span className="bb-muted">なし</span>}
+        {taken.map((piece, i) => (
+          <span key={piece.capturedAt?.ply ?? -i} className={piece === current ? "gei-add" : undefined}>
+            <Spirit color={piece.color} />
+            <span className="sr-only">{piece.color === "blue" ? "青" : "赤"}</span>
+          </span>
+        ))}
+      </span>
     </div>
   );
 }
@@ -55,6 +61,20 @@ function Count({ name, owner, state }: { name: string; owner: string; state: Vie
 function Table({ s, me }: { s: View; me: string }) {
   const { room, gameResult, sendMove, resultPlayers } = useRoom();
   const compact = useCompactGame(590);
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  // 初回表示・復帰時の捕獲は再生済み。CPUの即応で続いた捕獲も手順通りに見せる。
+  const [played, setPlayed] = useState(s.ply);
+  const captures = s.pieces.filter(p => p.pos === null)
+    .sort((a, b) => (a.capturedAt?.ply ?? 0) - (b.capturedAt?.ply ?? 0));
+  const current = reduced ? undefined : captures.find(p => (p.capturedAt?.ply ?? 0) > played);
+  const event = current?.capturedAt;
+  const step = reduced ? s.ply : event?.ply;
+  useEffect(() => {
+    if (step === undefined || step <= played) return;
+    const timer = window.setTimeout(() => setPlayed(step), reduced ? 0 : 1350);
+    return () => window.clearTimeout(timer);
+  }, [step, played, reduced]);
+  const visible = captures.filter(p => !event || (p.capturedAt?.ply ?? 0) <= event.ply);
   const [review, setReview] = useState(false);
   const [help, setHelp] = useState(false);
   const [selected, select] = useState<number | null>(null);
@@ -95,10 +115,11 @@ function Table({ s, me }: { s: View; me: string }) {
     turn && selected !== null ? "破線のマスを選んで移動" :
     recent?.capture ? (recent.playerId === me ? "あなたが" : "相手が") + (recent.capture === "blue" ? "青" : "赤") + "を捕まえました" :
     turn ? "動かすおばけを選択" : "相手の手を待っています";
+  const showResult = !!gameResult && !review && !(s.result && event);
   const winner = gameResult?.ranking?.[0];
   return (
     <section className="bb gei-table" data-compact={compact || undefined}>
-      <div className="gei-layout" inert={!!gameResult && !review}>
+      <div className="gei-layout" inert={showResult}>
         <div className="gei-head">
           <div className="min-w-0 grow" role="status">
             <h2 className="font-bold tracking-tight">{status}</h2>
@@ -106,11 +127,14 @@ function Table({ s, me }: { s: View; me: string }) {
           </div>
           {!gameResult && <Action kind="icon" aria-label="遊び方" onClick={() => setHelp(true)}><CircleHelp size={20} /></Action>}
         </div>
-        <Count name={opponent} owner={other} state={s} />
+        <Captures name={opponent} first={reverse} taken={visible.filter(p => p.owner === me)} current={current} />
         <div className="gei-board" role="group" aria-label="ガイスターの盤面">
           {Array.from({ length: 36 }, (_, cell) => {
             const pos = reverse ? 35 - cell : cell;
             const piece = s.pieces.find(p => p.pos === pos);
+            const reveal = event?.to === pos;
+            const offset = reveal ? (event.from - pos) * (reverse ? -1 : 1) : 0;
+            const translate = Math.abs(offset) === 1 ? `${offset * 100}% 0` : `0 ${offset / 6 * 100}%`;
             const mine = piece?.owner === me;
             const color: Color = placing && mine ? (blue.includes(slot(pos)) ? "blue" : "red") : piece?.color ?? null;
             const destination = options.some(m => m.to === pos);
@@ -127,14 +151,21 @@ function Table({ s, me }: { s: View; me: string }) {
                 data-last={s.last?.from === pos || s.last?.to === pos || undefined}
                 disabled={!!gameResult || !(playable || destination)} onClick={() => click(pos, destination)}>
                 {exit && (cell === 0 ? <ArrowUpLeft aria-hidden /> : <ArrowUpRight aria-hidden />)}
-                {piece && <Spirit color={color} />}
+                {piece && (reveal && event.ply === s.ply
+                  ? <span className="gei-arrive" style={{ translate }}>
+                      <Spirit color={color} />
+                    </span>
+                  : <Spirit color={color} />)}
+                {reveal && current && <span key={event.ply} className="gei-reveal" aria-hidden>
+                  <Spirit color={current.color} />
+                </span>}
                 {cell % 6 === 0 && <span className="gei-rank">{coord[1]}</span>}
                 {cell >= 30 && <span className="gei-file">{coord[0]}</span>}
               </button>
             );
           })}
         </div>
-        <Count name="あなた" owner={me} state={s} />
+        <Captures name="あなた" first={!reverse} taken={visible.filter(p => p.owner === other)} current={current} />
         <div className="gei-actions">
           {placing && <Action onClick={() => send({ type: "setup", blue })}>配置を確定</Action>}
           {escape && selected !== null && (
@@ -151,7 +182,7 @@ function Table({ s, me }: { s: View; me: string }) {
         </div>
       </div>
       {help && !gameResult && <Rules close={() => setHelp(false)} />}
-      {gameResult && !review && (
+      {showResult && gameResult && (
         <GameResultOverlay heading={<div>
           <h2 className="text-xl font-bold">{!winner ? "引き分けです" : winner === me ? "あなたの勝ちです！" : opponent + " の勝ちです"}</h2>
           <p className="bb-note mt-2">{gameResult.reason}</p>
