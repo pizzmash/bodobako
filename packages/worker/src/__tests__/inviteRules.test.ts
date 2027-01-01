@@ -75,6 +75,35 @@ describe("D1 の招待", () => {
     expect(rows.results).toEqual([{ room_code: "DEFG" }]);
   });
 
+  it("期限切れが集中しても1回の削除を抑え、各人200件以内で有効な招待だけを表示する", async () => {
+    const inviter = await register();
+    const targets = await Promise.all([register(), register(), register()]);
+    for (const uid of targets) {
+      await addFollow(db, inviter, uid);
+      await addFollow(db, uid, inviter);
+      await db.prepare(`
+        INSERT INTO invites (invite_id, invited_uid, inviter_uid, inviter_name, room_code, game_id, status, created_at)
+        SELECT ?1 || key, ?1, ?2, '海', value, 'nana', 'unread', key FROM json_each(?3)
+      `).bind(uid, inviter, JSON.stringify(Array.from({ length: 200 }, (_, i) => String(i)))).run();
+    }
+    for (const code of ["NEXT", "LAST"]) {
+      expect(await addInvites(db, inviter, "海", code, "nana", targets)).toEqual({ created: 3, skipped: 0 });
+      for (const uid of targets) {
+        const visible = await getInvites(db, uid, "all");
+        expect(visible.map(row => row.roomCode)).toEqual(code === "NEXT" ? ["NEXT"] : ["LAST", "NEXT"]);
+      }
+      const { results } = await db.prepare(`
+        SELECT COUNT(*) AS n FROM invites WHERE invited_uid IN (SELECT value FROM json_each(?))
+        GROUP BY invited_uid
+      `).bind(JSON.stringify(targets)).all<{ n: number }>();
+      expect(results.every(row => row.n <= 200)).toBe(true);
+      // 各回に積み残しを整理しつつ、全員分を一度に削除しない。
+      const remaining = results.reduce((total, row) => total + row.n, 0);
+      expect(remaining).toBeGreaterThanOrEqual(code === "NEXT" ? 400 : 200);
+      expect(remaining).toBeLessThanOrEqual(code === "NEXT" ? 403 : 206);
+    }
+  });
+
   it("送信は先頭100人、表示は新着50件、保持は受信者ごとに200件", async () => {
     const { inviter, invited } = await pair();
     const others = Array.from({ length: 100 }, () => crypto.randomUUID());

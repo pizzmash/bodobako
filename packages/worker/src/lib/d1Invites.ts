@@ -50,16 +50,20 @@ export async function addInvites(
       DO UPDATE SET invite_id = excluded.invite_id, inviter_name = excluded.inviter_name,
                     game_id = excluded.game_id, created_at = excluded.created_at
     `).bind(recipients, inviterUid, inviterName.trim(), roomCode.trim().toUpperCase(), gameId.trim(), now),
-    // 送信できた相手だけ、期限切れと201件目を索引順で削除する。1回に増えるのは各人最大1件。
+    // 一度に全員分（最大2万件）を削除せず、期限切れの掃除は全体で1人分まで。
+    // さらに各宛先の最古の期限切れ、なければ201件目を削除する。増えるのは各人最大1件。
     db.prepare(`
       DELETE FROM invites WHERE id IN (
         SELECT expired.id FROM json_each(?1) t
         CROSS JOIN invites sent ON sent.invite_id = json_extract(t.value, '$.id')
         CROSS JOIN invites expired ON expired.invited_uid = sent.invited_uid AND expired.created_at < ?2
-        UNION ALL
-        SELECT (
-          SELECT i.id FROM invites i WHERE i.invited_uid = sent.invited_uid
-          ORDER BY i.created_at DESC, i.id DESC LIMIT 1 OFFSET ?3
+        LIMIT ?3
+      ) OR id IN (
+        SELECT coalesce(
+          (SELECT i.id FROM invites i WHERE i.invited_uid = sent.invited_uid AND i.created_at < ?2
+           ORDER BY i.created_at, i.id LIMIT 1),
+          (SELECT i.id FROM invites i WHERE i.invited_uid = sent.invited_uid
+           ORDER BY i.created_at DESC, i.id DESC LIMIT 1 OFFSET ?3)
         ) FROM json_each(?1) t
         CROSS JOIN invites sent ON sent.invite_id = json_extract(t.value, '$.id')
       )
