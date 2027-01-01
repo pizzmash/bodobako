@@ -21,7 +21,9 @@
 
 ## ユーザーデータ
 
-`npm run build:shared && npm test -w packages/worker -- userApi avatar inviteRules userMaintenance roomProfile` で、SQL マイグレーションを適用したローカル D1 とルーム別 DO を使う。テスト用の Firebase 検証結果を使い、同時登録・更新、画像の差し替えと復帰、フォローと承認、招待制限・既読、メンテナンスと D1 障害中の対戦を検査する。Worker のテスト間でストレージを共有するため各テストで新しい UID を用意する。
+`npm run build:shared && npm test -w packages/worker -- userApi avatar inviteRules userQueries userMaintenance roomProfile cpu.test.ts` で、SQL マイグレーションを適用したローカル D1 とルーム別 DO を使う。テスト用の Firebase 検証結果を使い、同時登録・更新、画像の差し替えと復帰、フォローと承認、招待制限・既読、メンテナンスと D1 障害中の対戦を検査する。Worker のテスト間でストレージを共有するため各テストで新しい UID を用意する。
+
+[D1 のテスト準備](../packages/worker/src/__tests__/setupD1.ts)では、各ファイルが CPU などのテスト用ゲーム定義を登録した後、`beforeAll` で `cloudflare:test` を読み込む。セットアップファイルの先頭で読み込むと Worker が先に初期化され、テスト用定義が反映されない。
 
 `npm run test:user-migration` は [移行 CLI](user-migration.md) の R2 レスポンスを架空のオブジェクトで再現し、Wrangler で作ったローカル D1 で初回投入・再開・再実行・照合を検査する。ファイルの権限と出力内容、中断後の変更・削除・追加、64 KiB 前後の画像と分割処理を含む。実データ・アカウント設定・外部 API は不要。`npm run check` と CI にも含まれる。
 
