@@ -13,11 +13,19 @@
 
 - `npm run test:game -- <id>` は対象のルールと全ゲームの登録・保存・表示の共通契約を検査する。client と Worker のテストは `npm test` に含まれる。
 - `npm run docs:check` は定義の登録、README の一覧、各ゲームの仕様書の名前・人数・見出しとローカルのリンク先を確認する。ルールの意味や外部サイト、見出しアンカーは手動で確認する。
-- `npm test` は shared のビルド後に3パッケージの Vitest を実行。shared は src 配下のテストのみ収集。client は happy-dom と Testing Library。Worker は cloudflare:test の SELF から Durable Object と通信する。
+- `npm test` は shared のビルド後に3パッケージの Vitest とユーザーデータ移行の Node テストを実行。shared は src 配下のテストのみ収集。client は happy-dom と Testing Library。Worker は cloudflare:test の SELF から Durable Object と通信する。
 - `npm run test:e2e -- --list` で一覧を表示。Playwright が Chromium と独立したローカルサーバーを使用。失敗したケースは test-results の画像と `npx playwright show-trace <trace.zip>` から原因を確認する。trace はローカルのテスト専用で、実データで記録しない。
 - 対戦は席ごとに別 BrowserContext を使う。再読み込みと WebSocket の再接続は別経路。手番、秘匿情報、退出、終了、再戦を複数の視点で照合する。
 - 2人対戦が繰り返し必要なら [ナナの例](../e2e/tests/game-nana.spec.ts) のように `pairTest("ゲーム名")` を使う。ランダムな結果は [音速飯点](../e2e/tests/game-sonicrestaurant.spec.ts) のように配られた札を見て操作し、必ず期待した結果を検査する。特定の出目や手札が必要な検査には [ニャーメンズの例](../e2e/tests/game-nyamens.spec.ts) のように Game Lab の固定局面を併用する。
 - CI は check、ビルド、ゲスト E2E を実行。表示文言だけの変更でも accessible name を使うテストを確認する。
+
+## ユーザーデータ
+
+`npm run build:shared && npm test -w packages/worker -- userApi avatar inviteRules userQueries userMaintenance roomProfile cpu.test.ts` で、SQL マイグレーションを適用したローカル D1 とルーム別 DO を使う。テスト用の Firebase 検証結果を使い、同時登録・更新、旧フレンドコードでの検索と再発行防止、画像の差し替えと復帰、フォローと承認、招待制限・既読、メンテナンスと D1 障害中の対戦を検査する。Worker のテスト間でストレージを共有するため各テストで新しい UID を用意する。
+
+[D1 のテスト準備](../packages/worker/src/__tests__/setupD1.ts)では、各ファイルが CPU などのテスト用ゲーム定義を登録した後、`beforeAll` で `cloudflare:test` を読み込む。セットアップファイルの先頭で読み込むと Worker が先に初期化され、テスト用定義が反映されない。
+
+`npm run test:user-migration` は [移行 CLI](user-migration.md) の R2 レスポンスを架空のオブジェクトで再現し、Wrangler で作ったローカル D1 で初回投入・再開・再実行・照合を検査する。一覧の最終ページと圧縮時の ETag、ファイルの権限と出力内容、中断後の変更・削除・追加、64 KiB 前後の画像と分割処理を含む。実データ・アカウント設定・外部 API は不要。`npm run check` と CI にも含まれる。
 
 ## ロビーと共通画面
 

@@ -19,7 +19,9 @@
     "type-check": "npm run build:shared && tsc -p packages/shared/tsconfig.check.json && tsc -p packages/client/tsconfig.check.json && npm run type-check -w packages/worker && tsc -p tsconfig.tools.json",
     "pretest": "npm run build:shared",
     "test": "npm run test:unit",
-    "test:unit": "npm test -w packages/shared && npm test -w packages/client && npm test -w packages/worker",
+    "test:unit": "npm test -w packages/shared && npm test -w packages/client && npm test -w packages/worker && npm run test:user-migration",
+    "test:user-migration": "tsx --test scripts/user-migration/*.test.ts",
+    "users:migrate": "tsx scripts/user-migration/cli.ts",
     "test:game": "tsx scripts/test-game.ts",
     "test:e2e": "playwright test",
     "test:visual": "playwright test game-lab.spec visual.spec",
@@ -47,6 +49,7 @@
     "@typescript-eslint/parser": "8.77.0",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
+    "miniflare": "3.20250718.3",
     "tsx": "4.21.0",
     "typescript": "5.9.3"
   },

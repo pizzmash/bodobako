@@ -18,12 +18,24 @@ setup は npm ci、shared ビルド、Chromium の準備を行う。Linux でブ
 
 `npm run dev` はローカル Worker と Vite をまとめて起動する。開発中は [Worker の paths](../packages/worker/tsconfig.dev.json) と [Vite の alias](../packages/client/vite.config.ts) で shared のソースを直接監視し、テスト時の dist 再生成は影響しない。Ctrl+C で停止。ログの Client URL を開く。通常 checkout は 127.0.0.1 の 5173 / 8787、リンクした Worktree は絶対パスから決めたポートを使用。API 接続先はローカル Worker に合わせる。手動対戦のデータは各 checkout の `packages/worker/.wrangler` 配下に保存される。
 
-Playwright は同じ checkout でも別ポート、実行ごとの一時ストレージを使い、既存サーバーは再利用しない。同じ checkout で複数の E2E を同時起動せず、並行作業は Worktree に分ける。衝突時は起動前に次の環境変数で上書きできる。
+Playwright は同じ checkout でも別ポート、実行ごとの一時ストレージを使い、既存サーバーは再利用しない。Wrangler 3 の開発用レジストリも手動用は Worktree とポート別、E2E は実行ごとに分ける。同じ checkout で複数の E2E を同時起動せず、並行作業は Worktree に分ける。衝突時は起動前に次の環境変数で上書きできる。
 
 - 手動用は `BODOBAKO_CLIENT_PORT`, `BODOBAKO_WORKER_PORT`, `BODOBAKO_INSPECTOR_PORT`
 - E2E 用は `BODOBAKO_E2E_CLIENT_PORT`, `BODOBAKO_E2E_WORKER_PORT`, `BODOBAKO_E2E_INSPECTOR_PORT`
 
 Codex の [ローカル環境設定](../.codex/environments/environment.toml) からも同じセットアップと検証を呼び出せる。Node の指定バージョンは事前にインストールしておく。
+
+## ローカル D1
+
+`npm run dev` と Playwright はそれぞれのストレージに [SQL](../packages/worker/migrations/0001_user_data.sql) を適用してから Worker を起動する。`database_id` は本番用の識別子だが、`--local` では端末内のデータを使う。開発・テストに `--remote` を指定しない。テーブルの作成・変更は新しい連番ファイルにする。
+
+```bash
+cd packages/worker
+npx wrangler d1 migrations create USER_DB change_name
+npx wrangler d1 migrations list USER_DB --local
+npx wrangler d1 migrations apply USER_DB --local
+npx wrangler d1 execute USER_DB --local --command 'SELECT COUNT(*) FROM users'
+```
 
 ## 環境変数
 
@@ -44,18 +56,29 @@ Google ログインの確認時のみ `.env.development.example` をコピーし
 | 変数                  | 説明                                       |
 | --------------------- | ------------------------------------------ |
 | `FIREBASE_PROJECT_ID` | Firebase プロジェクト ID（JWT 検証に使用） |
+| `USER_WRITES_DISABLED` | `1` の間はユーザー情報の更新と招待送信に 503 を返す。通常は未設定 |
+
+移行時に書き込みを止める場合、全経路の Worker で `USER_WRITES_DISABLED=1` を有効にし、切替前のリクエストが完了してからバックアップを取る。プロフィールの参照、ルームの作成や対戦は継続できる。
 
 ## デプロイ（Cloudflare）
 
+**R2 からの初回切替では [ユーザーデータ移行・ロールバック](user-migration.md) の順序を守る。** 空の D1 に接続した Worker を先に公開すると、既存ユーザーの再登録や別コードの発行につながる。ゼロ UUID は本番では使えない。[無料枠と運用の目安](d1-usage.md)も確認する。
+
+本番の通常更新は main へのマージで Workers Builds と Pages が自動配信する。DB のスキーマ変更は自動適用されない。対象アカウント・D1 の ID とスキーマを確認し、DB 変更前にバックアップと復旧点を確保する。適用済みの SQL を書き換えず、旧 Worker と共存できるマイグレーションをマージ前に適用する。破壊的変更は別のリリースに分ける。
+
 ```bash
-# 1. Workerをデプロイ（初回はDurable Objectのマイグレーションも自動適用）
+# 1. D1 の履歴を確認し、承認済みの変更を適用する
+npx wrangler d1 migrations list USER_DB --remote --config packages/worker/wrangler.toml
+npx wrangler d1 migrations apply USER_DB --remote --config packages/worker/wrangler.toml
+
+# 2. 手動配信が必要な場合のみ、検証済みのリビジョンから Worker を更新する
 npx wrangler deploy --config packages/worker/wrangler.toml
 
-# 2. フロントエンドをCloudflare Pagesにデプロイ
+# 3. Cloudflare Pages のビルド設定（本番では既存の API URL と環境変数を維持する）
 #    ビルドコマンド: npm run build
 #    出力ディレクトリ: packages/client/dist
 #    環境変数（Cloudflare Pages の設定画面で入力）:
-#      VITE_API_URL=https://bodobako-worker.YOUR_SUBDOMAIN.workers.dev
+#      VITE_API_URL=https://bodobako.YOUR_SUBDOMAIN.workers.dev
 #      VITE_FIREBASE_API_KEY=...
 #      VITE_FIREBASE_AUTH_DOMAIN=...
 #      VITE_FIREBASE_PROJECT_ID=...

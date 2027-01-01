@@ -2,15 +2,19 @@ name = "bodobako"
 main = "src/index.ts"
 compatibility_date = "2024-12-05"
 compatibility_flags = ["nodejs_compat"]
+# 移行前の版から別の保存先に書き込める公開 URL を残さない。
+preview_urls = false
 
 [[durable_objects.bindings]]
 name = "ROOM_SESSION"
 class_name = "RoomSession"
 
-# R2: ユーザーデータストレージ（UserRegistry DO の移行先）
-[[r2_buckets]]
-binding = "USER_DATA"
-bucket_name = "bodobako-user-data"
+# ローカルでは --local で独立したストレージを使う（docs/development.md）。
+[[d1_databases]]
+binding = "USER_DB"
+database_name = "bodobako-users"
+database_id = "45bc95a7-5996-4fcd-b853-ac5d5e100d23"
+migrations_dir = "migrations"
 
 [[migrations]]
 tag = "v1"
