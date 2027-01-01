@@ -63,9 +63,13 @@ async function main() {
   if (e2e) storage = mkdtempSync(join(tmpdir(), "bodobako-e2e-"));
 
   const persistence = storage ? ["--persist-to", storage] : [];
+  // 同名 Worker の停止で別プロセスの heartbeat 用ファイルが消えないようにする。
+  const workerEnv = {
+    WRANGLER_REGISTRY_PATH: join(storage ?? resolve("packages/worker/.wrangler"), "registry", String(worker)),
+  };
   const migration = run("worker", "wrangler", [
     "d1", "migrations", "apply", "USER_DB", "--local", ...persistence,
-  ], {}, true);
+  ], workerEnv, true);
   await new Promise<void>((done) => migration.once("close", () => done()));
   if (stopping) return;
 
@@ -75,7 +79,7 @@ async function main() {
     "--tsconfig", "tsconfig.dev.json",
     "--inspector-port", String(inspector), "--log-level", "warn",
     ...persistence,
-  ]);
+  ], workerEnv);
   // Playwright が Vite に到達した時点で Worker も使えることを保証する。
   const deadline = Date.now() + 45_000;
   while (!stopping) {

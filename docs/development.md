@@ -18,7 +18,7 @@ setup は npm ci、shared ビルド、Chromium の準備を行う。Linux でブ
 
 `npm run dev` はローカル Worker と Vite をまとめて起動する。開発中は [Worker の paths](../packages/worker/tsconfig.dev.json) と [Vite の alias](../packages/client/vite.config.ts) で shared のソースを直接監視し、テスト時の dist 再生成は影響しない。Ctrl+C で停止。ログの Client URL を開く。通常 checkout は 127.0.0.1 の 5173 / 8787、リンクした Worktree は絶対パスから決めたポートを使用。API 接続先はローカル Worker に合わせる。手動対戦のデータは各 checkout の `packages/worker/.wrangler` 配下に保存される。
 
-Playwright は同じ checkout でも別ポート、実行ごとの一時ストレージを使い、既存サーバーは再利用しない。同じ checkout で複数の E2E を同時起動せず、並行作業は Worktree に分ける。衝突時は起動前に次の環境変数で上書きできる。
+Playwright は同じ checkout でも別ポート、実行ごとの一時ストレージを使い、既存サーバーは再利用しない。Wrangler 3 の開発用レジストリも手動用は Worktree とポート別、E2E は実行ごとに分ける。同じ checkout で複数の E2E を同時起動せず、並行作業は Worktree に分ける。衝突時は起動前に次の環境変数で上書きできる。
 
 - 手動用は `BODOBAKO_CLIENT_PORT`, `BODOBAKO_WORKER_PORT`, `BODOBAKO_INSPECTOR_PORT`
 - E2E 用は `BODOBAKO_E2E_CLIENT_PORT`, `BODOBAKO_E2E_WORKER_PORT`, `BODOBAKO_E2E_INSPECTOR_PORT`
